@@ -23,6 +23,22 @@ docker run --rm -p 8080:8080 \
   raviko-api
 ```
 
+For media uploads, mount a persistent volume and set `RAVIKO_MEDIA_DIR` to its mount path. Example local container run (replace the database values with your managed database details):
+
+```bash
+docker volume create raviko-media
+docker run --rm -p 8080:8080 \
+  -v raviko-media:/data/media \
+  -e PORT=8080 \
+  -e RAVIKO_MEDIA_DIR=/data/media \
+  -e DATABASE_URL='jdbc:mysql://YOUR_DB_HOST:3306/raviko?useSSL=true&serverTimezone=UTC' \
+  -e DATABASE_USER='YOUR_DB_USER' \
+  -e DATABASE_PASSWORD='YOUR_DB_PASSWORD' \
+  raviko-api
+```
+
+The media volume must be backed up and retained when containers are replaced. A local Docker volume is suitable for a single-host deployment only; it is not shared across multiple application instances. For scalable hosting, move uploads to private object storage and keep authorization checks on downloads.
+
 The container image is only a packaging step. It does not create a hosting account, provision a persistent database, configure a public HTTPS domain, or deploy the service. Do not use the default in-memory H2 database for a public launch.
 
 ## Implemented API routes
