@@ -9,7 +9,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ApiSchemaTest {
  @Autowired JdbcTemplate db;
  @Test void allCoreTablesAreInitialized() {
-  for(String table:new String[]{"USERS","SESSIONS","POSTS","POST_REACTIONS","COMMENTS","FOLLOWS","FRIEND_REQUESTS","BLOCKS","CONVERSATIONS","CONVERSATION_MEMBERS","MESSAGES","USER_PROFILES","NOTIFICATIONS"}) {
+  for(String table:new String[]{"USERS","SESSIONS","POSTS","POST_REACTIONS","COMMENTS","POST_REPORTS","FOLLOWS","FRIEND_REQUESTS","BLOCKS","CONVERSATIONS","CONVERSATION_MEMBERS","MESSAGES","USER_PROFILES","NOTIFICATIONS"}) {
    Integer count=db.queryForObject("SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA='PUBLIC' AND TABLE_NAME=?",Integer.class,table);
    assertThat(count).as("table "+table).isEqualTo(1);
   }
