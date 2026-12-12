@@ -284,7 +284,7 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("Report Post").setView(reason)
             .setNegativeButton("Cancel",null).setPositiveButton("Send",(d,w)->{
                 String value=reason.getText().toString().trim();
-                if(value.isEmpty()){ info("कृपया Enter a reason for the report।"); return; }
+                if(value.isEmpty()){ info("Please enter a reason for the report."); return; }
                 JSONObject body=new JSONObject();
                 try{body.put("reason",value);}catch(Exception ignored){}
                 ApiClient.request(this,"POST","/api/posts/"+postId+"/report",body,true,new ApiClient.Callback(){
@@ -435,7 +435,7 @@ public class MainActivity extends Activity {
                                 public void onError(String error){ info("Media uploaded, but the post was not published: "+error+" | Media ID: "+mediaId); }
                             });
                         }
-                        public void onError(String error){ info("Could not upload media: "+error+"\nफाइल Saved on this device रहेगी।"); }
+                        public void onError(String error){ info("Could not upload media: "+error+"\nThe file will remain saved on this device."); }
                     });
                 } else if (!ApiClient.getToken(this).isEmpty()) {
                     ApiClient.createTextPost(this,body,new ApiClient.Callback(){
@@ -445,7 +445,7 @@ public class MainActivity extends Activity {
                 } else {
                     posts.add(0,new Post(body,pendingMedia==null?"":pendingMedia.toString(),pendingType,false));
                     savePosts(); showHome();
-                    if(pendingMedia!=null) info("मीडिया Saved on this device है; ऑनलाइन अपलोड के लिए Log In और सर्वर कनेक्शन जरूरी है।");
+                    if(pendingMedia!=null) info("Media is saved on this device. Log in and connect to a server to upload it online.");
                 }
             }).show();
     }
@@ -473,8 +473,8 @@ public class MainActivity extends Activity {
         } else if (requestCode == RECORD_VIDEO) {
             pendingMedia=data.getData();
             pendingType="video";
-            if (pendingMedia != null) info("कैमरे से Videos रिकॉर्ड हो गया। अब Publish Post।");
-            else info("कैमरा रिकॉर्डिंग का Videos URI No मिला। कृपया Choose Video from Gallery।");
+            if (pendingMedia != null) info("Video recorded. You can now publish it.");
+            else info("Could not get the recorded video. Please choose a video from your gallery.");
         }
     }
     private void savePosts() {
@@ -905,7 +905,7 @@ public class MainActivity extends Activity {
         ApiClient.request(this,"GET","/api/chats",null,true,new ApiClient.Callback(){
             public void onSuccess(JSONObject result){
                 JSONArray rows=result.optJSONArray("items");
-                if(rows==null||rows.length()==0){ info("अभी कोई चैट No है। किसी Member को खोजकर Send Message।"); return; }
+                if(rows==null||rows.length()==0){ info("No chats yet. Find a member and send a message."); return; }
                 ArrayList<JSONObject> chats=new ArrayList<>();
                 ArrayList<String> titles=new ArrayList<>();
                 for(int i=0;i<rows.length();i++){
@@ -951,7 +951,7 @@ public class MainActivity extends Activity {
         heading.addView(label(title,17,Color.WHITE,true));
         heading.addView(label("RAVIKO Private Chat",12,Color.rgb(220,233,248),false));
         panel.addView(heading);
-        TextView messages=label(history.isEmpty()?"यह बातचीत शुरू करें।\nअपना पहला Send Message।":history,14,Color.rgb(45,58,75),false);
+        TextView messages=label(history.isEmpty()?"Start this conversation.\nSend your first message.":history,14,Color.rgb(45,58,75),false);
         messages.setPadding(12,12,12,12);
         ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true); scroll.addView(messages);
         LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,0,1);
