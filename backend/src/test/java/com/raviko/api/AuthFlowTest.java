@@ -17,7 +17,7 @@ class AuthFlowTest {
   String response=mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
     .content("{\"name\":\"Raviko Test\",\"email\":\""+email+"\",\"password\":\"StrongPass123\"}"))
     .andExpect(status().isCreated()).andExpect(jsonPath("$.token").isNotEmpty()).andReturn().getResponse().getContentAsString();
-  String token=new org.json.JSONObject(response).getString("token");
+  String token=response.replaceAll("(?s).*?\\\"token\\\"\\s*:\\s*\\\"([^\\\"]+)\\\".*","$1");
   mvc.perform(get("/api/profile").header("Authorization","Bearer "+token))
     .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Raviko Test"));
   mvc.perform(post("/api/auth/logout").header("Authorization","Bearer "+token))
