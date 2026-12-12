@@ -45,8 +45,12 @@ public class WatchTimeController {
     public Map<String,Object> start(@PathVariable long postId, HttpServletRequest request) {
         long viewer = userId(request);
         checkPost(postId, viewer);
-        String id = UUID.randomUUID().toString();
         LocalDateTime now = LocalDateTime.now();
+        db.update("UPDATE post_watch_sessions SET active=FALSE WHERE viewer_id=? AND post_id=? AND active=TRUE AND last_heartbeat_at<?",
+            viewer, postId, now.minusMinutes(5));
+        Integer active = db.queryForObject("SELECT COUNT(*) FROM post_watch_sessions WHERE viewer_id=? AND active=TRUE", Integer.class, viewer);
+        if (active != null && active >= 5) throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Too many active watch sessions");
+        String id = UUID.randomUUID().toString();
         db.update("INSERT INTO post_watch_sessions(session_id,post_id,viewer_id,last_heartbeat_at) VALUES(?,?,?,?)",
             id, postId, viewer, now);
         return Map.of("sessionId", id, "heartbeatSeconds", 10, "qualificationSeconds", 30);
@@ -72,8 +76,17 @@ public class WatchTimeController {
         boolean qualified = total >= 30;
         db.update("UPDATE post_watch_sessions SET last_heartbeat_at=?,watched_seconds=?,qualified=? WHERE session_id=?",
             now, total, qualified, sessionId);
+        boolean newlyQualified = false;
+        if (qualified) {
+            java.sql.Date today = java.sql.Date.valueOf(java.time.LocalDate.now());
+            Integer prior = db.queryForObject("SELECT COUNT(*) FROM post_daily_qualified_views WHERE post_id=? AND viewer_id=? AND view_date=?",
+                Integer.class, postId, viewer, today);
+            newlyQualified = prior == null || prior == 0;
+            if (newlyQualified) db.update("INSERT INTO post_daily_qualified_views(post_id,viewer_id,view_date) VALUES(?,?,?)",
+                postId, viewer, today);
+        }
         return Map.of("sessionId", sessionId, "acceptedSeconds", accepted, "watchedSeconds", total,
-            "qualified", qualified, "serverTimed", true);
+            "qualified", qualified, "newlyQualifiedDailyView", newlyQualified, "serverTimed", true);
     }
 
     @PostMapping("/stop")
