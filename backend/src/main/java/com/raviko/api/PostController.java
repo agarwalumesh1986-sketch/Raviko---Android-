@@ -94,6 +94,7 @@ public class PostController {
   Long owner=db.query("SELECT user_id FROM posts WHERE id=?",(rs,n)->rs.getLong(1),postId).stream().findFirst()
       .orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Post not found"));
   if(owner!=uid) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"You can delete only your own post");
+  db.update("DELETE FROM post_media WHERE post_id=?",postId);
   db.update("DELETE FROM post_reports WHERE post_id=?",postId);
   db.update("DELETE FROM post_reactions WHERE post_id=?",postId);
   db.update("DELETE FROM comments WHERE post_id=?",postId);
