@@ -59,6 +59,9 @@ The container image is only a packaging step. It does not create a hosting accou
 - `POST /api/chats`, `GET /api/chats`, `GET/POST /api/chats/{chatId}/messages`
 - `GET /api/notifications`, `GET /api/notifications/unread-count`
 - `POST /api/notifications/{id}/read`, `POST /api/notifications/read-all`
+- `POST /api/creator/enable` (turn on Creator Mode for the signed-in account)
+- `GET /api/creator/dashboard` (creator profile metrics and ledger totals)
+- `GET /api/creator/eligibility` (current program status and general requirements)
 
 Protected routes require `Authorization: Bearer <token>`. Passwords are BCrypt-hashed; raw session tokens are returned once and only SHA-256 hashes are stored.
 
