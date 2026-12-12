@@ -99,3 +99,12 @@ CREATE TABLE IF NOT EXISTS messages (
 );
 CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages(conversation_id,id);
 CREATE INDEX IF NOT EXISTS idx_conversation_members_user ON conversation_members(user_id,conversation_id);
+
+CREATE TABLE IF NOT EXISTS user_profiles (
+ user_id BIGINT PRIMARY KEY,
+ bio VARCHAR(500) NOT NULL DEFAULT '',
+ avatar_url VARCHAR(1000),
+ cover_url VARCHAR(1000),
+ updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ CONSTRAINT fk_profile_user FOREIGN KEY(user_id) REFERENCES users(id)
+);
