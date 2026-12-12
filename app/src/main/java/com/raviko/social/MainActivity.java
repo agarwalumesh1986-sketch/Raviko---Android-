@@ -306,6 +306,10 @@ public class MainActivity extends Activity {
                 }).show();
         }); root.addView(account);
 
+        Button profileOnline = new Button(this); profileOnline.setText("ऑनलाइन प्रोफाइल देखें");
+        profileOnline.setOnClickListener(v -> loadOnlineProfile()); root.addView(profileOnline);
+        Button editProfile = new Button(this); editProfile.setText("नाम और परिचय बदलें");
+        editProfile.setOnClickListener(v -> editOnlineProfile()); root.addView(editProfile);
         Button notifications = new Button(this); notifications.setText("सूचनाएँ देखें");
         notifications.setOnClickListener(v -> loadNotifications()); root.addView(notifications);
         Button clear = new Button(this); clear.setText("इस डिवाइस की डेमो पोस्ट मिटाएँ");
@@ -314,6 +318,48 @@ public class MainActivity extends Activity {
         root.addView(clear);
         root.addView(new View(this),new LinearLayout.LayoutParams(1,0,1)); addNav();
     }
+    private void loadOnlineProfile() {
+        if(ApiClient.getToken(this).isEmpty()){ info("प्रोफाइल देखने के लिए पहले लॉगिन करें।"); return; }
+        ApiClient.request(this,"GET","/api/profile",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject p){
+                String details="नाम: "+p.optString("name","")+
+                    "\\nईमेल: "+p.optString("email","")+
+                    "\\nपरिचय: "+p.optString("bio","")+
+                    "\\nफॉलोअर्स: "+p.optInt("followersCount",0)+
+                    "\\nफॉलोइंग: "+p.optInt("followingCount",0)+
+                    "\\nपोस्ट: "+p.optInt("postsCount",0);
+                new AlertDialog.Builder(MainActivity.this).setTitle("मेरी ऑनलाइन प्रोफाइल")
+                    .setMessage(details).setPositiveButton("ठीक है",null).show();
+            }
+            public void onError(String error){ info("प्रोफाइल लोड नहीं हुई: "+error); }
+        });
+    }
+
+    private void editOnlineProfile() {
+        if(ApiClient.getToken(this).isEmpty()){ info("प्रोफाइल बदलने के लिए पहले लॉगिन करें।"); return; }
+        ApiClient.request(this,"GET","/api/profile",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject p){
+                LinearLayout panel=column();
+                EditText name=new EditText(MainActivity.this); name.setSingleLine(true);
+                name.setHint("आपका नाम"); name.setText(p.optString("name",""));
+                EditText bio=new EditText(MainActivity.this); bio.setHint("अपने बारे में लिखें (500 अक्षर तक)");
+                bio.setMinLines(2); bio.setText(p.optString("bio",""));
+                panel.addView(name); panel.addView(bio);
+                new AlertDialog.Builder(MainActivity.this).setTitle("प्रोफाइल संपादित करें")
+                    .setView(panel).setNegativeButton("रद्द",null).setPositiveButton("सेव",(d,w)->{
+                        JSONObject body=new JSONObject();
+                        try{body.put("name",name.getText().toString().trim()); body.put("bio",bio.getText().toString().trim());}
+                        catch(Exception ignored){}
+                        ApiClient.request(MainActivity.this,"PATCH","/api/profile",body,true,new ApiClient.Callback(){
+                            public void onSuccess(JSONObject result){ info("आपकी ऑनलाइन प्रोफाइल अपडेट हो गई।"); }
+                            public void onError(String error){ info("प्रोफाइल अपडेट नहीं हुई: "+error); }
+                        });
+                    }).show();
+            }
+            public void onError(String error){ info("प्रोफाइल नहीं खुली: "+error); }
+        });
+    }
+
     private void loadNotifications() {
         if(ApiClient.getToken(this).isEmpty()){ info("सूचनाएँ देखने के लिए पहले लॉगिन करें।"); return; }
         ApiClient.request(this,"GET","/api/notifications",null,true,new ApiClient.Callback(){
