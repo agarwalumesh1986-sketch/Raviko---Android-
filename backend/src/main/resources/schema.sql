@@ -153,3 +153,13 @@ CREATE TABLE IF NOT EXISTS media_assets (
  CONSTRAINT fk_media_user FOREIGN KEY(user_id) REFERENCES users(id)
 );
 CREATE INDEX IF NOT EXISTS idx_media_user ON media_assets(user_id,created_at);
+
+CREATE TABLE IF NOT EXISTS post_media (
+ post_id BIGINT NOT NULL,
+ media_id VARCHAR(36) NOT NULL UNIQUE,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(post_id,media_id),
+ CONSTRAINT fk_post_media_post FOREIGN KEY(post_id) REFERENCES posts(id),
+ CONSTRAINT fk_post_media_asset FOREIGN KEY(media_id) REFERENCES media_assets(id)
+);
+CREATE INDEX IF NOT EXISTS idx_post_media_post ON post_media(post_id);
