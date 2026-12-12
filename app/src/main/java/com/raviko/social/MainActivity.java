@@ -517,6 +517,7 @@ public class MainActivity extends Activity {
         addProfileAction(actions,"नया ग्रुप चैट","अपना ग्रुप बनाएँ",()->createGroupChatDialog());
         addProfileAction(actions,"Friend Requests","आने वाली रिक्वेस्ट देखें",()->loadFriendRequests());
         addProfileAction(actions,"नोटिफिकेशन","नई गतिविधियों की सूचना देखें",()->loadNotifications());
+        addProfileAction(actions,"Creator Professional Dashboard","फॉलोअर्स, पोस्ट और Monetization स्थिति देखें",()->creatorDashboard());
         addProfileAction(actions,"सर्वर सेटिंग","ऑनलाइन कनेक्शन सेट और जाँचें",()->serverSettings());
         addProfileAction(actions,"डेमो पोस्ट साफ करें","केवल इस डिवाइस की स्थानीय पोस्ट हटाएँ",()->new AlertDialog.Builder(this)
             .setMessage("क्या आप सभी स्थानीय डेमो पोस्ट हटाना चाहते हैं?")
@@ -526,6 +527,62 @@ public class MainActivity extends Activity {
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         addNav();
     }
+    private void creatorDashboard() {
+        if(ApiClient.getToken(this).isEmpty()){ info("Creator Dashboard देखने के लिए पहले लॉगिन करें।"); return; }
+        ApiClient.request(this,"GET","/api/creator/dashboard",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject data){
+                JSONObject metrics=data.optJSONObject("metrics");
+                JSONObject earnings=data.optJSONObject("earnings");
+                if(metrics==null) metrics=new JSONObject();
+                if(earnings==null) earnings=new JSONObject();
+                LinearLayout panel=column(); panel.setPadding(14,12,14,12);
+                LinearLayout hero=column(); hero.setPadding(16,14,16,14);
+                hero.setBackground(panelShape(Color.rgb(20,55,98),18));
+                hero.addView(label("RAVIKO Creator Studio",19,Color.WHITE,true));
+                hero.addView(label("आपकी प्रोफाइल और कंटेंट की प्रगति",13,Color.rgb(220,233,248),false));
+                panel.addView(hero);
+                panel.addView(label("आपके आँकड़े",17,Color.rgb(25,48,76),true));
+                String[][] values={
+                    {"पोस्ट",String.valueOf(metrics.optInt("posts",0))},
+                    {"फॉलोअर्स",String.valueOf(metrics.optInt("followers",0))},
+                    {"फॉलोइंग",String.valueOf(metrics.optInt("following",0))},
+                    {"मिले Likes",String.valueOf(metrics.optInt("likesReceived",0))},
+                    {"मिली टिप्पणियाँ",String.valueOf(metrics.optInt("commentsReceived",0))}
+                };
+                for(String[] pair:values){
+                    LinearLayout line=new LinearLayout(MainActivity.this);
+                    line.setPadding(12,9,12,9); line.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                    line.setBackground(panelShape(Color.WHITE,12));
+                    line.addView(label(pair[0],14,Color.DKGRAY,false),new LinearLayout.LayoutParams(0,-2,1));
+                    line.addView(label(pair[1],16,blue,true));
+                    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.topMargin=5; panel.addView(line,lp);
+                }
+                panel.addView(label("Monetization स्थिति",17,Color.rgb(25,48,76),true));
+                panel.addView(label("अभी शुरू नहीं हुई",15,Color.rgb(150,85,25),true));
+                panel.addView(label("RAVIKO पर views से कमाई, Stars और payouts अभी चालू नहीं हैं। कोई नकली कमाई या अनुमानित भुगतान नहीं दिखाया जा रहा है।",13,Color.DKGRAY,false));
+                panel.addView(label("भुगतान की गई राशि: ₹"+(earnings.optLong("paidMinorUnits",0)/100.0),14,Color.DKGRAY,false));
+                panel.addView(label("लंबित राशि: ₹"+(earnings.optLong("pendingMinorUnits",0)/100.0),14,Color.DKGRAY,false));
+                if(!data.optBoolean("creatorMode",false)){
+                    Button enable=actionButton("Creator Mode चालू करें",Color.rgb(25,91,155),Color.WHITE);
+                    enable.setOnClickListener(v->{
+                        enable.setEnabled(false);
+                        ApiClient.request(MainActivity.this,"POST","/api/creator/enable",new JSONObject(),true,new ApiClient.Callback(){
+                            public void onSuccess(JSONObject result){ info("Creator Mode चालू हो गया।"); creatorDashboard(); }
+                            public void onError(String error){ enable.setEnabled(true); info("Creator Mode चालू नहीं हुआ: "+error); }
+                        });
+                    });
+                    panel.addView(enable);
+                } else {
+                    panel.addView(label("Creator Mode चालू है",13,Color.rgb(35,120,75),true));
+                }
+                ScrollView scroll=new ScrollView(MainActivity.this); scroll.addView(panel);
+                new AlertDialog.Builder(MainActivity.this).setTitle("Creator Dashboard")
+                    .setView(scroll).setPositiveButton("बंद",null).show();
+            }
+            public void onError(String error){ info("Creator Dashboard नहीं खुला: "+error); }
+        });
+    }
+
     private void loadOnlineProfile() {
         if(ApiClient.getToken(this).isEmpty()){ info("प्रोफाइल देखने के लिए पहले लॉगिन करें।"); return; }
         ApiClient.request(this,"GET","/api/profile",null,true,new ApiClient.Callback(){
