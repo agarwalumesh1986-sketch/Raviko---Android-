@@ -44,6 +44,7 @@ The container image is only a packaging step. It does not create a hosting accou
 ## Implemented API routes
 
 - `GET /api/health`
+- `GET /api/admin/reports?status=pending` and `PATCH /api/admin/reports/{reportId}` (admin-only report review; configure `RAVIKO_ADMIN_EMAIL` to the exact registered admin account email; when blank, admin routes remain disabled)
 - `POST /api/media` (multipart upload; authenticated; 25 MB limit)
 - `GET /api/media/{mediaId}` (authenticated download; visibility and block rules apply)
 - `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`
@@ -66,7 +67,7 @@ The container image is only a packaging step. It does not create a hosting accou
 - Creator dashboard includes server-timed watch-time and deduplicated qualified daily-view development metrics; a viewer can qualify at most once per post per day. Active watch sessions are limited and stale sessions expire. These metrics are not connected to payouts or ad revenue
 - `GET /api/creator/eligibility` (current program status and general requirements)
 
-Protected routes require `Authorization: Bearer <token>`. Passwords are BCrypt-hashed; raw session tokens are returned once and only SHA-256 hashes are stored.
+Set `RAVIKO_ADMIN_EMAIL` in the deployment environment to the exact email address of the registered admin account. Admin report-review endpoints return 403 unless the authenticated account matches this configured email; leaving it blank disables admin access. Never expose admin controls based only on a client-side flag.\n\nProtected routes require `Authorization: Bearer <token>`. Passwords are BCrypt-hashed; raw session tokens are returned once and only SHA-256 hashes are stored.
 
 ## Not production-ready yet
 
