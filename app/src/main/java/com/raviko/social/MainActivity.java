@@ -130,8 +130,8 @@ public class MainActivity extends Activity {
                 LinearLayout list=column();
                 for(int i=0;i<items.length();i++){
                     JSONObject post=items.optJSONObject(i); if(post==null) continue;
-                    LinearLayout card=column(); card.setBackgroundColor(Color.WHITE);
-                    card.addView(label(post.optString("name","RAVIKO सदस्य"),15,blue,true));
+                    LinearLayout card=column(); card.setPadding(14,12,14,12); card.setBackground(panelShape(Color.WHITE,18));
+                    card.addView(label(post.optString("name","RAVIKO सदस्य"),16,blue,true));
                     card.addView(label(post.optString("body",""),16,Color.BLACK,false));
                     String mediaId=post.optString("mediaId","");
                     String mediaType=post.optString("mediaType","");
@@ -163,25 +163,27 @@ public class MainActivity extends Activity {
                     }
                     TextView counts=label("♥ "+post.optInt("likeCount",0)+"   ·   टिप्पणियाँ "+post.optInt("commentCount",0),13,Color.DKGRAY,false);
                     card.addView(counts);
-                    LinearLayout actions=new LinearLayout(MainActivity.this);
-                    Button like=new Button(MainActivity.this); like.setText("♥ Like");
+                    LinearLayout primaryActions=new LinearLayout(MainActivity.this);
+                    Button like=actionButton("♥ पसंद",Color.rgb(232,241,251),Color.rgb(25,83,145));
                     like.setOnClickListener(v->onlineLike(post.optLong("id"),counts));
-                    Button comment=new Button(MainActivity.this); comment.setText("Comment");
-                    Button report=new Button(MainActivity.this); report.setText("Report");
-                    Button edit=new Button(MainActivity.this); edit.setText("Edit");
+                    Button comment=actionButton("टिप्पणी",Color.rgb(232,241,251),Color.rgb(25,83,145));
+                    comment.setOnClickListener(v->onlineComments(post.optLong("id")));
+                    primaryActions.addView(like,new LinearLayout.LayoutParams(0,-2,1));
+                    primaryActions.addView(comment,new LinearLayout.LayoutParams(0,-2,1));
+                    card.addView(primaryActions);
+                    LinearLayout secondaryActions=new LinearLayout(MainActivity.this);
+                    Button report=actionButton("रिपोर्ट",Color.rgb(247,247,247),Color.DKGRAY);
+                    Button edit=actionButton("संपादित",Color.rgb(247,247,247),Color.DKGRAY);
+                    Button delete=actionButton("हटाएँ",Color.rgb(255,239,239),Color.rgb(160,45,45));
                     edit.setOnClickListener(v->editOnlinePost(post.optLong("id"),post.optString("body","")));
-                    Button delete=new Button(MainActivity.this); delete.setText("Delete");
                     delete.setOnClickListener(v->deleteOnlinePost(post.optLong("id")));
                     report.setOnClickListener(v->reportOnlinePost(post.optLong("id")));
-                    comment.setOnClickListener(v->onlineComments(post.optLong("id")));
-                    actions.addView(like,new LinearLayout.LayoutParams(0,-2,1));
-                    actions.addView(comment,new LinearLayout.LayoutParams(0,-2,1));
-                    actions.addView(report,new LinearLayout.LayoutParams(0,-2,1));
-                    actions.addView(edit,new LinearLayout.LayoutParams(0,-2,1));
-                    actions.addView(delete,new LinearLayout.LayoutParams(0,-2,1));
-                    card.addView(actions);
-                    list.addView(card,new LinearLayout.LayoutParams(-1,-2));
-                    View gap=new View(MainActivity.this); list.addView(gap,new LinearLayout.LayoutParams(1,8));
+                    secondaryActions.addView(report,new LinearLayout.LayoutParams(0,-2,1));
+                    secondaryActions.addView(edit,new LinearLayout.LayoutParams(0,-2,1));
+                    secondaryActions.addView(delete,new LinearLayout.LayoutParams(0,-2,1));
+                    card.addView(secondaryActions);
+                    LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);
+                    cp.setMargins(10,6,10,6); list.addView(card,cp);
                 }
                 ScrollView scroll=new ScrollView(MainActivity.this); scroll.addView(list);
                 new AlertDialog.Builder(MainActivity.this).setTitle("RAVIKO ऑनलाइन फ़ीड").setView(scroll)
