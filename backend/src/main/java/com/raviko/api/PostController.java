@@ -67,7 +67,8 @@ public class PostController {
   int safePage=Math.max(0,Math.min(page,10000)), safeSize=Math.max(1,Math.min(size,50));
   String sql="SELECT p.id,p.user_id AS userId,u.name,p.body,p.created_at AS createdAt,"+
    "(SELECT COUNT(*) FROM post_reactions r WHERE r.post_id=p.id) AS likeCount,"+
-   "(SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id) AS commentCount,"+\n   "(SELECT COUNT(*) FROM post_daily_views v WHERE v.post_id=p.id) AS viewsCount,"+
+   "(SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id) AS commentCount,"+
+   "(SELECT COUNT(*) FROM post_daily_views v WHERE v.post_id=p.id) AS viewsCount,"+
    "(SELECT pm.media_id FROM post_media pm WHERE pm.post_id=p.id LIMIT 1) AS mediaId,"+
    "(SELECT ma.content_type FROM post_media pm JOIN media_assets ma ON ma.id=pm.media_id WHERE pm.post_id=p.id LIMIT 1) AS mediaType "+
    "FROM posts p JOIN users u ON u.id=p.user_id LEFT JOIN profile_settings ps ON ps.user_id=p.user_id "+
