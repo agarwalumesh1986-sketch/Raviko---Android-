@@ -39,6 +39,12 @@ public class AuthController {
   if(rows.isEmpty() || !encoder.matches(req.password(),(String)rows.get(0)[3])) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Invalid email or password");
   return issueSession((Long)rows.get(0)[0],(String)rows.get(0)[1],(String)rows.get(0)[2]);
  }
+ @PostMapping("/auth/logout")
+ public Map<String,String> logout(@RequestHeader(value="Authorization",required=false) String header) {
+  if(header==null || !header.startsWith("Bearer ")) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+  db.update("DELETE FROM sessions WHERE token_hash=?",hash(header.substring(7).trim()));
+  return Map.of("status","logged_out");
+ }
  private Map<String,Object> issueSession(long id,String name,String email) {
   String token=UUID.randomUUID().toString()+UUID.randomUUID();
   db.update("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)",hash(token),id,LocalDateTime.now().plusDays(30));
