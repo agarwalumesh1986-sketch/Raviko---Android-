@@ -692,11 +692,12 @@ public class MainActivity extends Activity {
             LinearLayout card=column(); card.setBackgroundColor(Color.WHITE);
             card.addView(label("RAVIKO Member · Saved on this device",13,Color.DKGRAY,true));
             if(post.body!=null&&!post.body.isEmpty()) card.addView(label(post.body,15,Color.BLACK,false));
-            VideoView video=new VideoView(this);
-            video.setVideoURI(Uri.parse(post.media));
-            card.addView(video,new LinearLayout.LayoutParams(-1,520));
+            android.widget.FrameLayout videoBox=new android.widget.FrameLayout(this);
+            videoBox.setBackgroundColor(Color.BLACK);
+            PlayerView video=createVideoPlayer(Uri.parse(post.media),videoBox,false);
+            card.addView(videoBox,new LinearLayout.LayoutParams(-1,dp(320)));
             Button play=new Button(this); play.setText("▶ Play Video");
-            play.setOnClickListener(v->{ if(video.isPlaying()) video.pause(); else video.start(); });
+            play.setOnClickListener(v->{ if(video.getPlayer()!=null&&video.getPlayer().isPlaying()){video.getPlayer().pause();play.setText("▶ Play Video");}else{if(video.getPlayer()!=null)video.getPlayer().play();play.setText("Ⅱ Pause Video");} });
             card.addView(play);
             Button share=new Button(this); share.setText("Share Video on WhatsApp");
             share.setOnClickListener(v->shareVideo(Uri.parse(post.media),post.body));
