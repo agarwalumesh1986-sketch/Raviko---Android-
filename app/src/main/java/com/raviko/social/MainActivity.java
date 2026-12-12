@@ -8,11 +8,15 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.view.View;
 import android.widget.*;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.util.ArrayList;
+import java.net.HttpURLConnection;
+import java.net.URL;
 
 public class MainActivity extends Activity {
     private final int blue = Color.rgb(35, 104, 210);
@@ -410,17 +414,49 @@ public class MainActivity extends Activity {
         if(ApiClient.getToken(this).isEmpty()){ info("प्रोफाइल देखने के लिए पहले लॉगिन करें।"); return; }
         ApiClient.request(this,"GET","/api/profile",null,true,new ApiClient.Callback(){
             public void onSuccess(JSONObject p){
-                String details="नाम: "+p.optString("name","")+
-                    "\\nईमेल: "+p.optString("email","")+
-                    "\\nपरिचय: "+p.optString("bio","")+
-                    "\\nफॉलोअर्स: "+p.optInt("followersCount",0)+
-                    "\\nफॉलोइंग: "+p.optInt("followingCount",0)+
-                    "\\nपोस्ट: "+p.optInt("postsCount",0);
+                LinearLayout panel=column();
+                String coverUrl=p.optString("coverUrl","");
+                String avatarUrl=p.optString("avatarUrl","");
+                if(!coverUrl.isEmpty()){
+                    ImageView cover=new ImageView(MainActivity.this);
+                    cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                    panel.addView(cover,new LinearLayout.LayoutParams(-1,180));
+                    loadRemoteImage(cover,coverUrl);
+                }
+                if(!avatarUrl.isEmpty()){
+                    ImageView avatar=new ImageView(MainActivity.this);
+                    avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                    LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(150,150);
+                    size.gravity=android.view.Gravity.CENTER_HORIZONTAL;
+                    panel.addView(avatar,size); loadRemoteImage(avatar,avatarUrl);
+                }
+                panel.addView(label("नाम: "+p.optString("name",""),17,Color.BLACK,true));
+                panel.addView(label("ईमेल: "+p.optString("email",""),14,Color.DKGRAY,false));
+                panel.addView(label("परिचय: "+p.optString("bio",""),15,Color.DKGRAY,false));
+                panel.addView(label("फॉलोअर्स: "+p.optInt("followersCount",0)+"   ·   फॉलोइंग: "+p.optInt("followingCount",0)+"   ·   पोस्ट: "+p.optInt("postsCount",0),14,Color.DKGRAY,false));
                 new AlertDialog.Builder(MainActivity.this).setTitle("मेरी ऑनलाइन प्रोफाइल")
-                    .setMessage(details).setPositiveButton("ठीक है",null).show();
+                    .setView(panel).setPositiveButton("ठीक है",null).show();
             }
             public void onError(String error){ info("प्रोफाइल लोड नहीं हुई: "+error); }
         });
+    }
+
+    private void loadRemoteImage(ImageView target,String imageUrl) {
+        if(imageUrl==null || !imageUrl.startsWith("https://")) return;
+        new Thread(()->{
+            HttpURLConnection connection=null;
+            try{
+                connection=(HttpURLConnection)new URL(imageUrl).openConnection();
+                connection.setConnectTimeout(7000); connection.setReadTimeout(7000);
+                connection.setInstanceFollowRedirects(true);
+                connection.connect();
+                if(connection.getResponseCode()==200){
+                    Bitmap bitmap=BitmapFactory.decodeStream(connection.getInputStream());
+                    if(bitmap!=null) runOnUiThread(()->target.setImageBitmap(bitmap));
+                }
+            }catch(Exception ignored){}
+            finally{if(connection!=null) connection.disconnect();}
+        }).start();
     }
 
     private void editOnlineProfile() {
