@@ -227,6 +227,71 @@ public class MainActivity extends Activity {
         root.addView(clear);
         root.addView(new View(this),new LinearLayout.LayoutParams(1,0,1)); addNav();
     }
+    private void serverSettings() {
+        EditText url = new EditText(this);
+        url.setSingleLine(true); url.setHint("https://आपका-सर्वर-पता");
+        url.setText(ApiClient.getBaseUrl(this));
+        LinearLayout panel = column();
+        panel.addView(label("अपने RAVIKO API सर्वर का HTTPS पता डालें। अभी कोई सर्वर तैनात नहीं है, इसलिए काल्पनिक पता न डालें।",14,Color.DKGRAY,false));
+        panel.addView(url);
+        new AlertDialog.Builder(this).setTitle("RAVIKO सर्वर सेटिंग").setView(panel)
+            .setNegativeButton("बंद",null).setPositiveButton("सेव और जाँच",(d,w)->{
+                String value=url.getText().toString().trim();
+                ApiClient.setBaseUrl(this,value);
+                if(value.isEmpty()){ info("सर्वर पता खाली है। ऐप स्थानीय डेमो मोड में रहेगा।"); return; }
+                ApiClient.health(this,new ApiClient.Callback(){
+                    public void onSuccess(JSONObject result){ info("सर्वर कनेक्शन सफल: "+result.optString("status","ok")); }
+                    public void onError(String message){ info("सर्वर जाँच नहीं हो सकी: "+message); }
+                });
+            }).show();
+    }
+
+    private void accountDialog() {
+        new AlertDialog.Builder(this).setTitle("RAVIKO अकाउंट")
+            .setItems(new String[]{"लॉगिन","नया अकाउंट बनाएँ"},(d,which)->{
+                if(which==0) loginDialog(); else registerDialog();
+            }).setNegativeButton("रद्द",null).show();
+    }
+
+    private void loginDialog() {
+        LinearLayout panel=column();
+        EditText email=new EditText(this); email.setHint("ईमेल"); email.setSingleLine(true);
+        email.setInputType( android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS );
+        EditText password=new EditText(this); password.setHint("पासवर्ड"); password.setSingleLine(true);
+        password.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        panel.addView(email); panel.addView(password);
+        new AlertDialog.Builder(this).setTitle("RAVIKO लॉगिन").setView(panel)
+            .setNegativeButton("रद्द",null).setPositiveButton("लॉगिन",(d,w)->{
+                ApiClient.login(this,email.getText().toString().trim(),password.getText().toString(),new ApiClient.Callback(){
+                    public void onSuccess(JSONObject result){
+                        ApiClient.saveToken(MainActivity.this,result.optString("token",""));
+                        info("लॉगिन सफल।"); showProfile();
+                    }
+                    public void onError(String message){ info("लॉगिन नहीं हुआ: "+message); }
+                });
+            }).show();
+    }
+
+    private void registerDialog() {
+        LinearLayout panel=column();
+        EditText name=new EditText(this); name.setHint("आपका नाम"); name.setSingleLine(true);
+        EditText email=new EditText(this); email.setHint("ईमेल"); email.setSingleLine(true);
+        email.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        EditText password=new EditText(this); password.setHint("कम से कम 8 अक्षर का पासवर्ड"); password.setSingleLine(true);
+        password.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        panel.addView(name); panel.addView(email); panel.addView(password);
+        new AlertDialog.Builder(this).setTitle("नया RAVIKO अकाउंट").setView(panel)
+            .setNegativeButton("रद्द",null).setPositiveButton("रजिस्टर",(d,w)->{
+                ApiClient.register(this,name.getText().toString().trim(),email.getText().toString().trim(),password.getText().toString(),new ApiClient.Callback(){
+                    public void onSuccess(JSONObject result){
+                        ApiClient.saveToken(MainActivity.this,result.optString("token",""));
+                        info("अकाउंट बन गया और लॉगिन हो गया।"); showProfile();
+                    }
+                    public void onError(String message){ info("रजिस्ट्रेशन नहीं हुआ: "+message); }
+                });
+            }).show();
+    }
+
     private void info(String message) {
         new AlertDialog.Builder(this).setMessage(message).setPositiveButton("ठीक है",null).show();
     }
