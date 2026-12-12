@@ -6,11 +6,13 @@ android {
         applicationId 'com.raviko.social'
         minSdk 23
         targetSdk 35
-        versionCode 9
-        versionName '0.3.6'
+        versionCode 10
+        versionName '0.3.7'
     }
 }
 dependencies {
     implementation 'androidx.core:core:1.13.1'
+    implementation 'androidx.media3:media3-exoplayer:1.5.1'
+    implementation 'androidx.media3:media3-ui:1.5.1'
 }
 // CI build trigger
