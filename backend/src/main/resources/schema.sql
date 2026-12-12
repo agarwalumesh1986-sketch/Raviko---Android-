@@ -70,3 +70,32 @@ CREATE TABLE IF NOT EXISTS blocks (
  CONSTRAINT fk_block_blocked FOREIGN KEY(blocked_id) REFERENCES users(id)
 );
 CREATE INDEX IF NOT EXISTS idx_friend_receiver_status ON friend_requests(receiver_id,status,created_at);
+
+CREATE TABLE IF NOT EXISTS conversations (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ type VARCHAR(12) NOT NULL DEFAULT 'direct',
+ title VARCHAR(120),
+ created_by BIGINT NOT NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ CONSTRAINT fk_conversation_creator FOREIGN KEY(created_by) REFERENCES users(id),
+ CONSTRAINT chk_conversation_type CHECK (type IN ('direct','group'))
+);
+CREATE TABLE IF NOT EXISTS conversation_members (
+ conversation_id BIGINT NOT NULL,
+ user_id BIGINT NOT NULL,
+ joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(conversation_id,user_id),
+ CONSTRAINT fk_member_conversation FOREIGN KEY(conversation_id) REFERENCES conversations(id),
+ CONSTRAINT fk_member_user FOREIGN KEY(user_id) REFERENCES users(id)
+);
+CREATE TABLE IF NOT EXISTS messages (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ conversation_id BIGINT NOT NULL,
+ sender_id BIGINT NOT NULL,
+ body VARCHAR(5000) NOT NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ CONSTRAINT fk_message_conversation FOREIGN KEY(conversation_id) REFERENCES conversations(id),
+ CONSTRAINT fk_message_sender FOREIGN KEY(sender_id) REFERENCES users(id)
+);
+CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages(conversation_id,id);
+CREATE INDEX IF NOT EXISTS idx_conversation_members_user ON conversation_members(user_id,conversation_id);
