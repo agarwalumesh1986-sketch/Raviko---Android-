@@ -22,7 +22,7 @@ import android.widget.*;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.Player;
 import androidx.media3.exoplayer.ExoPlayer;
-import android.view.TextureView;
+import android.view.SurfaceView;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.util.ArrayList;
@@ -480,12 +480,18 @@ public class MainActivity extends Activity {
     }
 
     private ExoPlayer createVideoPlayer(Uri uri, android.widget.FrameLayout parent, boolean autoPlay) {
-        TextureView textureView=new TextureView(this);
-        textureView.setBackgroundColor(Color.BLACK);
-        parent.addView(textureView,new android.widget.FrameLayout.LayoutParams(-1,-1));
+        SurfaceView surfaceView=new SurfaceView(this);
+        surfaceView.setBackgroundColor(Color.BLACK);
+        parent.addView(surfaceView,new android.widget.FrameLayout.LayoutParams(-1,-1));
         ExoPlayer player=new ExoPlayer.Builder(this).build();
         activePlayers.add(player);
-        player.setVideoTextureView(textureView);
+        player.setVideoSurfaceView(surfaceView);
+        player.addListener(new Player.Listener() {
+            @Override public void onPlayerError(androidx.media3.common.PlaybackException error) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                    "Video could not be played: "+error.getErrorCodeName(),Toast.LENGTH_LONG).show());
+            }
+        });
         player.setMediaItem(MediaItem.fromUri(uri));
         player.prepare();
         if(autoPlay) player.play();
