@@ -90,7 +90,8 @@ public class PostController {
  @PostMapping("/{postId}/report")
  @ResponseStatus(HttpStatus.CREATED)
  public Map<String,Object> report(@PathVariable long postId,@RequestBody Map<String,String> body,HttpServletRequest request) {
-  long uid=userId(request); ensurePost(postId);\n  Long postOwner=db.queryForObject("SELECT user_id FROM posts WHERE id=?",Long.class,postId); ensureCanViewPosts(postOwner,request);
+  long uid=userId(request); ensurePost(postId);
+  Long postOwner=db.queryForObject("SELECT user_id FROM posts WHERE id=?",Long.class,postId); ensureCanViewPosts(postOwner,request);
   String reason=body.getOrDefault("reason","").trim();
   if(reason.isEmpty() || reason.length()>500) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"A report reason is required (max 500 characters)");
   Integer existing=db.queryForObject("SELECT COUNT(*) FROM post_reports WHERE post_id=? AND reporter_id=?",Integer.class,postId,uid);
