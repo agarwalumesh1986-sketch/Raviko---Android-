@@ -1,0 +1,184 @@
+package com.raviko.social;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
+
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Small asynchronous client for the RAVIKO REST API.
+ * The server URL is deliberately configurable; no fake production URL is embedded.
+ */
+public final class ApiClient {
+    private static final String PREFS = "raviko_api";
+    private static final String BASE_URL = "base_url";
+    private static final String TOKEN = "session_token";
+    private static final int TIMEOUT_MS = 15000;
+
+    private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+
+    public interface Callback {
+        void onSuccess(JSONObject response);
+        void onError(String message);
+    }
+
+    private ApiClient() { }
+
+    public static void setBaseUrl(Context context, String value) {
+        String url = value == null ? "" : value.trim();
+        while (url.endsWith("/")) url = url.substring(0, url.length() - 1);
+        context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putString(BASE_URL, url).apply();
+    }
+
+    public static String getBaseUrl(Context context) {
+        return context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString(BASE_URL, "");
+    }
+
+    public static void saveToken(Context context, String token) {
+        context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putString(TOKEN, token == null ? "" : token).apply();
+    }
+
+    public static String getToken(Context context) {
+        return context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString(TOKEN, "");
+    }
+
+    public static void clearToken(Context context) {
+        saveToken(context, "");
+    }
+
+    public static void health(Context context, Callback callback) {
+        request(context, "GET", "/api/health", null, false, callback);
+    }
+
+    public static void register(Context context, String name, String email,
+                                String password, Callback callback) {
+        JSONObject body = new JSONObject();
+        try {
+            body.put("name", name);
+            body.put("email", email);
+            body.put("password", password);
+        } catch (Exception e) {
+            deliverError(callback, "रजिस्ट्रेशन डेटा तैयार नहीं हो पाया।");
+            return;
+        }
+        request(context, "POST", "/api/auth/register", body, false, callback);
+    }
+
+    public static void login(Context context, String email, String password, Callback callback) {
+        JSONObject body = new JSONObject();
+        try {
+            body.put("email", email);
+            body.put("password", password);
+        } catch (Exception e) {
+            deliverError(callback, "लॉगिन डेटा तैयार नहीं हो पाया।");
+            return;
+        }
+        request(context, "POST", "/api/auth/login", body, false, callback);
+    }
+
+    public static void loadFeed(Context context, int page, int size, Callback callback) {
+        request(context, "GET", "/api/posts?page=" + Math.max(0, page)
+                + "&size=" + Math.max(1, Math.min(size, 50)), null, false, callback);
+    }
+
+    public static void createTextPost(Context context, String text, Callback callback) {
+        JSONObject body = new JSONObject();
+        try {
+            body.put("body", text);
+        } catch (Exception e) {
+            deliverError(callback, "पोस्ट तैयार नहीं हो पाई।");
+            return;
+        }
+        request(context, "POST", "/api/posts", body, true, callback);
+    }
+
+    public static void request(Context context, String method, String path, JSONObject body,
+                               boolean authenticated, Callback callback) {
+        String base = getBaseUrl(context);
+        if (base.isEmpty()) {
+            deliverError(callback, "पहले RAVIKO सर्वर का HTTPS पता सेट करना होगा। अभी ऐप स्थानीय डेमो मोड में है।");
+            return;
+        }
+        if (!base.startsWith("https://") && !base.startsWith("http://10.0.2.2")
+                && !base.startsWith("http://localhost")) {
+            deliverError(callback, "सुरक्षा के लिए सर्वर का HTTPS पता इस्तेमाल करें।");
+            return;
+        }
+
+        String token = getToken(context);
+        EXECUTOR.execute(() -> {
+            HttpURLConnection connection = null;
+            try {
+                URL url = new URL(base + path);
+                connection = (HttpURLConnection) url.openConnection();
+                connection.setRequestMethod(method);
+                connection.setConnectTimeout(TIMEOUT_MS);
+                connection.setReadTimeout(TIMEOUT_MS);
+                connection.setRequestProperty("Accept", "application/json");
+                if (body != null) {
+                    connection.setDoOutput(true);
+                    connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                    try (OutputStream out = connection.getOutputStream()) {
+                        out.write(body.toString().getBytes(StandardCharsets.UTF_8));
+                    }
+                }
+                if (authenticated) {
+                    if (token.isEmpty()) throw new IllegalStateException("पहले लॉगिन करें।");
+                    connection.setRequestProperty("Authorization", "Bearer " + token);
+                }
+
+                int status = connection.getResponseCode();
+                InputStream stream = status >= 200 && status < 300
+                        ? connection.getInputStream() : connection.getErrorStream();
+                StringBuilder responseText = new StringBuilder();
+                if (stream != null) {
+                    try (BufferedReader reader = new BufferedReader(
+                            new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                        String line;
+                        while ((line = reader.readLine()) != null) responseText.append(line);
+                    }
+                }
+                JSONObject result = responseText.length() == 0
+                        ? new JSONObject() : new JSONObject(responseText.toString());
+                if (status >= 200 && status < 300) {
+                    deliverSuccess(callback, result);
+                } else {
+                    String message = result.optString("message",
+                            result.optString("error", "सर्वर ने अनुरोध स्वीकार नहीं किया (HTTP " + status + ")"));
+                    deliverError(callback, message);
+                }
+            } catch (Exception e) {
+                String message = e.getMessage() == null
+                        ? "सर्वर से संपर्क नहीं हो पाया।" : e.getMessage();
+                deliverError(callback, message);
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        });
+    }
+
+    private static void deliverSuccess(Callback callback, JSONObject response) {
+        if (callback != null) MAIN.post(() -> callback.onSuccess(response));
+    }
+
+    private static void deliverError(Callback callback, String message) {
+        if (callback != null) MAIN.post(() -> callback.onError(message));
+    }
+}
