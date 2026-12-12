@@ -221,12 +221,17 @@ public class MainActivity extends Activity {
                     card.addView(primaryActions);
                     LinearLayout secondaryActions=new LinearLayout(MainActivity.this);
                     Button report=actionButton("रिपोर्ट",Color.rgb(247,247,247),Color.DKGRAY);
+                    Button block=actionButton("लेखक Block",Color.rgb(255,239,239),Color.rgb(150,55,55));
                     Button edit=actionButton("संपादित",Color.rgb(247,247,247),Color.DKGRAY);
                     Button delete=actionButton("हटाएँ",Color.rgb(255,239,239),Color.rgb(160,45,45));
+                    long postOwnerId=post.optLong("userId");
+                    String postOwnerName=post.optString("name","RAVIKO सदस्य");
                     edit.setOnClickListener(v->editOnlinePost(post.optLong("id"),post.optString("body","")));
                     delete.setOnClickListener(v->deleteOnlinePost(post.optLong("id")));
                     report.setOnClickListener(v->reportOnlinePost(post.optLong("id")));
+                    block.setOnClickListener(v->blockPerson(postOwnerId,postOwnerName));
                     secondaryActions.addView(report,new LinearLayout.LayoutParams(0,-2,1));
+                    secondaryActions.addView(block,new LinearLayout.LayoutParams(0,-2,1));
                     secondaryActions.addView(edit,new LinearLayout.LayoutParams(0,-2,1));
                     secondaryActions.addView(delete,new LinearLayout.LayoutParams(0,-2,1));
                     card.addView(secondaryActions);
