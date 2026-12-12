@@ -2,43 +2,43 @@
 
 This is a product roadmap, not a statement that payments or advertising are already live. Do not show earnings or payouts until a real provider integration and server-side verification are in place.
 
-## Revenue streams for RAVIKO
+## Facebook-style creator monetization model for RAVIKO
 
-1. **In-app advertising (platform revenue)**
-   - Integrate a supported mobile ad network such as Google AdMob after the app has a privacy policy, consent flow, ad placement rules and production build.
-   - Start with optional rewarded ads and limited native/banner placements; avoid disruptive ads in private chats or around sensitive content.
-   - Keep ad frequency caps and an ad-free paid tier.
-   - Never click or ask users to click ads. Ad revenue is paid by the ad network to the app publisher, not automatically to the person who posted.
+Build one unified **RAVIKO Creator Monetization** program rather than separate unrelated video bonus schemes. The Facebook reference model now includes performance-based monetization across eligible Reels, longer videos, Stories, photos and text posts, with creator support and brand partnerships alongside it. Meta's published program information also describes qualified views, earnings-rate estimates and non-qualified-view explanations.
 
-2. **Creator content earnings**
-   - Reels/video, photo and text posts can become eligible for creator rewards only after a real funding model exists.
-   - Build creator analytics, eligible-content status, earnings ledger, payout history and admin review.
-   - Fund creator payouts from an explicitly defined revenue-share pool (e.g. eligible ad revenue); do not promise fixed earnings or copy Meta's eligibility rules.
-   - Add originality, copyright, community-standard and fraud checks before paying.
+### 1. Unified content monetization
+- Eligible public Reels/short videos, longer videos, Stories, photos and text posts can earn from a creator pool funded by monetization revenue.
+- Earnings are performance-based, not a guaranteed fixed amount per view.
+- Creator dashboard metrics: qualified views, non-qualified views with reasons, watch time, engagement, estimated earnings, earnings rate per 1,000 qualified views, finalized earnings and payout history.
+- Apply originality, copyright, community standards, advertiser suitability, invalid-traffic and anti-spam checks.
+- Only show “eligible”, “at risk”, “restricted” or “not eligible” statuses based on actual server-side checks.
 
-3. **Virtual gifts / RAVIKO Stars**
-   - Users may purchase gift credits and send gifts during live streams or on eligible posts.
-   - Maintain a server-side credit ledger and immutable transaction history.
-   - Define creator share, platform fee, refunds, chargebacks and minimum payout before launch.
-   - Prevent self-gifting, bot activity and fake engagement. Do not use the name or branding of Facebook Stars.
+### 2. RAVIKO Stars / fan gifts
+- Fans buy virtual gifts and send them on eligible creator posts or live streams.
+- Creators see received gifts, pending balance and finalized balance.
+- Server-side ledger, refunds, chargebacks, abuse prevention and clear creator/platform share are mandatory.
+- Use RAVIKO branding; do not copy Meta/Facebook trademarks or UI assets.
 
-4. **Subscriptions**
-   - Monthly creator subscriptions for exclusive posts, videos, subscriber badges and private groups.
-   - Optional RAVIKO Premium subscription for ad-free use and extra product features.
-   - Use Google Play Billing for digital features sold inside the Android app, subject to current Play policies; implement server-side purchase-token verification and subscription lifecycle handling.
+### 3. Creator subscriptions
+- Monthly support subscriptions with exclusive posts/videos, subscriber badges and private groups.
+- Show price, renewal date, cancellation and benefits clearly.
+- Android digital purchases require Google Play Billing where applicable, with server-side purchase-token verification and subscription lifecycle handling.
 
-5. **Sponsored posts and business advertising**
-   - Business accounts can create paid campaigns with audience, budget, schedule and creative.
-   - Add clear “Sponsored” labels, ad review, reporting, targeting safeguards, campaign billing and advertiser analytics.
-   - Keep paid placement distinct from organic feed ranking.
+### 4. Brand partnerships
+- Creator discovery profile and collaboration requests.
+- Paid partnership disclosure on posts, campaign terms, deliverables and advertiser/creator insights.
+- Sponsored content must be clearly labelled and reviewed.
 
-6. **Brand collaborations**
-   - Creator/business discovery directory, collaboration requests, offer terms, deliverables and disclosure labels.
-   - Payments and dispute handling require a secure backend and verified payment provider.
+### 5. Creator Professional Dashboard
+- Monetization overview and eligibility checker.
+- Content performance, qualified views, watch time, earnings estimate, non-qualified reasons.
+- Payout setup, tax/KYC status, payout history and policy violations/appeals.
+- Admin moderation, audit trail and fraud review tools.
 
-7. **Marketplace and paid services (later phase)**
-   - Local business listings, promoted listings, lead generation and optional transaction fees.
-   - Seller verification, prohibited-item controls, refunds, tax and consumer-protection workflows.
+### 6. RAVIKO eligibility policy
+- Require adult age for cash monetization, verified identity/payout details, supported payout country, original content and policy compliance.
+- Set RAVIKO-specific follower, activity and view thresholds only after product launch data and legal review. Do not copy Facebook's thresholds or imply Facebook eligibility transfers to RAVIKO.
+- Use invitations/gradual rollout if operational capacity is limited; do not promise guaranteed creator earnings or fixed bonuses.
 
 ## Required implementation phases
 
@@ -48,18 +48,18 @@ This is a product roadmap, not a statement that payments or advertising are alre
 - Choose an ad network and payment provider; configure verified merchant accounts.
 - Add consent, age controls, reporting, moderation and admin audit logs.
 
-### Phase 2 — first revenue
-- AdMob integration with consent and frequency caps.
-- RAVIKO Premium subscription using Google Play Billing.
-- Server-side purchase validation, entitlement state, cancellation/refund handling.
+### Phase 2 — Creator Monetization foundation
+- Add creator/professional mode and a monetization dashboard.
+- Track views, qualified views, watch time and content eligibility on the server.
+- Add an auditable creator earnings ledger and admin review tools; no fake/demo balances.
 
-### Phase 3 — creator economy
-- Creator dashboard and content eligibility checks.
-- Gift credits, creator balances, payout ledger and admin reconciliation.
-- KYC/tax documentation and verified bank/UPI payout provider before cash payouts.
+### Phase 3 — launch monetization in stages
+- Integrate ads and define the creator revenue pool and transparent share policy.
+- Add Stars/gifts and creator subscriptions with verified purchases/refunds.
+- Add payout provider, KYC/tax checks and reconciliation before cash withdrawals.
 
-### Phase 4 — advertiser and marketplace tools
-- Business accounts, ad campaign manager, sponsored feed placements, brand deals and marketplace.
+### Phase 4 — brand partnerships and advertiser tools
+- Creator discovery, partnership requests, sponsored labels, business accounts and campaign manager.
 
 ## Current project status / blockers
 
