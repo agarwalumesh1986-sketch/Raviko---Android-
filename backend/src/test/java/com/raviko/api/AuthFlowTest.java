@@ -25,4 +25,32 @@ class AuthFlowTest {
   mvc.perform(get("/api/profile").header("Authorization","Bearer "+token))
     .andExpect(status().isUnauthorized());
  }
+
+ @Test void privateProfileBlocksOtherMembersFromProfileAndPostComments() throws Exception {
+  String suffix=Long.toString(System.nanoTime());
+  String ownerResponse=mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+    .content("{\"name\":\"Owner\",\"email\":\"owner-"+suffix+"@example.com\",\"password\":\"StrongPass123\"}"))
+    .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+  String viewerResponse=mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+    .content("{\"name\":\"Viewer\",\"email\":\"viewer-"+suffix+"@example.com\",\"password\":\"StrongPass123\"}"))
+    .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+  String ownerToken=ownerResponse.replaceAll("(?s).*?\\\"token\\\"\\s*:\\s*\\\"([^\\\"]+)\\\".*","$1");
+  String viewerToken=viewerResponse.replaceAll("(?s).*?\\\"token\\\"\\s*:\\s*\\\"([^\\\"]+)\\\".*","$1");
+  String ownerId=ownerResponse.replaceAll("(?s).*?\\\"user\\\"\\s*:\\s*\\{\\s*\\\"id\\\"\\s*:\\s*(\\d+).*","$1");
+  String postResponse=mvc.perform(post("/api/posts").header("Authorization","Bearer "+ownerToken)
+    .contentType(MediaType.APPLICATION_JSON).content("{\"body\":\"Private test post\"}"))
+    .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+  String postId=postResponse.replaceAll("(?s).*?\\\"id\\\"\\s*:\\s*(\\d+).*","$1");
+  mvc.perform(patch("/api/profile").header("Authorization","Bearer "+ownerToken)
+    .contentType(MediaType.APPLICATION_JSON).content("{\"visibility\":\"private\"}"))
+    .andExpect(status().isOk());
+  mvc.perform(get("/api/profile/"+ownerId).header("Authorization","Bearer "+viewerToken))
+    .andExpect(status().isForbidden());
+  mvc.perform(get("/api/posts/"+postId+"/comments").header("Authorization","Bearer "+viewerToken))
+    .andExpect(status().isForbidden());
+  mvc.perform(post("/api/posts/"+postId+"/comments").header("Authorization","Bearer "+viewerToken)
+    .contentType(MediaType.APPLICATION_JSON).content("{\"body\":\"Not allowed\"}"))
+    .andExpect(status().isForbidden());
+ }
+
 }
