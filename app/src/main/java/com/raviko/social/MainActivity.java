@@ -283,7 +283,7 @@ public class MainActivity extends Activity {
                                 if(isFinishing()||isDestroyed()) return;
                                 card.removeView(loading);
                                 if(mediaType.startsWith("video/")){
-                                    VideoView video=new FeedVideoView(MainActivity.this);
+                                    FeedVideoView video=new FeedVideoView(MainActivity.this);
                                     video.setVideoPath(file.getAbsolutePath());
                                     video.setOnPreparedListener(mp->{ video.setSourceSize(mp.getVideoWidth(),mp.getVideoHeight()); });
                                     card.addView(video,new LinearLayout.LayoutParams(-1,520));
@@ -518,7 +518,7 @@ public class MainActivity extends Activity {
             if (post.media != null && !post.media.isEmpty()) {
                 Uri mediaUri = Uri.parse(post.media);
                 if ("video".equals(post.type)) {
-                    VideoView video = new FeedVideoView(this);
+                    FeedVideoView video = new FeedVideoView(this);
                     video.setVideoURI(mediaUri);
                     video.setOnPreparedListener(mp->{ video.setSourceSize(mp.getVideoWidth(),mp.getVideoHeight()); });
                     card.addView(video, new LinearLayout.LayoutParams(-1, 420));
