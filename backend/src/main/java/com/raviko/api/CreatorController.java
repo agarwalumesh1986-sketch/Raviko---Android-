@@ -76,7 +76,7 @@ public class CreatorController {
             "SELECT COUNT(*) FROM post_reactions r JOIN posts p ON p.id=r.post_id WHERE p.user_id=?",
             Integer.class, uid
         );
-        Integer comments = db.queryForObject(
+        Integer views = db.queryForObject(\n            "SELECT COUNT(*) FROM post_daily_views v JOIN posts p ON p.id=v.post_id WHERE p.user_id=?",\n            Integer.class, uid\n        );\n        Integer comments = db.queryForObject(
             "SELECT COUNT(*) FROM comments c JOIN posts p ON p.id=c.post_id WHERE p.user_id=?",
             Integer.class, uid
         );
@@ -97,7 +97,7 @@ public class CreatorController {
                 "followers", followers == null ? 0 : followers,
                 "following", following == null ? 0 : following,
                 "likesReceived", likes == null ? 0 : likes,
-                "commentsReceived", comments == null ? 0 : comments
+                "commentsReceived", comments == null ? 0 : comments,\n                "uniqueViews", views == null ? 0 : views
             ),
             "earnings", Map.of(
                 "currency", "INR",
@@ -105,9 +105,9 @@ public class CreatorController {
                 "pendingMinorUnits", pendingMinor == null ? 0L : pendingMinor,
                 "live", false
             ),
-            "contentViewsAvailable", false,
+            "contentViewsAvailable", true,\n            "qualifiedViewsAvailable", false,
             "qualifiedViewsAvailable", false,
-            "message", "RAVIKO creator monetization has not launched. No views-based earnings or payouts are active."
+            "message", "Unique daily post views are tracked. Qualified watch-time views and earnings are not active; monetization has not launched."
         );
     }
 
