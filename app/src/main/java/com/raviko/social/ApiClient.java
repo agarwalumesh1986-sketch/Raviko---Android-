@@ -34,6 +34,32 @@ public final class ApiClient {
         void onSuccess(JSONObject response);
         void onError(String message);
     }
+    public interface MediaFileCallback {
+        void onSuccess(java.io.File file);
+        void onError(String message);
+    }
+
+    public static void downloadMedia(Context context,String mediaId,MediaFileCallback callback) {
+        String base=getBaseUrl(context), token=getToken(context);
+        if(base.isEmpty()||token.isEmpty()){ if(callback!=null) MAIN.post(()->callback.onError("मीडिया देखने के लिए लॉगिन और सर्वर जरूरी है।")); return; }
+        EXECUTOR.execute(()->{
+            HttpURLConnection connection=null;
+            try {
+                connection=(HttpURLConnection)new URL(base+"/api/media/"+mediaId).openConnection();
+                connection.setConnectTimeout(TIMEOUT_MS); connection.setReadTimeout(60000);
+                connection.setRequestProperty("Authorization","Bearer "+token);
+                int status=connection.getResponseCode();
+                if(status<200||status>=300) throw new IllegalStateException("मीडिया लोड नहीं हुआ (HTTP "+status+")");
+                java.io.File target=java.io.File.createTempFile("raviko_"+mediaId,".media",context.getCacheDir());
+                try(InputStream in=connection.getInputStream();java.io.FileOutputStream out=new java.io.FileOutputStream(target)){
+                    byte[] buffer=new byte[8192]; int n; long total=0;
+                    while((n=in.read(buffer))!=-1){total+=n;if(total>25L*1024*1024)throw new IllegalStateException("मीडिया 25 MB से बड़ा है।");out.write(buffer,0,n);}
+                }
+                if(callback!=null) MAIN.post(()->callback.onSuccess(target));
+            } catch(Exception e){String message=e.getMessage()==null?"मीडिया डाउनलोड नहीं हुआ।":e.getMessage();if(callback!=null) MAIN.post(()->callback.onError(message));}
+            finally{if(connection!=null)connection.disconnect();}
+        });
+    }
 
     private ApiClient() { }
 
