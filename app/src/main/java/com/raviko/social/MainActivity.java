@@ -555,7 +555,7 @@ public class MainActivity extends Activity {
                     {"पोस्ट",String.valueOf(metrics.optInt("posts",0))},
                     {"फॉलोअर्स",String.valueOf(metrics.optInt("followers",0))},
                     {"फॉलोइंग",String.valueOf(metrics.optInt("following",0))},
-                    {"मिले Likes",String.valueOf(metrics.optInt("likesReceived",0))},
+                    {"मिले Likes",String.valueOf(metrics.optInt("likesReceived",0))},\n                    {"कुल यूनिक व्यूज",String.valueOf(metrics.optInt("uniqueViews",0))},
                     {"मिली टिप्पणियाँ",String.valueOf(metrics.optInt("commentsReceived",0))}
                 };
                 for(String[] pair:values){
