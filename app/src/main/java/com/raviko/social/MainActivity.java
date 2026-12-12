@@ -8,6 +8,8 @@ import androidx.core.content.FileProvider;
 import java.io.File;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Bundle;
@@ -479,6 +481,47 @@ public class MainActivity extends Activity {
             }).show();
     }
 
+    private Uri copyMediaIntoAppStorage(Uri source, String type) throws IOException {
+        if(source==null) throw new IOException("No media selected");
+        File folder=new File(getFilesDir(),"raviko_media");
+        if(!folder.exists()&&!folder.mkdirs()) throw new IOException("Cannot create media folder");
+        String extension=type!=null&&type.startsWith("video/")?".mp4":".jpg";
+        File target=new File(folder,"media_"+System.currentTimeMillis()+extension);
+        try(InputStream in=getContentResolver().openInputStream(source);
+            OutputStream out=new FileOutputStream(target)) {
+            if(in==null) throw new IOException("Cannot read selected media");
+            byte[] buffer=new byte[8192]; int count; long total=0;
+            while((count=in.read(buffer))!=-1) {
+                total+=count;
+                if(total>250L*1024L*1024L) throw new IOException("Media file is larger than 250 MB");
+                out.write(buffer,0,count);
+            }
+            out.flush();
+        } catch(Exception ex) {
+            target.delete();
+            if(ex instanceof IOException) throw (IOException)ex;
+            throw new IOException("Could not copy selected media",ex);
+        }
+        return Uri.fromFile(target);
+    }
+
+    private Bitmap getVideoThumbnail(Uri uri) {
+        if(uri==null) return null;
+        android.media.MediaMetadataRetriever retriever=new android.media.MediaMetadataRetriever();
+        try {
+            if("file".equalsIgnoreCase(uri.getScheme())) retriever.setDataSource(uri.getPath());
+            else retriever.setDataSource(this,uri);
+            Bitmap frame=retriever.getFrameAtTime(0,android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+            if(frame==null) frame=retriever.getFrameAtTime(1000000,android.media.MediaMetadataRetriever.OPTION_CLOSEST);
+            return frame;
+        } catch(Exception ex) {
+            android.util.Log.e("RAVIKO","Video thumbnail extraction failed",ex);
+            return null;
+        } finally {
+            try { retriever.release(); } catch(Exception ignored) {}
+        }
+    }
+
     private ExoPlayer createVideoPlayer(Uri uri, android.widget.FrameLayout parent, boolean autoPlay) {
         SurfaceView surfaceView=new SurfaceView(this);
         surfaceView.setBackgroundColor(Color.BLACK);
@@ -537,13 +580,14 @@ public class MainActivity extends Activity {
                     videoFrame.setBackgroundColor(Color.rgb(235,238,242));
                     ImageView poster=new ImageView(this);
                     poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                    try {
-                        android.media.MediaMetadataRetriever retriever=new android.media.MediaMetadataRetriever();
-                        retriever.setDataSource(this,mediaUri);
-                        android.graphics.Bitmap frame=retriever.getFrameAtTime(1000000,android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
-                        if(frame!=null) poster.setImageBitmap(frame);
-                        retriever.release();
-                    } catch(Exception ignored) {}
+                    Bitmap frame=getVideoThumbnail(mediaUri);
+                    if(frame!=null) {
+                        poster.setImageBitmap(frame);
+                    } else {
+                        poster.setBackgroundColor(Color.rgb(45,58,75));
+                        poster.setImageResource(android.R.drawable.ic_media_play);
+                        poster.setColorFilter(Color.WHITE);
+                    }
                     videoFrame.addView(poster,new android.widget.FrameLayout.LayoutParams(-1,dp(320)));
                     TextView playIcon=centeredLabel("▶",34,Color.WHITE,true);
                     playIcon.setBackground(panelShape(0xAA000000,40));
@@ -647,18 +691,18 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
         super.onActivityResult(requestCode,resultCode,data);
         if (resultCode != RESULT_OK || data == null) return;
-        if (requestCode == PICK_MEDIA) {
-            pendingMedia=data.getData();
-            try { getContentResolver().takePersistableUriPermission(pendingMedia, Intent.FLAG_GRANT_READ_URI_PERMISSION); }
-            catch (Exception ignored) { }
-            String type=getContentResolver().getType(pendingMedia);
-            pendingType=(type != null && type.startsWith("video/")) ? "video" : "image";
-            info(pendingType.equals("video") ? "Video selected. After publishing, it will be saved as a local post on this device." : "Photo selected. After publishing, it will be saved as a local post on this device.");
-        } else if (requestCode == RECORD_VIDEO) {
-            pendingMedia=data.getData();
-            pendingType="video";
-            if (pendingMedia != null) info("Video recorded. You can now publish it.");
-            else info("Could not get the recorded video. Please choose a video from your gallery.");
+        if (requestCode == PICK_MEDIA || requestCode == RECORD_VIDEO) {
+            Uri selected=data.getData();
+            if(selected==null) { info("The selected media could not be opened."); return; }
+            String mime=requestCode==RECORD_VIDEO?"video/mp4":getContentResolver().getType(selected);
+            pendingType=(mime!=null&&mime.startsWith("video/"))?"video":"image";
+            try {
+                pendingMedia=copyMediaIntoAppStorage(selected,mime);
+                info(pendingType.equals("video") ? "Video copied safely into RAVIKO. You can now publish it." : "Photo copied safely into RAVIKO. You can now publish it.");
+            } catch(Exception ex) {
+                pendingMedia=null;
+                info("Could not import media: "+ex.getMessage());
+            }
         }
     }
     private void savePosts() {
