@@ -306,12 +306,30 @@ public class MainActivity extends Activity {
                 }).show();
         }); root.addView(account);
 
+        Button notifications = new Button(this); notifications.setText("सूचनाएँ देखें");
+        notifications.setOnClickListener(v -> loadNotifications()); root.addView(notifications);
         Button clear = new Button(this); clear.setText("इस डिवाइस की डेमो पोस्ट मिटाएँ");
         clear.setOnClickListener(v -> new AlertDialog.Builder(this).setMessage("क्या आप सभी स्थानीय डेमो पोस्ट हटाना चाहते हैं?")
             .setNegativeButton("नहीं",null).setPositiveButton("हाँ",(d,w)->{ posts.clear(); savePosts(); showHome(); }).show());
         root.addView(clear);
         root.addView(new View(this),new LinearLayout.LayoutParams(1,0,1)); addNav();
     }
+    private void loadNotifications() {
+        if(ApiClient.getToken(this).isEmpty()){ info("सूचनाएँ देखने के लिए पहले लॉगिन करें।"); return; }
+        ApiClient.request(this,"GET","/api/notifications",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject result){
+                JSONArray rows=result.optJSONArray("items");
+                StringBuilder message=new StringBuilder();
+                if(rows!=null) for(int i=0;i<rows.length();i++){
+                    JSONObject n=rows.optJSONObject(i); if(n!=null)
+                        message.append(n.optString("message","नई सूचना")).append("\n\n");
+                }
+                info(message.length()==0?"अभी कोई सूचना नहीं है।":message.toString());
+            }
+            public void onError(String error){ info("सूचनाएँ नहीं मिलीं: "+error); }
+        });
+    }
+
     private void serverSettings() {
         EditText url = new EditText(this);
         url.setSingleLine(true); url.setHint("https://आपका-सर्वर-पता");
