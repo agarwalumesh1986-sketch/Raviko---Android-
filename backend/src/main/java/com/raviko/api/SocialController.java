@@ -80,6 +80,11 @@ public class SocialController {
   if(n==0) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Pending request not found");
   return Map.of("requestId",requestId,"status","declined");
  }
+ @GetMapping("/blocked")
+ public List<Map<String,Object>> blockedUsers(HttpServletRequest req) {
+  long uid=me(req);
+  return db.queryForList("SELECT u.id,u.name,b.created_at AS blockedAt FROM blocks b JOIN users u ON u.id=b.blocked_id WHERE b.blocker_id=? ORDER BY b.created_at DESC,u.name",uid);
+ }
  @PostMapping("/{id}/block")
  public Map<String,Object> block(@PathVariable long id,HttpServletRequest req) {
   long uid=me(req); if(uid==id) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Cannot block yourself");
