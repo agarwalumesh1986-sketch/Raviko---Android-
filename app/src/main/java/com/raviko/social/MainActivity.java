@@ -131,6 +131,8 @@ public class MainActivity extends Activity {
         top.setBackgroundColor(Color.WHITE);
         TextView brand=label("RAVIKO",27,Color.rgb(24,119,242),true);
         brand.setSingleLine(true);
+        brand.setMaxLines(1);
+        brand.setEllipsize(android.text.TextUtils.TruncateAt.END);
         brand.setIncludeFontPadding(false);
         brand.setPadding(0,0,dp(8),0);
         top.addView(brand,new LinearLayout.LayoutParams(0,dp(48),1));
@@ -146,7 +148,7 @@ public class MainActivity extends Activity {
         messages.setTextSize(18);
         messages.setMinWidth(dp(38)); messages.setPadding(0,0,0,0);
         messages.setOnClickListener(v->showProfile());
-        top.addView(create); top.addView(search); top.addView(messages);
+        top.addView(create,new LinearLayout.LayoutParams(dp(42),dp(44))); top.addView(search,new LinearLayout.LayoutParams(dp(42),dp(44))); top.addView(messages,new LinearLayout.LayoutParams(dp(38),dp(44)));
         root.addView(top);
 
         // Main section navigation
@@ -518,12 +520,33 @@ public class MainActivity extends Activity {
             if (post.media != null && !post.media.isEmpty()) {
                 Uri mediaUri = Uri.parse(post.media);
                 if ("video".equals(post.type)) {
-                    FeedVideoView video = new FeedVideoView(this);
-                    video.setVideoURI(mediaUri);
-                    video.setOnPreparedListener(mp->{ video.setSourceSize(mp.getVideoWidth(),mp.getVideoHeight()); });
-                    card.addView(video, new LinearLayout.LayoutParams(-1, 420));
-                    Button play = actionButton("▶ Play Video",Color.rgb(232,240,249),Color.rgb(30,75,125));
-                    play.setOnClickListener(v -> video.start()); card.addView(play);
+                    android.widget.FrameLayout videoFrame=new android.widget.FrameLayout(this);
+                    videoFrame.setBackgroundColor(Color.rgb(235,238,242));
+                    ImageView poster=new ImageView(this);
+                    poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                    try {
+                        android.media.MediaMetadataRetriever retriever=new android.media.MediaMetadataRetriever();
+                        retriever.setDataSource(this,mediaUri);
+                        android.graphics.Bitmap frame=retriever.getFrameAtTime(1000000,android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+                        if(frame!=null) poster.setImageBitmap(frame);
+                        retriever.release();
+                    } catch(Exception ignored) {}
+                    videoFrame.addView(poster,new android.widget.FrameLayout.LayoutParams(-1,dp(320)));
+                    TextView playIcon=centeredLabel("▶",34,Color.WHITE,true);
+                    playIcon.setBackground(panelShape(0xAA000000,40));
+                    android.widget.FrameLayout.LayoutParams iconParams=new android.widget.FrameLayout.LayoutParams(dp(76),dp(76),android.view.Gravity.CENTER);
+                    videoFrame.addView(playIcon,iconParams);
+                    android.view.View.OnClickListener playVideo=v->{
+                        videoFrame.removeAllViews();
+                        FeedVideoView video=new FeedVideoView(this);
+                        video.setVideoURI(mediaUri);
+                        video.setOnPreparedListener(mp->{ video.setSourceSize(mp.getVideoWidth(),mp.getVideoHeight()); video.start(); });
+                        video.setOnErrorListener((mp,what,extra)->{ info("This video format could not be played on this device."); return true; });
+                        videoFrame.addView(video,new android.widget.FrameLayout.LayoutParams(-1,dp(320)));
+                    };
+                    videoFrame.setOnClickListener(playVideo);
+                    playIcon.setOnClickListener(playVideo);
+                    card.addView(videoFrame,new LinearLayout.LayoutParams(-1,dp(320)));
                 } else {
                     ImageView image = new ImageView(this);
                     image.setImageURI(mediaUri); image.setAdjustViewBounds(true);
