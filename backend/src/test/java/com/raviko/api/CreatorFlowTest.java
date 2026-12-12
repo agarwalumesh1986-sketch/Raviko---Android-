@@ -33,7 +33,7 @@ class CreatorFlowTest {
             .andExpect(jsonPath("$.creatorMode").value(false))
             .andExpect(jsonPath("$.monetizationStatus").value("not_launched"))
             .andExpect(jsonPath("$.earnings.live").value(false))
-            .andExpect(jsonPath("$.contentViewsAvailable").value(false));
+            .andExpect(jsonPath("$.contentViewsAvailable").value(true));
 
         mvc.perform(post("/api/creator/enable").header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON).content("{}"))
