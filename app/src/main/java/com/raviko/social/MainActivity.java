@@ -111,7 +111,7 @@ public class MainActivity extends Activity {
         welcome.setBackground(panelShape(Color.rgb(20,55,98),22));
         welcome.addView(label("Your World, Your Community",20,Color.WHITE,true));
         welcome.addView(label("Connect with friends and share what matters to you.",13,Color.rgb(224,235,248),false));
-        Button create = actionButton("＋  नई Posts Create",Color.rgb(255,255,255),Color.rgb(20,55,98));
+        Button create = actionButton("＋  Create Post",Color.rgb(255,255,255),Color.rgb(20,55,98));
         create.setOnClickListener(v -> composePost());
         LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2); cp.topMargin=14;
         welcome.addView(create,cp); content.addView(welcome);
@@ -123,7 +123,7 @@ public class MainActivity extends Activity {
         shortcuts.addView(online,new LinearLayout.LayoutParams(0,-2,1));
         shortcuts.addView(account,new LinearLayout.LayoutParams(0,-2,1));
         content.addView(shortcuts);
-        TextView heading=label("आपकी Posts",18,Color.rgb(25,45,70),true);
+        TextView heading=label("Your Posts",18,Color.rgb(25,45,70),true);
         heading.setPadding(5,8,5,4); content.addView(heading);
         feed=column(); renderPosts(); content.addView(feed);
         scroll.addView(content);
@@ -133,7 +133,7 @@ public class MainActivity extends Activity {
         ApiClient.loadFeed(this,0,20,new ApiClient.Callback(){
             public void onSuccess(JSONObject response) {
                 JSONArray items=response.optJSONArray("items");
-                if(items==null || items.length()==0){ info("अभी ऑनलाइन फ़ीड में कोई Posts No है।"); return; }
+                if(items==null || items.length()==0){ info("There are no posts in the online feed yet."); return; }
                 LinearLayout list=column();
                 for(int i=0;i<items.length();i++){
                     JSONObject post=items.optJSONObject(i); if(post==null) continue;
@@ -153,7 +153,7 @@ public class MainActivity extends Activity {
                                     VideoView video=new VideoView(MainActivity.this);
                                     video.setVideoPath(file.getAbsolutePath());
                                     card.addView(video,new LinearLayout.LayoutParams(-1,520));
-                                    Button play=new Button(MainActivity.this);play.setText("▶ Videos चलाएँ");
+                                    Button play=new Button(MainActivity.this);play.setText("▶ Play Video");
                                     final String[] watchSession={""};
                                     final Handler watchHandler=new Handler(Looper.getMainLooper());
                                     final Runnable[] heartbeat={null};
@@ -178,10 +178,10 @@ public class MainActivity extends Activity {
                                             public void onError(String error){ }
                                         });
                                     };
-                                    video.setOnCompletionListener(mp->{stopWatch.run();play.setText("▶ Videos चलाएँ");});
+                                    video.setOnCompletionListener(mp->{stopWatch.run();play.setText("▶ Play Video");});
                                     play.setOnClickListener(v->{
                                         if(video.isPlaying()){
-                                            video.pause();stopWatch.run();play.setText("▶ Videos चलाएँ");
+                                            video.pause();stopWatch.run();play.setText("▶ Play Video");
                                         } else {
                                             ApiClient.request(MainActivity.this,"POST","/api/posts/"+post.optLong("id")+"/view",new JSONObject(),true,new ApiClient.Callback(){
                                                 public void onSuccess(JSONObject result){ }
@@ -194,7 +194,7 @@ public class MainActivity extends Activity {
                                                 }
                                                 public void onError(String error){ }
                                             });
-                                            video.start();play.setText("Ⅱ Videos रोकें");
+                                            video.start();play.setText("Ⅱ Pause Video");
                                         }
                                     });
                                     card.addView(play);
@@ -252,44 +252,44 @@ public class MainActivity extends Activity {
     }
 
     private void editOnlinePost(long postId,String currentBody) {
-        if(ApiClient.getToken(this).isEmpty()){ info("Posts बदलने के लिए पहले Log In करें।"); return; }
-        EditText body=new EditText(this); body.setHint("Posts का टेक्स्ट"); body.setMinLines(2); body.setText(currentBody);
-        new AlertDialog.Builder(this).setTitle("अपनी Posts Edit करें").setView(body)
+        if(ApiClient.getToken(this).isEmpty()){ info("Please log in to edit posts."); return; }
+        EditText body=new EditText(this); body.setHint("Post text"); body.setMinLines(2); body.setText(currentBody);
+        new AlertDialog.Builder(this).setTitle("Edit Your Posts").setView(body)
             .setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{
                 String value=body.getText().toString().trim();
-                if(value.isEmpty()){ info("Posts खाली No हो सकती।"); return; }
+                if(value.isEmpty()){ info("Posts cannot be empty."); return; }
                 JSONObject payload=new JSONObject();
                 try{payload.put("body",value);}catch(Exception ignored){}
                 ApiClient.request(this,"PATCH","/api/posts/"+postId,payload,true,new ApiClient.Callback(){
-                    public void onSuccess(JSONObject result){ info("Posts अपडेट हो गई।"); loadOnlineFeed(); }
-                    public void onError(String error){ info("Posts अपडेट No हुई: "+error); }
+                    public void onSuccess(JSONObject result){ info("Posts updated."); loadOnlineFeed(); }
+                    public void onError(String error){ info("Could not update posts: "+error); }
                 });
             }).show();
     }
 
     private void deleteOnlinePost(long postId) {
-        if(ApiClient.getToken(this).isEmpty()){ info("Posts हटाने के लिए पहले Log In करें।"); return; }
-        new AlertDialog.Builder(this).setTitle("अपनी Posts Delete?")
-            .setMessage("आप केवल अपनी Posts हटा सकते हैं। यह कार्रवाई वापस No होगी।")
+        if(ApiClient.getToken(this).isEmpty()){ info("Please log in to delete posts."); return; }
+        new AlertDialog.Builder(this).setTitle("Delete your posts?")
+            .setMessage("You can only delete your own posts. This action cannot be undone.")
             .setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,w)->
                 ApiClient.request(this,"DELETE","/api/posts/"+postId,null,true,new ApiClient.Callback(){
-                    public void onSuccess(JSONObject result){ info("Posts हटा दी गई।"); loadOnlineFeed(); }
-                    public void onError(String error){ info("Posts No हटी: "+error); }
+                    public void onSuccess(JSONObject result){ info("Posts deleted."); loadOnlineFeed(); }
+                    public void onError(String error){ info("Could not delete posts: "+error); }
                 })).show();
     }
 
     private void reportOnlinePost(long postId) {
-        if(ApiClient.getToken(this).isEmpty()){ info("Posts Report करने के लिए पहले Log In करें।"); return; }
-        EditText reason=new EditText(this); reason.setHint("Report का कारण लिखें");
-        new AlertDialog.Builder(this).setTitle("Posts Report करें").setView(reason)
+        if(ApiClient.getToken(this).isEmpty()){ info("Please log in to report posts."); return; }
+        EditText reason=new EditText(this); reason.setHint("Enter a reason for the report");
+        new AlertDialog.Builder(this).setTitle("Report Post").setView(reason)
             .setNegativeButton("Cancel",null).setPositiveButton("Send",(d,w)->{
                 String value=reason.getText().toString().trim();
-                if(value.isEmpty()){ info("कृपया Report का कारण लिखें।"); return; }
+                if(value.isEmpty()){ info("कृपया Enter a reason for the report।"); return; }
                 JSONObject body=new JSONObject();
                 try{body.put("reason",value);}catch(Exception ignored){}
                 ApiClient.request(this,"POST","/api/posts/"+postId+"/report",body,true,new ApiClient.Callback(){
-                    public void onSuccess(JSONObject result){ info("आपकी Report मॉडरेशन के लिए भेज दी गई है।"); }
-                    public void onError(String error){ info("Report No भेजी गई: "+error); }
+                    public void onSuccess(JSONObject result){ info("Your report has been submitted for moderation."); }
+                    public void onError(String error){ info("Could not submit report: "+error); }
                 });
             }).show();
     }
@@ -321,9 +321,9 @@ public class MainActivity extends Activity {
 
     private void showCommentComposer(long postId,String existing) {
         LinearLayout panel=column();
-        TextView comments=label(existing.isEmpty()?"अभी कोई Comment No है।":existing,14,Color.DKGRAY,false);
+        TextView comments=label(existing.isEmpty()?"No comments yet.":existing,14,Color.DKGRAY,false);
         ScrollView scroll=new ScrollView(this); scroll.addView(comments);
-        EditText input=new EditText(this); input.setHint("अपनी Comment लिखें");
+        EditText input=new EditText(this); input.setHint("Write a comment");
         panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1)); panel.addView(input);
         new AlertDialog.Builder(this).setTitle("Comments").setView(panel)
             .setNegativeButton("Close",null).setPositiveButton("Send",(d,w)->{
@@ -332,8 +332,8 @@ public class MainActivity extends Activity {
                 JSONObject data=new JSONObject();
                 try{data.put("body",body);}catch(Exception ignored){}
                 ApiClient.request(this,"POST","/api/posts/"+postId+"/comments",data,true,new ApiClient.Callback(){
-                    public void onSuccess(JSONObject result){ info("आपकी Comment प्रकाशित हो गई।"); }
-                    public void onError(String message){ info("Comment No भेजी गई: "+message); }
+                    public void onSuccess(JSONObject result){ info("Your comment was posted."); }
+                    public void onError(String message){ info("Could not send comment: "+message); }
                 });
             }).show();
     }
@@ -344,8 +344,8 @@ public class MainActivity extends Activity {
             LinearLayout empty=column(); empty.setPadding(22,28,22,28);
             empty.setGravity(android.view.Gravity.CENTER);
             empty.setBackground(panelShape(Color.WHITE,18));
-            empty.addView(label("अभी कोई Posts No है",17,Color.rgb(35,55,80),true));
-            empty.addView(label("अपनी पहली Posts साझा करके शुरुआत करें।",13,Color.GRAY,false));
+            empty.addView(label("No posts yet",17,Color.rgb(35,55,80),true));
+            empty.addView(label("Share your first post to get started.",13,Color.GRAY,false));
             feed.addView(empty); return;
         }
         for (Post post : posts) {
@@ -358,7 +358,7 @@ public class MainActivity extends Activity {
             author.addView(avatar,new LinearLayout.LayoutParams(42,42));
             LinearLayout identity=column(); identity.setPadding(9,0,0,0);
             identity.addView(label("RAVIKO Member",14,Color.rgb(28,48,72),true));
-            identity.addView(label("इस डिवाइस पर Save",11,Color.rgb(125,137,151),false));
+            identity.addView(label("Saved on this device",11,Color.rgb(125,137,151),false));
             author.addView(identity); card.addView(author);
             if (post.body != null && !post.body.isEmpty()) {
                 TextView body=label(post.body,16,Color.rgb(35,45,58),false);
@@ -370,7 +370,7 @@ public class MainActivity extends Activity {
                     VideoView video = new VideoView(this);
                     video.setVideoURI(mediaUri);
                     card.addView(video, new LinearLayout.LayoutParams(-1, 420));
-                    Button play = actionButton("▶  Videos चलाएँ",Color.rgb(232,240,249),Color.rgb(30,75,125));
+                    Button play = actionButton("▶ Play Video",Color.rgb(232,240,249),Color.rgb(30,75,125));
                     play.setOnClickListener(v -> video.start()); card.addView(play);
                 } else {
                     ImageView image = new ImageView(this);
@@ -382,8 +382,8 @@ public class MainActivity extends Activity {
             View divider=new View(this); divider.setBackgroundColor(Color.rgb(235,239,244));
             LinearLayout.LayoutParams dp=new LinearLayout.LayoutParams(-1,1); dp.topMargin=8; dp.bottomMargin=5; card.addView(divider,dp);
             LinearLayout actions = new LinearLayout(this);
-            Button like = actionButton(post.liked ? "♥ Like आया" : "♡ Like",Color.WHITE,post.liked?Color.rgb(205,55,85):Color.rgb(70,85,105));
-            like.setOnClickListener(v -> { post.liked = !post.liked; like.setText(post.liked ? "♥ Like आया" : "♡ Like"); savePosts(); });
+            Button like = actionButton(post.liked ? "♥ Liked" : "♡ Like",Color.WHITE,post.liked?Color.rgb(205,55,85):Color.rgb(70,85,105));
+            like.setOnClickListener(v -> { post.liked = !post.liked; like.setText(post.liked ? "♥ Liked" : "♡ Like"); savePosts(); });
             Button comment = actionButton("◯ Comment",Color.WHITE,Color.rgb(70,85,105));
             comment.setOnClickListener(v -> info("Comments will be available when an online server is connected."));
             Button share = actionButton("↗ Share",Color.WHITE,Color.rgb(70,85,105));
@@ -394,7 +394,7 @@ public class MainActivity extends Activity {
                     Intent send = new Intent(Intent.ACTION_SEND);
                     send.setType("text/plain");
                     send.putExtra(Intent.EXTRA_TEXT, (post.body == null ? "RAVIKO post" : post.body) + "\nRAVIKO");
-                    startActivity(Intent.createChooser(send, "Posts शेयर करें"));
+                    startActivity(Intent.createChooser(send, "Share Post"));
                 }
             });
             actions.addView(like,new LinearLayout.LayoutParams(0,-2,1));
@@ -410,16 +410,16 @@ public class MainActivity extends Activity {
         LinearLayout panel = column(); panel.addView(input);
         Button photo = new Button(this); photo.setText("Choose Photo from Gallery");
         photo.setOnClickListener(v -> pickMedia("image/*"));
-        Button video = new Button(this); video.setText("गैलरी से Videos चुनें");
+        Button video = new Button(this); video.setText("Choose Video from Gallery");
         video.setOnClickListener(v -> pickMedia("video/*"));
-        Button record = new Button(this); record.setText("मोबाइल कैमरे से Videos रिकॉर्ड करें");
+        Button record = new Button(this); record.setText("Record Video with Camera");
         record.setOnClickListener(v -> recordVideo());
         panel.addView(photo); panel.addView(video); panel.addView(record);
-        new AlertDialog.Builder(this).setTitle("नई Posts").setView(panel)
+        new AlertDialog.Builder(this).setTitle("Create Post").setView(panel)
             .setNegativeButton("Cancel",null)
-            .setPositiveButton("Posts करें",(d,w)->{
+            .setPositiveButton("Publish Post",(d,w)->{
                 String body=input.getText().toString().trim();
-                if (body.isEmpty() && pendingMedia == null) { info("Posts में टेक्स्ट, फोटो या Videos जोड़ें।"); return; }
+                if (body.isEmpty() && pendingMedia == null) { info("Add text, a photo, or a video to your post."); return; }
                 if (!ApiClient.getToken(this).isEmpty() && pendingMedia != null) {
                     Uri mediaToUpload = pendingMedia;
                     String localType = pendingType;
@@ -430,22 +430,22 @@ public class MainActivity extends Activity {
                             ApiClient.createTextPost(MainActivity.this,publishedBody,mediaId,new ApiClient.Callback(){
                                 public void onSuccess(JSONObject result){
                                     posts.add(0,new Post(body,mediaToUpload.toString(),localType,false)); savePosts(); showHome();
-                                    info("मीडिया सर्वर पर अपलोड हुआ और Posts प्रकाशित हुई।");
+                                    info("Media uploaded and post published.");
                                 }
-                                public void onError(String error){ info("मीडिया अपलोड हो गया, लेकिन Posts प्रकाशित No हुई: "+error+" | Media ID: "+mediaId); }
+                                public void onError(String error){ info("Media uploaded, but the post was not published: "+error+" | Media ID: "+mediaId); }
                             });
                         }
-                        public void onError(String error){ info("Could not upload media: "+error+"\nफाइल इस डिवाइस पर Save रहेगी।"); }
+                        public void onError(String error){ info("Could not upload media: "+error+"\nफाइल Saved on this device रहेगी।"); }
                     });
                 } else if (!ApiClient.getToken(this).isEmpty()) {
                     ApiClient.createTextPost(this,body,new ApiClient.Callback(){
-                        public void onSuccess(JSONObject result){ posts.add(0,new Post(body,"","",false)); savePosts(); showHome(); info("Posts ऑनलाइन प्रकाशित हो गई।"); }
-                        public void onError(String message){ info("ऑनलाइन Posts No हुई: "+message+"\nPosts को स्थानीय डेमो में Save किया जाएगा।"); posts.add(0,new Post(body,"","",false)); savePosts(); showHome(); }
+                        public void onSuccess(JSONObject result){ posts.add(0,new Post(body,"","",false)); savePosts(); showHome(); info("Post published online."); }
+                        public void onError(String message){ info("Could not publish post online: "+message+"\nThe post will be saved in the local demo."); posts.add(0,new Post(body,"","",false)); savePosts(); showHome(); }
                     });
                 } else {
                     posts.add(0,new Post(body,pendingMedia==null?"":pendingMedia.toString(),pendingType,false));
                     savePosts(); showHome();
-                    if(pendingMedia!=null) info("मीडिया इस डिवाइस पर Save है; ऑनलाइन अपलोड के लिए Log In और सर्वर कनेक्शन जरूरी है।");
+                    if(pendingMedia!=null) info("मीडिया Saved on this device है; ऑनलाइन अपलोड के लिए Log In और सर्वर कनेक्शन जरूरी है।");
                 }
             }).show();
     }
@@ -458,7 +458,7 @@ public class MainActivity extends Activity {
     private void recordVideo() {
         Intent intent = new Intent(android.provider.MediaStore.ACTION_VIDEO_CAPTURE);
         if (intent.resolveActivity(getPackageManager()) != null) startActivityForResult(intent, RECORD_VIDEO);
-        else info("इस मोबाइल में Videos रिकॉर्ड करने वाला कैमरा ऐप उपलब्ध No है।");
+        else info("No video recording app is available on this phone.");
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
         super.onActivityResult(requestCode,resultCode,data);
@@ -469,12 +469,12 @@ public class MainActivity extends Activity {
             catch (Exception ignored) { }
             String type=getContentResolver().getType(pendingMedia);
             pendingType=(type != null && type.startsWith("video/")) ? "video" : "image";
-            info(pendingType.equals("video") ? "Videos चुना गया। Posts करने के बाद यह डिवाइस में Save Posts के रूप में रहेगा।" : "फोटो चुनी गई। Posts करने के बाद यह डिवाइस में Save Posts के रूप में रहेगी।");
+            info(pendingType.equals("video") ? "Video selected. After publishing, it will be saved as a local post on this device." : "Photo selected. After publishing, it will be saved as a local post on this device.");
         } else if (requestCode == RECORD_VIDEO) {
             pendingMedia=data.getData();
             pendingType="video";
-            if (pendingMedia != null) info("कैमरे से Videos रिकॉर्ड हो गया। अब Posts करें।");
-            else info("कैमरा रिकॉर्डिंग का Videos URI No मिला। कृपया गैलरी से Videos चुनें।");
+            if (pendingMedia != null) info("कैमरे से Videos रिकॉर्ड हो गया। अब Publish Post।");
+            else info("कैमरा रिकॉर्डिंग का Videos URI No मिला। कृपया Choose Video from Gallery।");
         }
     }
     private void savePosts() {
@@ -500,7 +500,7 @@ public class MainActivity extends Activity {
     }
     private void showVideos() {
         base("RAVIKO Videos");
-        root.addView(label("Videos फ़ीड",20,blue,true));
+        root.addView(label("Video Feed",20,blue,true));
         Button create=new Button(this); create.setText("＋ Videos Posts Create");
         create.setOnClickListener(v->composePost()); root.addView(create);
         ScrollView scroll=new ScrollView(this);
@@ -510,21 +510,21 @@ public class MainActivity extends Activity {
             if(!"video".equals(post.type)||post.media==null||post.media.isEmpty()) continue;
             count++;
             LinearLayout card=column(); card.setBackgroundColor(Color.WHITE);
-            card.addView(label("RAVIKO Member · इस डिवाइस पर Save",13,Color.DKGRAY,true));
+            card.addView(label("RAVIKO Member · Saved on this device",13,Color.DKGRAY,true));
             if(post.body!=null&&!post.body.isEmpty()) card.addView(label(post.body,15,Color.BLACK,false));
             VideoView video=new VideoView(this);
             video.setVideoURI(Uri.parse(post.media));
             card.addView(video,new LinearLayout.LayoutParams(-1,520));
-            Button play=new Button(this); play.setText("▶ Videos चलाएँ");
+            Button play=new Button(this); play.setText("▶ Play Video");
             play.setOnClickListener(v->{ if(video.isPlaying()) video.pause(); else video.start(); });
             card.addView(play);
-            Button share=new Button(this); share.setText("Videos WhatsApp पर शेयर करें");
+            Button share=new Button(this); share.setText("Share Video on WhatsApp");
             share.setOnClickListener(v->shareVideo(Uri.parse(post.media),post.body));
             card.addView(share);
             list.addView(card,new LinearLayout.LayoutParams(-1,-2));
             View gap=new View(this); list.addView(gap,new LinearLayout.LayoutParams(1,10));
         }
-        if(count==0) list.addView(label("अभी कोई स्थानीय Videos Posts No है। गैलरी से Videos चुनकर या कैमरे से रिकॉर्ड करके Posts Create।",15,Color.DKGRAY,false));
+        if(count==0) list.addView(label("No local videos yet. Choose a video from your gallery or record one to create a post.",15,Color.DKGRAY,false));
         scroll.addView(list); root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1)); addNav();
     }
     private void addProfileAction(LinearLayout list,String title,String detail,Runnable action) {
@@ -567,17 +567,17 @@ public class MainActivity extends Activity {
                     })).show();
         });
         addProfileAction(actions,"Online Profile","View photo, bio, and followers",()->loadOnlineProfile());
-        addProfileAction(actions,"प्रोफाइल Edit करें","Update your name and bio",()->editOnlineProfile());
+        addProfileAction(actions,"Edit Profile","Update your name and bio",()->editOnlineProfile());
         addProfileAction(actions,"Find People & Follow","Connect with new people",()->searchPeople());
         addProfileAction(actions,"My Chats & Messages","Open private conversations",()->loadChats());
         addProfileAction(actions,"New Group Chat","Create your group",()->createGroupChatDialog());
         addProfileAction(actions,"Friend Requests","View Incoming Requests",()->loadFriendRequests());
-        addProfileAction(actions,"Blocked Members","ब्लॉक किए गए Memberों को देखें या Unblock करें",()->loadBlockedMembers());
+        addProfileAction(actions,"Blocked Members","View or unblock blocked members",()->loadBlockedMembers());
         addProfileAction(actions,"Notifications","See updates about new activity",()->loadNotifications());
-        addProfileAction(actions,"Creator Professional Dashboard","Followers, Posts और Monetization Status देखें",()->creatorDashboard());
+        addProfileAction(actions,"Creator Professional Dashboard","View followers, posts, and monetization status",()->creatorDashboard());
         addProfileAction(actions,"Server Settings","Configure and test your online connection",()->serverSettings());
-        addProfileAction(actions,"डेमो Posts साफ करें","केवल इस डिवाइस की स्थानीय Posts Delete",()->new AlertDialog.Builder(this)
-            .setMessage("क्या आप सभी स्थानीय डेमो Posts हटाना चाहते हैं?")
+        addProfileAction(actions,"Clear Demo Posts","Delete only local posts saved on this device",()->new AlertDialog.Builder(this)
+            .setMessage("Do you want to delete all local demo posts?")
             .setNegativeButton("No",null).setPositiveButton("Yes",(d,w)->{posts.clear();savePosts();showHome();}).show());
         content.addView(actions);
         scroll.addView(content);
@@ -605,7 +605,7 @@ public class MainActivity extends Activity {
                     {"Following",String.valueOf(metrics.optInt("following",0))},
                     {"Likes Received",String.valueOf(metrics.optInt("likesReceived",0))},
                     {"Total Unique Views",String.valueOf(metrics.optInt("uniqueViews",0))},
-                    {"मिली Comments",String.valueOf(metrics.optInt("commentsReceived",0))}
+                    {"Comments Received",String.valueOf(metrics.optInt("commentsReceived",0))}
                 };
                 for(String[] pair:values){
                     LinearLayout line=new LinearLayout(MainActivity.this);
@@ -616,8 +616,8 @@ public class MainActivity extends Activity {
                     LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.topMargin=5; panel.addView(line,lp);
                 }
                 panel.addView(label("Monetization Status",17,Color.rgb(25,48,76),true));
-                panel.addView(label("अभी शुरू No हुई",15,Color.rgb(150,85,25),true));
-                panel.addView(label("RAVIKO पर views से कमाई, Stars और payouts अभी चालू No हैं। कोई नकली कमाई या अनुमानित भुगतान No दिखाया जा रहा है।",13,Color.DKGRAY,false));
+                panel.addView(label("Not Started",15,Color.rgb(150,85,25),true));
+                panel.addView(label("Earnings from views, Stars, and payouts are not available on RAVIKO yet. No estimated or fictional earnings are shown.",13,Color.DKGRAY,false));
                 panel.addView(label("Amount Paid: ₹"+(earnings.optLong("paidMinorUnits",0)/100.0),14,Color.DKGRAY,false));
                 panel.addView(label("Pending Amount: ₹"+(earnings.optLong("pendingMinorUnits",0)/100.0),14,Color.DKGRAY,false));
                 if(!data.optBoolean("creatorMode",false)){
@@ -626,7 +626,7 @@ public class MainActivity extends Activity {
                         enable.setEnabled(false);
                         ApiClient.request(MainActivity.this,"POST","/api/creator/enable",new JSONObject(),true,new ApiClient.Callback(){
                             public void onSuccess(JSONObject result){ info("Creator Mode enabled."); creatorDashboard(); }
-                            public void onError(String error){ enable.setEnabled(true); info("Creator Mode चालू No हुआ: "+error); }
+                            public void onError(String error){ enable.setEnabled(true); info("Could not enable Creator Mode: "+error); }
                         });
                     });
                     panel.addView(enable);
@@ -637,7 +637,7 @@ public class MainActivity extends Activity {
                 new AlertDialog.Builder(MainActivity.this).setTitle("Creator Dashboard")
                     .setView(scroll).setPositiveButton("Close",null).show();
             }
-            public void onError(String error){ info("Creator Dashboard No खुला: "+error); }
+            public void onError(String error){ info("Could not open Creator Dashboard: "+error); }
         });
     }
 
@@ -665,10 +665,10 @@ public class MainActivity extends Activity {
                 panel.addView(label("Email: "+p.optString("email",""),14,Color.DKGRAY,false));
                 panel.addView(label("Bio: "+p.optString("bio",""),15,Color.DKGRAY,false));
                 panel.addView(label("Followers: "+p.optInt("followersCount",0)+"   ·   Following: "+p.optInt("followingCount",0)+"   ·   Posts: "+p.optInt("postsCount",0),14,Color.DKGRAY,false));
-                new AlertDialog.Builder(MainActivity.this).setTitle("मेरी Online Profile")
+                new AlertDialog.Builder(MainActivity.this).setTitle("My Online Profile")
                     .setView(panel).setPositiveButton("OK",null).show();
             }
-            public void onError(String error){ info("प्रोफाइल लोड No हुई: "+error); }
+            public void onError(String error){ info("Could not load profile: "+error); }
         });
     }
 
@@ -702,7 +702,7 @@ public class MainActivity extends Activity {
                 EditText avatar=new EditText(MainActivity.this); avatar.setSingleLine(true);
                 avatar.setHint("Profile Photo HTTPS URL"); avatar.setText(p.optString("avatarUrl",""));
                 Spinner visibility=new Spinner(MainActivity.this);
-                String[] visibilityOptions={"Public","केवल Followers (Followers)","Private"};
+                String[] visibilityOptions={"Public","Followers Only","Private"};
                 ArrayAdapter<String> visibilityAdapter=new ArrayAdapter<>(MainActivity.this,android.R.layout.simple_spinner_item,visibilityOptions);
                 visibilityAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item); visibility.setAdapter(visibilityAdapter);
                 String currentVisibility=p.optString("visibility","public"); visibility.setSelection("private".equals(currentVisibility)?2:("followers".equals(currentVisibility)?1:0));
@@ -710,8 +710,8 @@ public class MainActivity extends Activity {
                 cover.setHint("Cover Photo HTTPS URL"); cover.setText(p.optString("coverUrl",""));
                 panel.addView(name); panel.addView(bio); panel.addView(avatar); panel.addView(cover);
                 panel.addView(label("Who can see your profile?",14,Color.DKGRAY,true)); panel.addView(visibility);
-                new AlertDialog.Builder(MainActivity.this).setTitle("प्रोफाइल Edit करें")
-                    .setMessage("फोटो लिंक अभी URL के रूप में Save होंगे; सीधे फोटो अपलोड की सुविधा आगे जोड़ी जाएगी।")
+                new AlertDialog.Builder(MainActivity.this).setTitle("Edit Profile")
+                    .setMessage("Photo links are currently saved as URLs. Direct photo uploads will be added later.")
                     .setView(panel).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{
                         JSONObject body=new JSONObject();
                         try{
@@ -723,11 +723,11 @@ public class MainActivity extends Activity {
                         } catch(Exception ignored){}
                         ApiClient.request(MainActivity.this,"PATCH","/api/profile",body,true,new ApiClient.Callback(){
                             public void onSuccess(JSONObject result){ info("Your profile information and photo links have been updated."); }
-                            public void onError(String error){ info("प्रोफाइल अपडेट No हुई: "+error); }
+                            public void onError(String error){ info("Could not update profile: "+error); }
                         });
                     }).show();
             }
-            public void onError(String error){ info("प्रोफाइल No खुली: "+error); }
+            public void onError(String error){ info("Could not open profile: "+error); }
         });
     }
 
@@ -743,19 +743,19 @@ public class MainActivity extends Activity {
                     ApiClient.request(this,"GET","/api/users/search?q="+encoded+"&limit=20",null,true,new ApiClient.Callback(){
                         public void onSuccess(JSONObject result){
                             JSONArray rows=result.optJSONArray("items");
-                            if(rows==null||rows.length()==0){ info("कोई Member No मिला।"); return; }
+                            if(rows==null||rows.length()==0){ info("No members found."); return; }
                             ArrayList<JSONObject> users=new ArrayList<>();
                             ArrayList<String> names=new ArrayList<>();
                             for(int i=0;i<rows.length();i++){
                                 JSONObject u=rows.optJSONObject(i);
                                 if(u!=null){ users.add(u); names.add(u.optString("name","RAVIKO Member")+"  ·  ID "+u.optLong("id")); }
                             }
-                            new AlertDialog.Builder(MainActivity.this).setTitle("Member चुनें")
+                            new AlertDialog.Builder(MainActivity.this).setTitle("Select a Member")
                                 .setItems(names.toArray(new String[0]),(dialog,index)->showPersonActions(users.get(index))).setNegativeButton("Close",null).show();
                         }
-                        public void onError(String error){ info("खोज No हो सकी: "+error); }
+                        public void onError(String error){ info("Search failed: "+error); }
                     });
-                } catch(Exception e){ info("खोज शब्द तैयार No हुआ।"); }
+                } catch(Exception e){ info("Could not prepare search query."); }
             }).show();
     }
 
@@ -763,7 +763,7 @@ public class MainActivity extends Activity {
         long id=person.optLong("id");
         String name=person.optString("name","Member");
         new AlertDialog.Builder(this).setTitle(name)
-            .setItems(new String[]{"Follow","Friend Request Send","संदेश Send","इस Member को Block करें"},(d,which)->{
+            .setItems(new String[]{"Follow","Friend Request Send","Send Message","Block This Member"},(d,which)->{
                 if(which==0) followPerson(id); else if(which==1) sendFriendRequest(id);
                 else if(which==2) startDirectChat(id,name); else blockPerson(id,name);
             }).setNegativeButton("Close",null).show();
@@ -771,15 +771,15 @@ public class MainActivity extends Activity {
 
     private void followPerson(long id) {
         ApiClient.request(this,"POST","/api/users/"+id+"/follow",null,true,new ApiClient.Callback(){
-            public void onSuccess(JSONObject result){ info("अब आप इस Member को Follow कर रहे हैं।"); }
-            public void onError(String error){ info("Follow No हो सका: "+error); }
+            public void onSuccess(JSONObject result){ info("You are now following this member."); }
+            public void onError(String error){ info("Could not follow member: "+error); }
         });
     }
 
     private void sendFriendRequest(long id) {
         ApiClient.request(this,"POST","/api/users/"+id+"/friend-request",null,true,new ApiClient.Callback(){
             public void onSuccess(JSONObject result){ info("Friend request sent."); }
-            public void onError(String error){ info("Friend Request No भेजी गई: "+error); }
+            public void onError(String error){ info("Could not send friend request: "+error); }
         });
     }
 
@@ -788,7 +788,7 @@ public class MainActivity extends Activity {
         ApiClient.request(this,"GET","/api/users/friend-requests",null,true,new ApiClient.Callback(){
             public void onSuccess(JSONObject result){
                 JSONArray rows=result.optJSONArray("items");
-                if(rows==null||rows.length()==0){ info("अभी कोई pending Friend Request No है।"); return; }
+                if(rows==null||rows.length()==0){ info("There are no pending friend requests."); return; }
                 ArrayList<JSONObject> requests=new ArrayList<>();
                 ArrayList<String> names=new ArrayList<>();
                 for(int i=0;i<rows.length();i++){
@@ -799,7 +799,7 @@ public class MainActivity extends Activity {
                     .setItems(names.toArray(new String[0]),(d,index)->respondFriendRequest(requests.get(index)))
                     .setNegativeButton("Close",null).show();
             }
-            public void onError(String error){ info("Friend Requests No मिलीं: "+error); }
+            public void onError(String error){ info("Could not load friend requests: "+error); }
         });
     }
 
@@ -811,7 +811,7 @@ public class MainActivity extends Activity {
                 String action=which==0?"accept":"decline";
                 ApiClient.request(this,"POST","/api/users/friend-requests/"+id+"/"+action,null,true,new ApiClient.Callback(){
                     public void onSuccess(JSONObject result){ info(which==0?"Friend request accepted.":"Friend request declined."); }
-                    public void onError(String error){ info("कार्रवाई No हुई: "+error); }
+                    public void onError(String error){ info("Action failed: "+error); }
                 });
             }).setNegativeButton("Close",null).show();
     }
@@ -820,7 +820,7 @@ public class MainActivity extends Activity {
         if(ApiClient.getToken(this).isEmpty()){ info("Please log in to create a group."); return; }
         LinearLayout panel=column();
         EditText title=new EditText(this); title.setHint("Group Name");
-        EditText ids=new EditText(this); ids.setHint("Member ID, कॉमा से अलग करें (जैसे 12,15)");
+        EditText ids=new EditText(this); ids.setHint("Member IDs, separated by commas (e.g. 12,15)");
         ids.setInputType(android.text.InputType.TYPE_CLASS_TEXT);
         panel.addView(title); panel.addView(ids);
         new AlertDialog.Builder(this).setTitle("New Group Chat").setView(panel)
@@ -830,14 +830,14 @@ public class MainActivity extends Activity {
                     for(String part:ids.getText().toString().split(",")){
                         String value=part.trim(); if(!value.isEmpty()) members.put(Long.parseLong(value));
                     }
-                    if(members.length()<2){ info("ग्रुप के लिए कम से कम दो अन्य Member ID डालें।"); return; }
+                    if(members.length()<2){ info("Enter at least two other member IDs for the group."); return; }
                     JSONObject payload=new JSONObject(); payload.put("memberIds",members);
                     payload.put("title",title.getText().toString().trim());
                     ApiClient.request(this,"POST","/api/chats",payload,true,new ApiClient.Callback(){
                         public void onSuccess(JSONObject result){ info("Group chat created."); openChat(result.optLong("id"),result.optString("title","RAVIKO Group")); }
-                        public void onError(String error){ info("ग्रुप No बना: "+error); }
+                        public void onError(String error){ info("Could not create group: "+error); }
                     });
-                } catch(Exception e){ info("Member ID सही संख्या में लिखें, जैसे 12,15"); }
+                } catch(Exception e){ info("Enter valid member IDs, e.g. 12,15"); }
             }).show();
     }
 
@@ -846,7 +846,7 @@ public class MainActivity extends Activity {
         ApiClient.request(this,"GET","/api/users/blocked",null,true,new ApiClient.Callback(){
             public void onSuccess(JSONObject result){
                 JSONArray rows=result.optJSONArray("items");
-                if(rows==null||rows.length()==0){ info("आपने अभी किसी Member को Block No किया है।"); return; }
+                if(rows==null||rows.length()==0){ info("You have not blocked any members."); return; }
                 ArrayList<JSONObject> members=new ArrayList<>();
                 ArrayList<String> names=new ArrayList<>();
                 for(int i=0;i<rows.length();i++){
@@ -862,27 +862,27 @@ public class MainActivity extends Activity {
                         long id=selected.optLong("id");
                         String name=selected.optString("name","RAVIKO Member");
                         new AlertDialog.Builder(MainActivity.this).setTitle(name)
-                            .setMessage("क्या आप इस Member को Unblock करना चाहते हैं?")
+                            .setMessage("Do you want to unblock this member?")
                             .setNegativeButton("Cancel",null)
                             .setPositiveButton("Unblock",(d,w)->
                                 ApiClient.request(MainActivity.this,"DELETE","/api/users/"+id+"/block",null,true,new ApiClient.Callback(){
-                                    public void onSuccess(JSONObject response){ info("Member Unblock कर दिया गया।"); loadBlockedMembers(); }
-                                    public void onError(String error){ info("Unblock No हुआ: "+error); }
+                                    public void onSuccess(JSONObject response){ info("Member unblocked."); loadBlockedMembers(); }
+                                    public void onError(String error){ info("Could not unblock member: "+error); }
                                 })).show();
                     }).setPositiveButton("Refresh",(dialog,which)->loadBlockedMembers())
                     .setNegativeButton("Close",null).show();
             }
-            public void onError(String error){ info("Blocked Members की सूची No मिली: "+error); }
+            public void onError(String error){ info("Could not load blocked members: "+error); }
         });
     }
 
     private void blockPerson(long id,String name) {
         new AlertDialog.Builder(this).setTitle(name+"? Block this member")
-            .setMessage("Block करने पर यह Member आपको Follow No कर पाएगा और आपकी आपसी Follow/Friend Request हट जाएगी।")
+            .setMessage("Blocking this member will prevent them from following you and will remove mutual follows and friend requests.")
             .setNegativeButton("Cancel",null).setPositiveButton("Block",(d,w)->
                 ApiClient.request(this,"POST","/api/users/"+id+"/block",null,true,new ApiClient.Callback(){
-                    public void onSuccess(JSONObject result){ info("Member Block कर दिया गया।"); }
-                    public void onError(String error){ info("Block No हुआ: "+error); }
+                    public void onSuccess(JSONObject result){ info("Member blocked."); }
+                    public void onError(String error){ info("Could not block member: "+error); }
                 })).show();
     }
 
@@ -894,9 +894,9 @@ public class MainActivity extends Activity {
         ApiClient.request(this,"POST","/api/chats",body,true,new ApiClient.Callback(){
             public void onSuccess(JSONObject result){
                 long chatId=result.optLong("id");
-                if(chatId>0) openChat(chatId,name); else info("चैट No खुल सकी।");
+                if(chatId>0) openChat(chatId,name); else info("Could not open chat.");
             }
-            public void onError(String error){ info("चैट शुरू No हुई: "+error); }
+            public void onError(String error){ info("Could not start chat: "+error); }
         });
     }
 
@@ -905,7 +905,7 @@ public class MainActivity extends Activity {
         ApiClient.request(this,"GET","/api/chats",null,true,new ApiClient.Callback(){
             public void onSuccess(JSONObject result){
                 JSONArray rows=result.optJSONArray("items");
-                if(rows==null||rows.length()==0){ info("अभी कोई चैट No है। किसी Member को खोजकर संदेश Send।"); return; }
+                if(rows==null||rows.length()==0){ info("अभी कोई चैट No है। किसी Member को खोजकर Send Message।"); return; }
                 ArrayList<JSONObject> chats=new ArrayList<>();
                 ArrayList<String> titles=new ArrayList<>();
                 for(int i=0;i<rows.length();i++){
@@ -924,7 +924,7 @@ public class MainActivity extends Activity {
                         openChat(selected.optLong("id"),selected.optString("title","RAVIKO Chat"));
                     }).setPositiveButton("Refresh", (d,w)->loadChats()).setNegativeButton("Close",null).show();
             }
-            public void onError(String error){ info("चैट लोड No हुई: "+error); }
+            public void onError(String error){ info("Could not load chats: "+error); }
         });
     }
 
@@ -940,7 +940,7 @@ public class MainActivity extends Activity {
                 }
                 showChatComposer(chatId,title,history.toString());
             }
-            public void onError(String error){ info("संदेश लोड No हुए: "+error); }
+            public void onError(String error){ info("Could not load messages: "+error); }
         });
     }
 
@@ -951,7 +951,7 @@ public class MainActivity extends Activity {
         heading.addView(label(title,17,Color.WHITE,true));
         heading.addView(label("RAVIKO Private Chat",12,Color.rgb(220,233,248),false));
         panel.addView(heading);
-        TextView messages=label(history.isEmpty()?"यह बातचीत शुरू करें।\nअपना पहला संदेश Send।":history,14,Color.rgb(45,58,75),false);
+        TextView messages=label(history.isEmpty()?"यह बातचीत शुरू करें।\nअपना पहला Send Message।":history,14,Color.rgb(45,58,75),false);
         messages.setPadding(12,12,12,12);
         ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true); scroll.addView(messages);
         LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,0,1);
@@ -972,7 +972,7 @@ public class MainActivity extends Activity {
             try{payload.put("body",body);}catch(Exception ignored){}
             ApiClient.request(this,"POST","/api/chats/"+chatId+"/messages",payload,true,new ApiClient.Callback(){
                 public void onSuccess(JSONObject result){ dialog.dismiss(); info("Message sent."); openChat(chatId,title); }
-                public void onError(String error){ send.setEnabled(true); info("संदेश No भेजा गया: "+error); }
+                public void onError(String error){ send.setEnabled(true); info("Could not send message: "+error); }
             });
         });
         dialog.show();
@@ -999,7 +999,7 @@ public class MainActivity extends Activity {
                             LinearLayout empty=column(); empty.setPadding(18,25,18,25);
                             empty.setGravity(android.view.Gravity.CENTER);
                             empty.addView(label("You’re all caught up",16,Color.rgb(35,55,80),true));
-                            empty.addView(label("नई गतिविधियाँ यYes दिखाई देंगी।",13,Color.GRAY,false));
+                            empty.addView(label("New activity will appear here.",13,Color.GRAY,false));
                             panel.addView(empty);
                         } else {
                             for(int i=0;i<rows.length();i++){
@@ -1025,24 +1025,24 @@ public class MainActivity extends Activity {
                         new AlertDialog.Builder(MainActivity.this).setTitle("RAVIKO Notifications")
                             .setView(scroll).setNegativeButton("Close",null).show();
                     }
-                    public void onError(String error){ info("सूचनाएँ No मिलीं: "+error); }
+                    public void onError(String error){ info("Could not load notifications: "+error); }
                 });
             }
-            public void onError(String error){ info("New notificationओं की गिनती No मिली: "+error); }
+            public void onError(String error){ info("Could not get unread notification count: "+error); }
         });
     }
 
     private void markNotificationRead(long id) {
         ApiClient.request(this,"POST","/api/notifications/"+id+"/read",null,true,new ApiClient.Callback(){
-            public void onSuccess(JSONObject result){ info("सूचना Read।"); loadNotifications(); }
-            public void onError(String error){ info("सूचना अपडेट No हुई: "+error); }
+            public void onSuccess(JSONObject result){ info("Notification marked as read."); loadNotifications(); }
+            public void onError(String error){ info("Could not update notification: "+error); }
         });
     }
 
     private void markAllNotificationsRead() {
         ApiClient.request(this,"POST","/api/notifications/read-all",null,true,new ApiClient.Callback(){
-            public void onSuccess(JSONObject result){ info("सभी सूचनाएँ Readं।"); loadNotifications(); }
-            public void onError(String error){ info("सूचनाएँ अपडेट No हुईं: "+error); }
+            public void onSuccess(JSONObject result){ info("All notifications marked as read."); loadNotifications(); }
+            public void onError(String error){ info("Could not update notifications: "+error); }
         });
     }
 
@@ -1051,23 +1051,23 @@ public class MainActivity extends Activity {
         url.setSingleLine(true); url.setHint("https://your-server-address");
         url.setText(ApiClient.getBaseUrl(this));
         LinearLayout panel = column();
-        panel.addView(label("अपने RAVIKO API सर्वर का HTTPS पता डालें। अभी कोई सर्वर तैनात No है, इसलिए काल्पनिक पता न डालें।",14,Color.DKGRAY,false));
+        panel.addView(label("Enter your RAVIKO API server HTTPS address. No server is deployed yet, so do not enter a made-up address.",14,Color.DKGRAY,false));
         panel.addView(url);
         new AlertDialog.Builder(this).setTitle("RAVIKO Server Settings").setView(panel)
-            .setNegativeButton("Close",null).setPositiveButton("Save और जाँच",(d,w)->{
+            .setNegativeButton("Close",null).setPositiveButton("Save & Test",(d,w)->{
                 String value=url.getText().toString().trim();
                 ApiClient.setBaseUrl(this,value);
                 if(value.isEmpty()){ info("Server address is empty. The app will remain in local demo mode."); return; }
                 ApiClient.health(this,new ApiClient.Callback(){
                     public void onSuccess(JSONObject result){ info("Server connection successful: "+result.optString("status","ok")); }
-                    public void onError(String message){ info("सर्वर जाँच No हो सकी: "+message); }
+                    public void onError(String message){ info("Could not test server: "+message); }
                 });
             }).show();
     }
 
     private void accountDialog() {
         new AlertDialog.Builder(this).setTitle("RAVIKO Account")
-            .setItems(new String[]{"Log In","नया अकाउंट Create"},(d,which)->{
+            .setItems(new String[]{"Log In","Create New Account"},(d,which)->{
                 if(which==0) loginDialog(); else registerDialog();
             }).setNegativeButton("Cancel",null).show();
     }
@@ -1084,9 +1084,9 @@ public class MainActivity extends Activity {
                 ApiClient.login(this,email.getText().toString().trim(),password.getText().toString(),new ApiClient.Callback(){
                     public void onSuccess(JSONObject result){
                         ApiClient.saveToken(MainActivity.this,result.optString("token",""));
-                        info("Log In सफल।"); showProfile();
+                        info("Login successful."); showProfile();
                     }
-                    public void onError(String message){ info("Log In No हुआ: "+message); }
+                    public void onError(String message){ info("Login failed: "+message); }
                 });
             }).show();
     }
@@ -1096,17 +1096,17 @@ public class MainActivity extends Activity {
         EditText name=new EditText(this); name.setHint("Your Name"); name.setSingleLine(true);
         EditText email=new EditText(this); email.setHint("Email"); email.setSingleLine(true);
         email.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
-        EditText password=new EditText(this); password.setHint("कम से कम 8 अक्षर का Password"); password.setSingleLine(true);
+        EditText password=new EditText(this); password.setHint("Password (at least 8 characters)"); password.setSingleLine(true);
         password.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         panel.addView(name); panel.addView(email); panel.addView(password);
-        new AlertDialog.Builder(this).setTitle("नया RAVIKO Account").setView(panel)
+        new AlertDialog.Builder(this).setTitle("Create RAVIKO Account").setView(panel)
             .setNegativeButton("Cancel",null).setPositiveButton("Register",(d,w)->{
                 ApiClient.register(this,name.getText().toString().trim(),email.getText().toString().trim(),password.getText().toString(),new ApiClient.Callback(){
                     public void onSuccess(JSONObject result){
                         ApiClient.saveToken(MainActivity.this,result.optString("token",""));
-                        info("अकाउंट बन गया और Log In हो गया।"); showProfile();
+                        info("Account created and logged in."); showProfile();
                     }
-                    public void onError(String message){ info("रजिस्ट्रेशन No हुआ: "+message); }
+                    public void onError(String message){ info("Registration failed: "+message); }
                 });
             }).show();
     }
@@ -1114,11 +1114,11 @@ public class MainActivity extends Activity {
     private void shareVideo(Uri sourceUri, String caption) {
         try {
             File shareDir = new File(getCacheDir(), "raviko-share");
-            if (!shareDir.exists() && !shareDir.mkdirs()) throw new java.io.IOException("शेयर फ़ोल्डर No बन पाया");
+            if (!shareDir.exists() && !shareDir.mkdirs()) throw new java.io.IOException("Could not create sharing folder");
             File videoFile = new File(shareDir, "RAVIKO-video.mp4");
             try (InputStream input = getContentResolver().openInputStream(sourceUri);
                  OutputStream output = new java.io.FileOutputStream(videoFile)) {
-                if (input == null) throw new java.io.IOException("Videos पढ़ा No जा सका");
+                if (input == null) throw new java.io.IOException("Could not read video");
                 byte[] buffer = new byte[8192];
                 int count;
                 while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
@@ -1130,9 +1130,9 @@ public class MainActivity extends Activity {
             send.putExtra(Intent.EXTRA_TEXT, (caption == null ? "" : caption) + (caption == null || caption.trim().isEmpty() ? "RAVIKO" : "\\nRAVIKO"));
             send.setClipData(ClipData.newUri(getContentResolver(), "RAVIKO Videos", shareUri));
             send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivity(Intent.createChooser(send, "Videos WhatsApp पर शेयर करें"));
+            startActivity(Intent.createChooser(send, "Share Video on WhatsApp"));
         } catch (Exception e) {
-            info("Videos शेयर No हो सका: " + e.getMessage());
+            info("Could not share video: " + e.getMessage());
         }
     }
 
