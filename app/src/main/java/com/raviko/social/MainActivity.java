@@ -77,9 +77,34 @@ public class MainActivity extends Activity {
         base("RAVIKO");
         Button create = new Button(this); create.setText("＋ नई पोस्ट बनाएँ");
         create.setOnClickListener(v -> composePost()); root.addView(create);
+        Button online = new Button(this); online.setText("ऑनलाइन फ़ीड लोड करें");
+        online.setOnClickListener(v -> loadOnlineFeed()); root.addView(online);
         ScrollView scroll = new ScrollView(this); feed = column(); renderPosts(); scroll.addView(feed);
         root.addView(scroll, new LinearLayout.LayoutParams(-1,0,1)); addNav();
     }
+    private void loadOnlineFeed() {
+        ApiClient.loadFeed(this,0,20,new ApiClient.Callback(){
+            public void onSuccess(JSONObject response) {
+                JSONArray items=response.optJSONArray("items");
+                if(items==null || items.length()==0){ info("अभी ऑनलाइन फ़ीड में कोई पोस्ट नहीं है।"); return; }
+                LinearLayout list=column();
+                for(int i=0;i<items.length();i++){
+                    JSONObject post=items.optJSONObject(i); if(post==null) continue;
+                    LinearLayout card=column(); card.setBackgroundColor(Color.WHITE);
+                    card.addView(label(post.optString("name","RAVIKO सदस्य"),15,blue,true));
+                    card.addView(label(post.optString("body",""),16,Color.BLACK,false));
+                    card.addView(label("♥ "+post.optInt("likeCount",0)+"   ·   टिप्पणियाँ "+post.optInt("commentCount",0),13,Color.DKGRAY,false));
+                    list.addView(card,new LinearLayout.LayoutParams(-1,-2));
+                    View gap=new View(MainActivity.this); list.addView(gap,new LinearLayout.LayoutParams(1,8));
+                }
+                ScrollView scroll=new ScrollView(MainActivity.this); scroll.addView(list);
+                new AlertDialog.Builder(MainActivity.this).setTitle("RAVIKO ऑनलाइन फ़ीड").setView(scroll)
+                    .setPositiveButton("बंद",null).show();
+            }
+            public void onError(String message){ info("ऑनलाइन फ़ीड नहीं खुली: "+message); }
+        });
+    }
+
     private void renderPosts() {
         feed.removeAllViews();
         for (Post post : posts) {
