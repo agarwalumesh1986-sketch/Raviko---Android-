@@ -25,9 +25,26 @@ public class ProfileController {
  @GetMapping
  public Map<String,Object> get(HttpServletRequest req){
   long uid=me(req);
-  db.update("INSERT INTO user_profiles(user_id) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM user_profiles WHERE user_id=?)",uid,uid);
-  db.update("INSERT INTO profile_settings(user_id) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM profile_settings WHERE user_id=?)",uid,uid);
-  return db.queryForMap("SELECT u.id,u.name,u.email,p.bio,p.avatar_url AS avatarUrl,p.cover_url AS coverUrl,s.visibility,u.created_at AS joinedAt,(SELECT COUNT(*) FROM follows WHERE followed_id=u.id) AS followersCount,(SELECT COUNT(*) FROM follows WHERE follower_id=u.id) AS followingCount,(SELECT COUNT(*) FROM posts WHERE user_id=u.id) AS postsCount FROM users u JOIN user_profiles p ON p.user_id=u.id JOIN profile_settings s ON s.user_id=u.id WHERE u.id=?",uid);
+  return getProfileFor(uid,uid);
+ }
+ @GetMapping("/{userId}")
+ public Map<String,Object> getMemberProfile(@PathVariable long userId,HttpServletRequest req){
+  long viewer=me(req);
+  Integer exists=db.queryForObject("SELECT COUNT(*) FROM users WHERE id=?",Integer.class,userId);
+  if(exists==null||exists==0) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Profile not found");
+  Integer blocked=db.queryForObject("SELECT COUNT(*) FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)",Integer.class,viewer,userId,userId,viewer);
+  if(blocked!=null&&blocked>0) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Profile not found");
+  String visibility=db.query("SELECT visibility FROM profile_settings WHERE user_id=?",(rs,n)->rs.getString(1),userId).stream().findFirst().orElse("public");
+  Integer following=db.queryForObject("SELECT COUNT(*) FROM follows WHERE follower_id=? AND followed_id=?",Integer.class,viewer,userId);
+  if(viewer!=userId && "private".equals(visibility)) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"This profile is private");
+  if(viewer!=userId && "followers".equals(visibility) && (following==null||following==0)) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Follow this member to view profile");
+  return getProfileFor(userId,viewer);
+ }
+ private Map<String,Object> getProfileFor(long userId,long viewer){
+  db.update("INSERT INTO user_profiles(user_id) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM user_profiles WHERE user_id=?)",userId,userId);
+  db.update("INSERT INTO profile_settings(user_id) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM profile_settings WHERE user_id=?)",userId,userId);
+  return db.queryForMap("SELECT u.id,u.name,u.email,p.bio,p.avatar_url AS avatarUrl,p.cover_url AS coverUrl,s.visibility,u.created_at AS joinedAt,(SELECT COUNT(*) FROM follows WHERE followed_id=u.id) AS followersCount,(SELECT COUNT(*) FROM follows WHERE follower_id=u.id) AS followingCount,(SELECT COUNT(*) FROM posts WHERE user_id=u.id) AS postsCount FROM users u JOIN user_profiles p ON p.user_id=u.id JOIN profile_settings s ON s.user_id=u.id WHERE u.id=?",userId);
+
  }
  @PatchMapping
  public Map<String,Object> update(@Valid @RequestBody UpdateProfileRequest req,HttpServletRequest http){
