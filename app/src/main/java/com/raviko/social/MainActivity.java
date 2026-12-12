@@ -166,10 +166,17 @@ public class MainActivity extends Activity {
             .setNegativeButton("रद्द",null)
             .setPositiveButton("पोस्ट करें",(d,w)->{
                 String body=input.getText().toString().trim();
-                if (!body.isEmpty() || pendingMedia != null) {
-                    posts.add(0,new Post(body, pendingMedia == null ? "" : pendingMedia.toString(), pendingType, false));
+                if (body.isEmpty() && pendingMedia == null) { info("पोस्ट में टेक्स्ट, फोटो या वीडियो जोड़ें।"); return; }
+                if (!ApiClient.getToken(this).isEmpty() && pendingMedia == null) {
+                    ApiClient.createTextPost(this,body,new ApiClient.Callback(){
+                        public void onSuccess(JSONObject result){ posts.add(0,new Post(body,"","",false)); savePosts(); showHome(); info("पोस्ट ऑनलाइन प्रकाशित हो गई।"); }
+                        public void onError(String message){ info("ऑनलाइन पोस्ट नहीं हुई: "+message+"\nपोस्ट को स्थानीय डेमो में सेव किया जाएगा।"); posts.add(0,new Post(body,"","",false)); savePosts(); showHome(); }
+                    });
+                } else {
+                    posts.add(0,new Post(body,pendingMedia==null?"":pendingMedia.toString(),pendingType,false));
                     savePosts(); showHome();
-                } else info("पोस्ट में टेक्स्ट, फोटो या वीडियो जोड़ें।");
+                    if(pendingMedia!=null) info("मीडिया इस डिवाइस पर सेव है; ऑनलाइन अपलोड के लिए मीडिया स्टोरेज सर्वर बाकी है।");
+                }
             }).show();
     }
     private void pickMedia(String mime) {
