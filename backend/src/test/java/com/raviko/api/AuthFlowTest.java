@@ -19,7 +19,7 @@ class AuthFlowTest {
     .andExpect(status().isCreated()).andExpect(jsonPath("$.token").isNotEmpty()).andReturn().getResponse().getContentAsString();
   String token=response.replaceAll("(?s).*?\\\"token\\\"\\s*:\\s*\\\"([^\\\"]+)\\\".*","$1");
   mvc.perform(get("/api/profile").header("Authorization","Bearer "+token))
-    .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Raviko Test"));
+    .andExpect(status().isOk()).andExpect(jsonPath("$.NAME").value("Raviko Test"));
   mvc.perform(post("/api/auth/logout").header("Authorization","Bearer "+token))
     .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("logged_out"));
   mvc.perform(get("/api/profile").header("Authorization","Bearer "+token))
