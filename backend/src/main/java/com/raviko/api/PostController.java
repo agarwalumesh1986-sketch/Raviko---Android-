@@ -26,6 +26,19 @@ public class PostController {
   if(ids.isEmpty()) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
   return ids.get(0);
  }
+ private void ensureCanViewPosts(long ownerId,HttpServletRequest request) {
+  long viewer=userId(request);
+  if(viewer==ownerId) return;
+  Integer blocked=db.queryForObject("SELECT COUNT(*) FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)",Integer.class,viewer,ownerId,ownerId,viewer);
+  if(blocked!=null && blocked>0) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Content not found");
+  String visibility=db.query("SELECT visibility FROM profile_settings WHERE user_id=?",(rs,n)->rs.getString(1),ownerId)
+      .stream().findFirst().orElse("public");
+  if("private".equals(visibility)) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"This profile is private");
+  if("followers".equals(visibility)){
+   Integer follows=db.queryForObject("SELECT COUNT(*) FROM follows WHERE follower_id=? AND followed_id=?",Integer.class,viewer,ownerId);
+   if(follows==null || follows==0) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Follow this member to view their posts");
+  }
+ }
  private void ensurePost(long postId) {
   Integer count=db.queryForObject("SELECT COUNT(*) FROM posts WHERE id=?",Integer.class,postId);
   if(count==null || count==0) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Post not found");
@@ -38,9 +51,17 @@ public class PostController {
   return Map.of("id",id,"userId",uid,"body",post.body().trim(),"createdAt",LocalDateTime.now().toString());
  }
  @GetMapping
- public List<Map<String,Object>> feed(@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) {
+ public List<Map<String,Object>> feed(@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size,HttpServletRequest request) {
+  long viewer=userId(request);
   int safePage=Math.max(0,Math.min(page,10000)), safeSize=Math.max(1,Math.min(size,50));
-  return db.queryForList("SELECT p.id,p.user_id AS userId,u.name,p.body,p.created_at AS createdAt,(SELECT COUNT(*) FROM post_reactions r WHERE r.post_id=p.id) AS likeCount,(SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id) AS commentCount FROM posts p JOIN users u ON u.id=p.user_id ORDER BY p.created_at DESC,p.id DESC LIMIT ? OFFSET ?",safeSize,safePage*safeSize);
+  return db.queryForList("SELECT p.id,p.user_id AS userId,u.name,p.body,p.created_at AS createdAt,(SELECT COUNT(*) FROM post_reactions r WHERE r.post_id=p.id) AS likeCount,(SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id) AS commentCount FROM posts p JOIN users u ON u.id=p.user_id
+   LEFT JOIN profile_settings ps ON ps.user_id=p.user_id
+   WHERE p.user_id=? OR (
+    COALESCE(ps.visibility,'public')='public'
+    OR (COALESCE(ps.visibility,'public')='followers' AND EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=? AND f.followed_id=p.user_id))
+   )
+   AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=? AND b.blocked_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_id=?))
+   ORDER BY p.created_at DESC,p.id DESC LIMIT ? OFFSET ?",viewer,viewer,viewer,viewer,safeSize,safePage*safeSize);
  }
  public record UpdatePost(@jakarta.validation.constraints.NotBlank @Size(max=5000) String body) {}
  @PatchMapping("/{postId}")
@@ -68,7 +89,7 @@ public class PostController {
  @PostMapping("/{postId}/report")
  @ResponseStatus(HttpStatus.CREATED)
  public Map<String,Object> report(@PathVariable long postId,@RequestBody Map<String,String> body,HttpServletRequest request) {
-  long uid=userId(request); ensurePost(postId);
+  long uid=userId(request); ensurePost(postId);\n  Long postOwner=db.queryForObject("SELECT user_id FROM posts WHERE id=?",Long.class,postId); ensureCanViewPosts(postOwner,request);
   String reason=body.getOrDefault("reason","").trim();
   if(reason.isEmpty() || reason.length()>500) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"A report reason is required (max 500 characters)");
   Integer existing=db.queryForObject("SELECT COUNT(*) FROM post_reports WHERE post_id=? AND reporter_id=?",Integer.class,postId,uid);
