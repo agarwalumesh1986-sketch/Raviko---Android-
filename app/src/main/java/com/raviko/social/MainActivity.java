@@ -314,6 +314,8 @@ public class MainActivity extends Activity {
         people.setOnClickListener(v -> searchPeople()); root.addView(people);
         Button chats = new Button(this); chats.setText("मेरी चैट / संदेश");
         chats.setOnClickListener(v -> loadChats()); root.addView(chats);
+        Button groupChat = new Button(this); groupChat.setText("नया ग्रुप चैट बनाएँ");
+        groupChat.setOnClickListener(v -> createGroupChatDialog()); root.addView(groupChat);
         Button requests = new Button(this); requests.setText("Friend Requests देखें");
         requests.setOnClickListener(v -> loadFriendRequests()); root.addView(requests);
         Button notifications = new Button(this); notifications.setText("सूचनाएँ देखें");
@@ -398,8 +400,9 @@ public class MainActivity extends Activity {
         long id=person.optLong("id");
         String name=person.optString("name","सदस्य");
         new AlertDialog.Builder(this).setTitle(name)
-            .setItems(new String[]{"Follow करें","Friend Request भेजें","संदेश भेजें"},(d,which)->{
-                if(which==0) followPerson(id); else if(which==1) sendFriendRequest(id); else startDirectChat(id,name);
+            .setItems(new String[]{"Follow करें","Friend Request भेजें","संदेश भेजें","इस सदस्य को Block करें"},(d,which)->{
+                if(which==0) followPerson(id); else if(which==1) sendFriendRequest(id);
+                else if(which==2) startDirectChat(id,name); else blockPerson(id,name);
             }).setNegativeButton("बंद",null).show();
     }
 
@@ -448,6 +451,41 @@ public class MainActivity extends Activity {
                     public void onError(String error){ info("कार्रवाई नहीं हुई: "+error); }
                 });
             }).setNegativeButton("बंद",null).show();
+    }
+
+    private void createGroupChatDialog() {
+        if(ApiClient.getToken(this).isEmpty()){ info("ग्रुप बनाने के लिए पहले लॉगिन करें।"); return; }
+        LinearLayout panel=column();
+        EditText title=new EditText(this); title.setHint("ग्रुप का नाम");
+        EditText ids=new EditText(this); ids.setHint("सदस्य ID, कॉमा से अलग करें (जैसे 12,15)");
+        ids.setInputType(android.text.InputType.TYPE_CLASS_TEXT);
+        panel.addView(title); panel.addView(ids);
+        new AlertDialog.Builder(this).setTitle("नया ग्रुप चैट").setView(panel)
+            .setNegativeButton("रद्द",null).setPositiveButton("बनाएँ",(d,w)->{
+                try {
+                    JSONArray members=new JSONArray();
+                    for(String part:ids.getText().toString().split(",")){
+                        String value=part.trim(); if(!value.isEmpty()) members.put(Long.parseLong(value));
+                    }
+                    if(members.length()<2){ info("ग्रुप के लिए कम से कम दो अन्य सदस्य ID डालें।"); return; }
+                    JSONObject payload=new JSONObject(); payload.put("memberIds",members);
+                    payload.put("title",title.getText().toString().trim());
+                    ApiClient.request(this,"POST","/api/chats",payload,true,new ApiClient.Callback(){
+                        public void onSuccess(JSONObject result){ info("ग्रुप चैट बन गया।"); openChat(result.optLong("id"),result.optString("title","RAVIKO ग्रुप")); }
+                        public void onError(String error){ info("ग्रुप नहीं बना: "+error); }
+                    });
+                } catch(Exception e){ info("सदस्य ID सही संख्या में लिखें, जैसे 12,15"); }
+            }).show();
+    }
+
+    private void blockPerson(long id,String name) {
+        new AlertDialog.Builder(this).setTitle(name+" को Block करें?")
+            .setMessage("Block करने पर यह सदस्य आपको Follow नहीं कर पाएगा और आपकी आपसी Follow/Friend Request हट जाएगी।")
+            .setNegativeButton("रद्द",null).setPositiveButton("Block",(d,w)->
+                ApiClient.request(this,"POST","/api/users/"+id+"/block",null,true,new ApiClient.Callback(){
+                    public void onSuccess(JSONObject result){ info("सदस्य Block कर दिया गया।"); }
+                    public void onError(String error){ info("Block नहीं हुआ: "+error); }
+                })).show();
     }
 
     private void startDirectChat(long userId,String name) {
