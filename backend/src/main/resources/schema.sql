@@ -187,3 +187,14 @@ CREATE TABLE IF NOT EXISTS creator_earnings_ledger (
  CONSTRAINT chk_creator_ledger_status CHECK (status IN ('pending','approved','paid','reversed'))
 );
 CREATE INDEX IF NOT EXISTS idx_creator_ledger_user ON creator_earnings_ledger(creator_id,created_at);
+
+CREATE TABLE IF NOT EXISTS post_daily_views (
+ post_id BIGINT NOT NULL,
+ viewer_id BIGINT NOT NULL,
+ view_date DATE NOT NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(post_id,viewer_id,view_date),
+ CONSTRAINT fk_daily_view_post FOREIGN KEY(post_id) REFERENCES posts(id),
+ CONSTRAINT fk_daily_view_user FOREIGN KEY(viewer_id) REFERENCES users(id)
+);
+CREATE INDEX IF NOT EXISTS idx_post_daily_views_post_date ON post_daily_views(post_id,view_date);
