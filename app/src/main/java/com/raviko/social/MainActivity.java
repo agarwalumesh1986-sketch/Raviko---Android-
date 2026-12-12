@@ -1,0 +1,219 @@
+package com.raviko.social;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import android.os.Bundle;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.view.View;
+import android.widget.*;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.util.ArrayList;
+
+public class MainActivity extends Activity {
+    private final int blue = Color.rgb(35, 104, 210);
+    private LinearLayout root, feed;
+    private final ArrayList<Post> posts = new ArrayList<>();
+    private Uri pendingMedia;
+    private String pendingType = "";
+    private static final int PICK_MEDIA = 701;
+    private static final int RECORD_VIDEO = 702;
+    private SharedPreferences prefs;
+
+    private static class Post {
+        String body, media, type;
+        boolean liked;
+        Post(String body, String media, String type, boolean liked) {
+            this.body = body; this.media = media; this.type = type; this.liked = liked;
+        }
+    }
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        prefs = getSharedPreferences("raviko_local", MODE_PRIVATE);
+        loadPosts();
+        if (posts.isEmpty()) {
+            posts.add(new Post("नमस्ते! RAVIKO पर आपका स्वागत है। अपनी पहली पोस्ट साझा करें।", "", "", false));
+            savePosts();
+        }
+        showHome();
+    }
+
+    private TextView label(String value, int size, int color, boolean bold) {
+        TextView t = new TextView(this);
+        t.setText(value); t.setTextSize(size); t.setTextColor(color);
+        if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        t.setPadding(16, 10, 16, 10);
+        return t;
+    }
+    private LinearLayout column() {
+        LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); return l;
+    }
+    private void base(String title) {
+        root = column(); root.setBackgroundColor(Color.rgb(246,248,252));
+        TextView header = label(title, 24, blue, true); header.setBackgroundColor(Color.WHITE);
+        root.addView(header); setContentView(root);
+    }
+    private void addNav() {
+        LinearLayout nav = new LinearLayout(this); nav.setBackgroundColor(Color.WHITE);
+        String[] names = {"होम","वीडियो","पोस्ट","प्रोफाइल"};
+        for (String name : names) {
+            Button b = new Button(this); b.setText(name); b.setTextSize(11);
+            b.setOnClickListener(v -> {
+                if (name.equals("होम")) showHome();
+                else if (name.equals("वीडियो")) showVideos();
+                else if (name.equals("पोस्ट")) composePost();
+                else showProfile();
+            });
+            nav.addView(b, new LinearLayout.LayoutParams(0,-2,1));
+        }
+        root.addView(nav);
+    }
+    private void showHome() {
+        base("RAVIKO");
+        Button create = new Button(this); create.setText("＋ नई पोस्ट बनाएँ");
+        create.setOnClickListener(v -> composePost()); root.addView(create);
+        ScrollView scroll = new ScrollView(this); feed = column(); renderPosts(); scroll.addView(feed);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1,0,1)); addNav();
+    }
+    private void renderPosts() {
+        feed.removeAllViews();
+        for (Post post : posts) {
+            LinearLayout card = column(); card.setBackgroundColor(Color.WHITE); card.setPadding(4,4,4,4);
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1,-2);
+            cp.setMargins(10,8,10,6);
+            card.addView(label("RAVIKO सदस्य  ·  इस डिवाइस पर सेव",13,Color.DKGRAY,true));
+            if (post.body != null && !post.body.isEmpty()) card.addView(label(post.body,16,Color.BLACK,false));
+            if (post.media != null && !post.media.isEmpty()) {
+                Uri mediaUri = Uri.parse(post.media);
+                if ("video".equals(post.type)) {
+                    VideoView video = new VideoView(this);
+                    video.setVideoURI(mediaUri);
+                    card.addView(video, new LinearLayout.LayoutParams(-1, 520));
+                    Button play = new Button(this); play.setText("वीडियो चलाएँ");
+                    play.setOnClickListener(v -> video.start()); card.addView(play);
+                } else {
+                    ImageView image = new ImageView(this);
+                    image.setImageURI(mediaUri); image.setAdjustViewBounds(true);
+                    image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                    card.addView(image, new LinearLayout.LayoutParams(-1, 480));
+                }
+            }
+            LinearLayout actions = new LinearLayout(this);
+            Button like = new Button(this); like.setText(post.liked ? "♥ Liked" : "♡ Like");
+            like.setOnClickListener(v -> {
+                post.liked = !post.liked;
+                like.setText(post.liked ? "♥ Liked" : "♡ Like");
+                savePosts();
+            });
+            Button comment = new Button(this); comment.setText("Comment");
+            comment.setOnClickListener(v -> info("कमेंट सुविधा ऑनलाइन सर्वर जुड़ने के बाद उपलब्ध होगी।"));
+            Button share = new Button(this); share.setText("Share");
+            share.setOnClickListener(v -> {
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("text/plain");
+                send.putExtra(Intent.EXTRA_TEXT, (post.body == null ? "RAVIKO post" : post.body) + "\nRAVIKO");
+                startActivity(Intent.createChooser(send, "पोस्ट शेयर करें"));
+            });
+            actions.addView(like,new LinearLayout.LayoutParams(0,-2,1));
+            actions.addView(comment,new LinearLayout.LayoutParams(0,-2,1));
+            actions.addView(share,new LinearLayout.LayoutParams(0,-2,1));
+            card.addView(actions); feed.addView(card,cp);
+        }
+    }
+    private void composePost() {
+        pendingMedia = null; pendingType = "";
+        EditText input = new EditText(this); input.setHint("आप क्या साझा करना चाहते हैं?");
+        input.setMinLines(2);
+        LinearLayout panel = column(); panel.addView(input);
+        Button photo = new Button(this); photo.setText("गैलरी से फोटो चुनें");
+        photo.setOnClickListener(v -> pickMedia("image/*"));
+        Button video = new Button(this); video.setText("गैलरी से वीडियो चुनें");
+        video.setOnClickListener(v -> pickMedia("video/*"));
+        Button record = new Button(this); record.setText("मोबाइल कैमरे से वीडियो रिकॉर्ड करें");
+        record.setOnClickListener(v -> recordVideo());
+        panel.addView(photo); panel.addView(video); panel.addView(record);
+        new AlertDialog.Builder(this).setTitle("नई पोस्ट").setView(panel)
+            .setNegativeButton("रद्द",null)
+            .setPositiveButton("पोस्ट करें",(d,w)->{
+                String body=input.getText().toString().trim();
+                if (!body.isEmpty() || pendingMedia != null) {
+                    posts.add(0,new Post(body, pendingMedia == null ? "" : pendingMedia.toString(), pendingType, false));
+                    savePosts(); showHome();
+                } else info("पोस्ट में टेक्स्ट, फोटो या वीडियो जोड़ें।");
+            }).show();
+    }
+    private void pickMedia(String mime) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.setType(mime); intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(intent,PICK_MEDIA);
+    }
+    private void recordVideo() {
+        Intent intent = new Intent(android.provider.MediaStore.ACTION_VIDEO_CAPTURE);
+        if (intent.resolveActivity(getPackageManager()) != null) startActivityForResult(intent, RECORD_VIDEO);
+        else info("इस मोबाइल में वीडियो रिकॉर्ड करने वाला कैमरा ऐप उपलब्ध नहीं है।");
+    }
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
+        super.onActivityResult(requestCode,resultCode,data);
+        if (resultCode != RESULT_OK || data == null) return;
+        if (requestCode == PICK_MEDIA) {
+            pendingMedia=data.getData();
+            try { getContentResolver().takePersistableUriPermission(pendingMedia, Intent.FLAG_GRANT_READ_URI_PERMISSION); }
+            catch (Exception ignored) { }
+            String type=getContentResolver().getType(pendingMedia);
+            pendingType=(type != null && type.startsWith("video/")) ? "video" : "image";
+            info(pendingType.equals("video") ? "वीडियो चुना गया। पोस्ट करने के बाद यह डिवाइस में सेव पोस्ट के रूप में रहेगा।" : "फोटो चुनी गई। पोस्ट करने के बाद यह डिवाइस में सेव पोस्ट के रूप में रहेगी।");
+        } else if (requestCode == RECORD_VIDEO) {
+            pendingMedia=data.getData();
+            pendingType="video";
+            if (pendingMedia != null) info("कैमरे से वीडियो रिकॉर्ड हो गया। अब पोस्ट करें।");
+            else info("कैमरा रिकॉर्डिंग का वीडियो URI नहीं मिला। कृपया गैलरी से वीडियो चुनें।");
+        }
+    }
+    private void savePosts() {
+        JSONArray array = new JSONArray();
+        try {
+            for (Post p : posts) {
+                JSONObject o = new JSONObject();
+                o.put("body", p.body); o.put("media", p.media); o.put("type", p.type); o.put("liked", p.liked);
+                array.put(o);
+            }
+            prefs.edit().putString("posts", array.toString()).apply();
+        } catch (Exception ignored) { }
+    }
+    private void loadPosts() {
+        String raw = prefs.getString("posts", "[]");
+        try {
+            JSONArray array = new JSONArray(raw);
+            for (int i=0; i<array.length(); i++) {
+                JSONObject o = array.getJSONObject(i);
+                posts.add(new Post(o.optString("body"), o.optString("media"), o.optString("type"), o.optBoolean("liked")));
+            }
+        } catch (Exception ignored) { posts.clear(); }
+    }
+    private void showVideos() {
+        base("RAVIKO Videos");
+        root.addView(label("वीडियो फ़ीड",20,blue,true));
+        root.addView(label("इस संस्करण में कैमरे से वीडियो रिकॉर्ड करना, गैलरी से वीडियो चुनना और पोस्ट को इसी डिवाइस पर सेव रखना जोड़ा गया है। ऑनलाइन अपलोड और Shorts फ़ीड अगला सर्वर चरण है।",16,Color.DKGRAY,false));
+        Button b=new Button(this); b.setText("वीडियो पोस्ट बनाएँ"); b.setOnClickListener(v->composePost()); root.addView(b);
+        root.addView(new View(this),new LinearLayout.LayoutParams(1,0,1)); addNav();
+    }
+    private void showProfile() {
+        base("मेरी प्रोफाइल");
+        root.addView(label("RAVIKO सदस्य",22,Color.BLACK,true));
+        root.addView(label("स्थानीय डेमो प्रोफाइल। ऑनलाइन अकाउंट, प्रोफाइल फोटो, कवर फोटो, परिचय और गोपनीयता सेटिंग सर्वर चरण में जोड़ी जाएँगी।",16,Color.DKGRAY,false));
+        Button clear = new Button(this); clear.setText("इस डिवाइस की डेमो पोस्ट मिटाएँ");
+        clear.setOnClickListener(v -> new AlertDialog.Builder(this).setMessage("क्या आप सभी स्थानीय डेमो पोस्ट हटाना चाहते हैं?")
+            .setNegativeButton("नहीं",null).setPositiveButton("हाँ",(d,w)->{ posts.clear(); savePosts(); showHome(); }).show());
+        root.addView(clear);
+        root.addView(new View(this),new LinearLayout.LayoutParams(1,0,1)); addNav();
+    }
+    private void info(String message) {
+        new AlertDialog.Builder(this).setMessage(message).setPositiveButton("ठीक है",null).show();
+    }
+}
