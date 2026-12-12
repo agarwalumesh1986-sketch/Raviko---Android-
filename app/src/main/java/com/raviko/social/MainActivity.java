@@ -280,37 +280,53 @@ public class MainActivity extends Activity {
 
     private void renderPosts() {
         feed.removeAllViews();
+        if(posts.isEmpty()) {
+            LinearLayout empty=column(); empty.setPadding(22,28,22,28);
+            empty.setGravity(android.view.Gravity.CENTER);
+            empty.setBackground(panelShape(Color.WHITE,18));
+            empty.addView(label("अभी कोई पोस्ट नहीं है",17,Color.rgb(35,55,80),true));
+            empty.addView(label("अपनी पहली पोस्ट साझा करके शुरुआत करें।",13,Color.GRAY,false));
+            feed.addView(empty); return;
+        }
         for (Post post : posts) {
-            LinearLayout card = column(); card.setBackgroundColor(Color.WHITE); card.setPadding(4,4,4,4);
+            LinearLayout card = column(); card.setBackground(panelShape(Color.WHITE,18)); card.setPadding(12,10,12,10);
             LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1,-2);
-            cp.setMargins(10,8,10,6);
-            card.addView(label("RAVIKO सदस्य  ·  इस डिवाइस पर सेव",13,Color.DKGRAY,true));
-            if (post.body != null && !post.body.isEmpty()) card.addView(label(post.body,16,Color.BLACK,false));
+            cp.setMargins(0,7,0,9);
+            LinearLayout author=new LinearLayout(this); author.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            TextView avatar=label("R",16,Color.WHITE,true); avatar.setGravity(android.view.Gravity.CENTER);
+            avatar.setBackground(panelShape(Color.rgb(30,91,151),28));
+            author.addView(avatar,new LinearLayout.LayoutParams(42,42));
+            LinearLayout identity=column(); identity.setPadding(9,0,0,0);
+            identity.addView(label("RAVIKO सदस्य",14,Color.rgb(28,48,72),true));
+            identity.addView(label("इस डिवाइस पर सेव",11,Color.rgb(125,137,151),false));
+            author.addView(identity); card.addView(author);
+            if (post.body != null && !post.body.isEmpty()) {
+                TextView body=label(post.body,16,Color.rgb(35,45,58),false);
+                body.setPadding(3,12,3,12); card.addView(body);
+            }
             if (post.media != null && !post.media.isEmpty()) {
                 Uri mediaUri = Uri.parse(post.media);
                 if ("video".equals(post.type)) {
                     VideoView video = new VideoView(this);
                     video.setVideoURI(mediaUri);
-                    card.addView(video, new LinearLayout.LayoutParams(-1, 520));
-                    Button play = new Button(this); play.setText("वीडियो चलाएँ");
+                    card.addView(video, new LinearLayout.LayoutParams(-1, 420));
+                    Button play = actionButton("▶  वीडियो चलाएँ",Color.rgb(232,240,249),Color.rgb(30,75,125));
                     play.setOnClickListener(v -> video.start()); card.addView(play);
                 } else {
                     ImageView image = new ImageView(this);
                     image.setImageURI(mediaUri); image.setAdjustViewBounds(true);
-                    image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                    card.addView(image, new LinearLayout.LayoutParams(-1, 480));
+                    image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                    card.addView(image, new LinearLayout.LayoutParams(-1, 420));
                 }
             }
+            View divider=new View(this); divider.setBackgroundColor(Color.rgb(235,239,244));
+            LinearLayout.LayoutParams dp=new LinearLayout.LayoutParams(-1,1); dp.topMargin=8; dp.bottomMargin=5; card.addView(divider,dp);
             LinearLayout actions = new LinearLayout(this);
-            Button like = new Button(this); like.setText(post.liked ? "♥ Liked" : "♡ Like");
-            like.setOnClickListener(v -> {
-                post.liked = !post.liked;
-                like.setText(post.liked ? "♥ Liked" : "♡ Like");
-                savePosts();
-            });
-            Button comment = new Button(this); comment.setText("Comment");
+            Button like = actionButton(post.liked ? "♥ पसंद आया" : "♡ पसंद",Color.WHITE,post.liked?Color.rgb(205,55,85):Color.rgb(70,85,105));
+            like.setOnClickListener(v -> { post.liked = !post.liked; like.setText(post.liked ? "♥ पसंद आया" : "♡ पसंद"); savePosts(); });
+            Button comment = actionButton("◯ टिप्पणी",Color.WHITE,Color.rgb(70,85,105));
             comment.setOnClickListener(v -> info("कमेंट सुविधा ऑनलाइन सर्वर जुड़ने के बाद उपलब्ध होगी।"));
-            Button share = new Button(this); share.setText("Share");
+            Button share = actionButton("↗ शेयर",Color.WHITE,Color.rgb(70,85,105));
             share.setOnClickListener(v -> {
                 Intent send = new Intent(Intent.ACTION_SEND);
                 send.setType("text/plain");
