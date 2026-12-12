@@ -67,7 +67,7 @@ public class PostController {
   int safePage=Math.max(0,Math.min(page,10000)), safeSize=Math.max(1,Math.min(size,50));
   String sql="SELECT p.id,p.user_id AS userId,u.name,p.body,p.created_at AS createdAt,"+
    "(SELECT COUNT(*) FROM post_reactions r WHERE r.post_id=p.id) AS likeCount,"+
-   "(SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id) AS commentCount,"+
+   "(SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id) AS commentCount,"+\n   "(SELECT COUNT(*) FROM post_daily_views v WHERE v.post_id=p.id) AS viewsCount,"+
    "(SELECT pm.media_id FROM post_media pm WHERE pm.post_id=p.id LIMIT 1) AS mediaId,"+
    "(SELECT ma.content_type FROM post_media pm JOIN media_assets ma ON ma.id=pm.media_id WHERE pm.post_id=p.id LIMIT 1) AS mediaType "+
    "FROM posts p JOIN users u ON u.id=p.user_id LEFT JOIN profile_settings ps ON ps.user_id=p.user_id "+
@@ -111,6 +111,19 @@ public class PostController {
   Integer existing=db.queryForObject("SELECT COUNT(*) FROM post_reports WHERE post_id=? AND reporter_id=?",Integer.class,postId,uid);
   if(existing==null || existing==0) db.update("INSERT INTO post_reports(post_id,reporter_id,reason) VALUES(?,?,?)",postId,uid,reason);
   return Map.of("postId",postId,"status","pending");
+ }
+ @PostMapping("/{postId}/view")
+ public Map<String,Object> recordView(@PathVariable long postId,HttpServletRequest request) {
+  long viewer=userId(request); ensurePost(postId);
+  Long owner=db.queryForObject("SELECT user_id FROM posts WHERE id=?",Long.class,postId);
+  ensureCanViewPosts(owner,request);
+  if(owner==viewer) return Map.of("postId",postId,"counted",false,"reason","own_post");
+  java.sql.Date today=java.sql.Date.valueOf(java.time.LocalDate.now());
+  Integer existing=db.queryForObject("SELECT COUNT(*) FROM post_daily_views WHERE post_id=? AND viewer_id=? AND view_date=?",Integer.class,postId,viewer,today);
+  boolean counted=existing==null||existing==0;
+  if(counted) db.update("INSERT INTO post_daily_views(post_id,viewer_id,view_date) VALUES(?,?,?)",postId,viewer,today);
+  Integer total=db.queryForObject("SELECT COUNT(*) FROM post_daily_views WHERE post_id=?",Integer.class,postId);
+  return Map.of("postId",postId,"counted",counted,"viewsCount",total==null?0:total,"viewType","unique_viewer_per_day");
  }
  @PostMapping("/{postId}/like")
  public Map<String,Object> toggleLike(@PathVariable long postId,HttpServletRequest request) {
