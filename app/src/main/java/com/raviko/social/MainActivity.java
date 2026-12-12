@@ -151,7 +151,7 @@ public class MainActivity extends Activity {
                                         if(video.isPlaying()){video.pause();play.setText("▶ वीडियो चलाएँ");}
                                         else {
                                             ApiClient.request(MainActivity.this,"POST","/api/posts/"+post.optLong("id")+"/view",new JSONObject(),true,new ApiClient.Callback(){
-                                                public void onSuccess(JSONObject result){ if(result.optBoolean("counted",false)) counts.setText("♥ "+post.optInt("likeCount",0)+"   ·   टिप्पणियाँ "+post.optInt("commentCount",0)+"   ·   व्यूज "+result.optInt("viewsCount",post.optInt("viewsCount",0))); }
+                                                public void onSuccess(JSONObject result){ /* view count is refreshed with the next feed load */ }
                                                 public void onError(String error){ }
                                             });
                                             video.start(); play.setText("Ⅱ वीडियो रोकें");
