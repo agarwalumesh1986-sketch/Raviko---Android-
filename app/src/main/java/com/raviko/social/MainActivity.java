@@ -129,20 +129,22 @@ public class MainActivity extends Activity {
         top.setGravity(android.view.Gravity.CENTER_VERTICAL);
         top.setPadding(dp(14),dp(7),dp(12),dp(5));
         top.setBackgroundColor(Color.WHITE);
-        TextView brand=label("RAVIKO",29,Color.rgb(24,119,242),true);
-        brand.setPadding(0,0,0,0);
+        TextView brand=label("RAVIKO",27,Color.rgb(24,119,242),true);
+        brand.setSingleLine(true);
+        brand.setIncludeFontPadding(false);
+        brand.setPadding(0,0,dp(8),0);
         top.addView(brand,new LinearLayout.LayoutParams(0,dp(48),1));
         Button create=actionButton("＋",Color.WHITE,Color.rgb(25,35,50));
         create.setTextSize(27);
-        create.setMinWidth(dp(48));
+        create.setMinWidth(dp(42)); create.setPadding(0,0,0,0);
         create.setOnClickListener(v->composePost());
         Button search=actionButton("⌕",Color.WHITE,Color.rgb(25,35,50));
         search.setTextSize(28);
-        search.setMinWidth(dp(48));
+        search.setMinWidth(dp(42)); search.setPadding(0,0,0,0);
         search.setOnClickListener(v->searchPeople());
         Button messages=actionButton("●",Color.WHITE,Color.rgb(25,35,50));
         messages.setTextSize(18);
-        messages.setMinWidth(dp(42));
+        messages.setMinWidth(dp(38)); messages.setPadding(0,0,0,0);
         messages.setOnClickListener(v->showProfile());
         top.addView(create); top.addView(search); top.addView(messages);
         root.addView(top);
@@ -259,7 +261,6 @@ public class MainActivity extends Activity {
         content.addView(feed);
         scroll.addView(content);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        addNav();
     }
     private void loadOnlineFeed() {
         ApiClient.loadFeed(this,0,20,new ApiClient.Callback(){
@@ -282,8 +283,9 @@ public class MainActivity extends Activity {
                                 if(isFinishing()||isDestroyed()) return;
                                 card.removeView(loading);
                                 if(mediaType.startsWith("video/")){
-                                    VideoView video=new VideoView(MainActivity.this);
+                                    VideoView video=new FeedVideoView(MainActivity.this);
                                     video.setVideoPath(file.getAbsolutePath());
+                                    video.setOnPreparedListener(mp->{ video.setSourceSize(mp.getVideoWidth(),mp.getVideoHeight()); });
                                     card.addView(video,new LinearLayout.LayoutParams(-1,520));
                                     Button play=new Button(MainActivity.this);play.setText("▶ Play Video");
                                     final String[] watchSession={""};
@@ -470,6 +472,23 @@ public class MainActivity extends Activity {
             }).show();
     }
 
+    private class FeedVideoView extends VideoView {
+        private int sourceWidth;
+        private int sourceHeight;
+        FeedVideoView(android.content.Context context) { super(context); setBackgroundColor(Color.BLACK); }
+        void setSourceSize(int width,int height) { sourceWidth=width; sourceHeight=height; requestLayout(); }
+        @Override protected void onMeasure(int widthMeasureSpec,int heightMeasureSpec) {
+            int width=MeasureSpec.getSize(widthMeasureSpec);
+            int maxHeight=dp(520);
+            int height=dp(280);
+            if(sourceWidth>0 && sourceHeight>0) {
+                height=(int)((float)width*sourceHeight/sourceWidth);
+                height=Math.min(height,maxHeight);
+            }
+            setMeasuredDimension(width,height);
+        }
+    }
+
     private void renderPosts() {
         feed.removeAllViews();
         if(posts.isEmpty()) {
@@ -499,8 +518,9 @@ public class MainActivity extends Activity {
             if (post.media != null && !post.media.isEmpty()) {
                 Uri mediaUri = Uri.parse(post.media);
                 if ("video".equals(post.type)) {
-                    VideoView video = new VideoView(this);
+                    VideoView video = new FeedVideoView(this);
                     video.setVideoURI(mediaUri);
+                    video.setOnPreparedListener(mp->{ video.setSourceSize(mp.getVideoWidth(),mp.getVideoHeight()); });
                     card.addView(video, new LinearLayout.LayoutParams(-1, 420));
                     Button play = actionButton("▶ Play Video",Color.rgb(232,240,249),Color.rgb(30,75,125));
                     play.setOnClickListener(v -> video.start()); card.addView(play);
