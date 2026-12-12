@@ -83,7 +83,10 @@ public class SocialController {
  @GetMapping("/blocked")
  public List<Map<String,Object>> blockedUsers(HttpServletRequest req) {
   long uid=me(req);
-  return db.queryForList("SELECT u.id AS "id",u.name AS "name",b.created_at AS "blockedAt" FROM blocks b JOIN users u ON u.id=b.blocked_id WHERE b.blocker_id=? ORDER BY b.created_at DESC,u.name",uid);
+  List<Map<String,Object>> rows=db.queryForList("SELECT u.id,u.name,b.created_at FROM blocks b JOIN users u ON u.id=b.blocked_id WHERE b.blocker_id=? ORDER BY b.created_at DESC,u.name",uid);
+  return rows.stream().map(row -> Map.<String,Object>of(
+   "id",row.get("ID"),"name",row.get("NAME"),"blockedAt",row.get("CREATED_AT")
+  )).toList();
  }
  @PostMapping("/{id}/block")
  public Map<String,Object> block(@PathVariable long id,HttpServletRequest req) {
