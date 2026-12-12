@@ -3,6 +3,11 @@ package com.raviko.social;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.ClipData;
+import androidx.core.content.FileProvider;
+import java.io.File;
+import java.io.InputStream;
+import java.io.OutputStream;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Bundle;
@@ -383,10 +388,14 @@ public class MainActivity extends Activity {
             comment.setOnClickListener(v -> info("कमेंट सुविधा ऑनलाइन सर्वर जुड़ने के बाद उपलब्ध होगी।"));
             Button share = actionButton("↗ शेयर",Color.WHITE,Color.rgb(70,85,105));
             share.setOnClickListener(v -> {
-                Intent send = new Intent(Intent.ACTION_SEND);
-                send.setType("text/plain");
-                send.putExtra(Intent.EXTRA_TEXT, (post.body == null ? "RAVIKO post" : post.body) + "\nRAVIKO");
-                startActivity(Intent.createChooser(send, "पोस्ट शेयर करें"));
+                if ("video".equals(post.type) && post.media != null && !post.media.isEmpty()) {
+                    shareVideo(Uri.parse(post.media), post.body);
+                } else {
+                    Intent send = new Intent(Intent.ACTION_SEND);
+                    send.setType("text/plain");
+                    send.putExtra(Intent.EXTRA_TEXT, (post.body == null ? "RAVIKO post" : post.body) + "\nRAVIKO");
+                    startActivity(Intent.createChooser(send, "पोस्ट शेयर करें"));
+                }
             });
             actions.addView(like,new LinearLayout.LayoutParams(0,-2,1));
             actions.addView(comment,new LinearLayout.LayoutParams(0,-2,1));
@@ -509,14 +518,8 @@ public class MainActivity extends Activity {
             Button play=new Button(this); play.setText("▶ वीडियो चलाएँ");
             play.setOnClickListener(v->{ if(video.isPlaying()) video.pause(); else video.start(); });
             card.addView(play);
-            Button share=new Button(this); share.setText("वीडियो पोस्ट शेयर करें");
-            share.setOnClickListener(v->{
-                Intent send=new Intent(Intent.ACTION_SEND); send.setType("video/*");
-                send.putExtra(Intent.EXTRA_STREAM,Uri.parse(post.media));
-                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                try{startActivity(Intent.createChooser(send,"वीडियो शेयर करें"));}
-                catch(Exception e){info("इस वीडियो को शेयर नहीं किया जा सका।");}
-            });
+            Button share=new Button(this); share.setText("वीडियो WhatsApp पर शेयर करें");
+            share.setOnClickListener(v->shareVideo(Uri.parse(post.media),post.body));
             card.addView(share);
             list.addView(card,new LinearLayout.LayoutParams(-1,-2));
             View gap=new View(this); list.addView(gap,new LinearLayout.LayoutParams(1,10));
@@ -1106,6 +1109,31 @@ public class MainActivity extends Activity {
                     public void onError(String message){ info("रजिस्ट्रेशन नहीं हुआ: "+message); }
                 });
             }).show();
+    }
+
+    private void shareVideo(Uri sourceUri, String caption) {
+        try {
+            File shareDir = new File(getCacheDir(), "raviko-share");
+            if (!shareDir.exists() && !shareDir.mkdirs()) throw new java.io.IOException("शेयर फ़ोल्डर नहीं बन पाया");
+            File videoFile = new File(shareDir, "RAVIKO-video.mp4");
+            try (InputStream input = getContentResolver().openInputStream(sourceUri);
+                 OutputStream output = new java.io.FileOutputStream(videoFile)) {
+                if (input == null) throw new java.io.IOException("वीडियो पढ़ा नहीं जा सका");
+                byte[] buffer = new byte[8192];
+                int count;
+                while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+            }
+            Uri shareUri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", videoFile);
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("video/mp4");
+            send.putExtra(Intent.EXTRA_STREAM, shareUri);
+            send.putExtra(Intent.EXTRA_TEXT, (caption == null ? "" : caption) + (caption == null || caption.trim().isEmpty() ? "RAVIKO" : "\\nRAVIKO"));
+            send.setClipData(ClipData.newUri(getContentResolver(), "RAVIKO वीडियो", shareUri));
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(send, "वीडियो WhatsApp पर शेयर करें"));
+        } catch (Exception e) {
+            info("वीडियो शेयर नहीं हो सका: " + e.getMessage());
+        }
     }
 
     private void info(String message) {
