@@ -784,7 +784,7 @@ public class MainActivity extends Activity {
                 if(rows!=null) for(int i=rows.length()-1;i>=0;i--){
                     JSONObject m=rows.optJSONObject(i);
                     if(m!=null) history.append(m.optString("senderName","सदस्य")).append(": ")
-                        .append(m.optString("body","")).append("\\n\\n");
+                        .append(m.optString("body","")).append("\n\n");
                 }
                 showChatComposer(chatId,title,history.toString());
             }
@@ -793,23 +793,37 @@ public class MainActivity extends Activity {
     }
 
     private void showChatComposer(long chatId,String title,String history) {
-        LinearLayout panel=column();
-        TextView messages=label(history.isEmpty()?"यह चैट शुरू करें।":history,14,Color.DKGRAY,false);
-        ScrollView scroll=new ScrollView(this); scroll.addView(messages);
-        EditText input=new EditText(this); input.setHint("संदेश लिखें"); input.setMinLines(1);
-        panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1)); panel.addView(input);
-        new AlertDialog.Builder(this).setTitle(title).setView(panel)
-            .setNegativeButton("बंद",null).setNeutralButton("रीफ्रेश",(d,w)->openChat(chatId,title))
-            .setPositiveButton("भेजें",(d,w)->{
-                String body=input.getText().toString().trim();
-                if(body.isEmpty()) return;
-                JSONObject payload=new JSONObject();
-                try{payload.put("body",body);}catch(Exception ignored){}
-                ApiClient.request(this,"POST","/api/chats/"+chatId+"/messages",payload,true,new ApiClient.Callback(){
-                    public void onSuccess(JSONObject result){ info("संदेश भेज दिया गया।"); openChat(chatId,title); }
-                    public void onError(String error){ info("संदेश नहीं भेजा गया: "+error); }
-                });
-            }).show();
+        LinearLayout panel=column(); panel.setPadding(12,10,12,10);
+        LinearLayout heading=column(); heading.setPadding(14,12,14,12);
+        heading.setBackground(panelShape(Color.rgb(20,55,98),16));
+        heading.addView(label(title,17,Color.WHITE,true));
+        heading.addView(label("RAVIKO निजी बातचीत",12,Color.rgb(220,233,248),false));
+        panel.addView(heading);
+        TextView messages=label(history.isEmpty()?"यह बातचीत शुरू करें।\nअपना पहला संदेश भेजें।":history,14,Color.rgb(45,58,75),false);
+        messages.setPadding(12,12,12,12);
+        ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true); scroll.addView(messages);
+        LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,0,1);
+        sp.topMargin=8; sp.bottomMargin=8; panel.addView(scroll,sp);
+        LinearLayout composer=new LinearLayout(this); composer.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        EditText input=new EditText(this); input.setHint("अपना संदेश लिखें…"); input.setMinLines(1); input.setMaxLines(4);
+        composer.addView(input,new LinearLayout.LayoutParams(0,-2,1));
+        Button send=actionButton("भेजें  ➤",Color.rgb(25,91,155),Color.WHITE);
+        composer.addView(send); panel.addView(composer);
+        final AlertDialog dialog=new AlertDialog.Builder(this).setTitle("RAVIKO चैट")
+            .setView(panel).setNegativeButton("बंद",null)
+            .setNeutralButton("↻ रीफ़्रेश",(d,w)->openChat(chatId,title)).create();
+        send.setOnClickListener(v->{
+            String body=input.getText().toString().trim();
+            if(body.isEmpty()) return;
+            send.setEnabled(false);
+            JSONObject payload=new JSONObject();
+            try{payload.put("body",body);}catch(Exception ignored){}
+            ApiClient.request(this,"POST","/api/chats/"+chatId+"/messages",payload,true,new ApiClient.Callback(){
+                public void onSuccess(JSONObject result){ dialog.dismiss(); info("संदेश भेज दिया गया।"); openChat(chatId,title); }
+                public void onError(String error){ send.setEnabled(true); info("संदेश नहीं भेजा गया: "+error); }
+            });
+        });
+        dialog.show();
     }
 
     private void loadNotifications() {
