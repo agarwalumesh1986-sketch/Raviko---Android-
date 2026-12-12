@@ -108,3 +108,17 @@ CREATE TABLE IF NOT EXISTS user_profiles (
  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
  CONSTRAINT fk_profile_user FOREIGN KEY(user_id) REFERENCES users(id)
 );
+
+CREATE TABLE IF NOT EXISTS notifications (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ user_id BIGINT NOT NULL,
+ actor_id BIGINT,
+ type VARCHAR(30) NOT NULL,
+ reference_id BIGINT,
+ message VARCHAR(250) NOT NULL,
+ is_read BOOLEAN NOT NULL DEFAULT FALSE,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ CONSTRAINT fk_notification_user FOREIGN KEY(user_id) REFERENCES users(id),
+ CONSTRAINT fk_notification_actor FOREIGN KEY(actor_id) REFERENCES users(id)
+);
+CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id,is_read,created_at);
