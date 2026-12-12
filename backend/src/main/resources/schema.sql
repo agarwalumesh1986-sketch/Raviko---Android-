@@ -31,6 +31,19 @@ CREATE TABLE IF NOT EXISTS post_reactions (
  CONSTRAINT fk_reaction_post FOREIGN KEY(post_id) REFERENCES posts(id),
  CONSTRAINT fk_reaction_user FOREIGN KEY(user_id) REFERENCES users(id)
 );
+CREATE TABLE IF NOT EXISTS post_reports (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ post_id BIGINT NOT NULL,
+ reporter_id BIGINT NOT NULL,
+ reason VARCHAR(500) NOT NULL,
+ status VARCHAR(20) NOT NULL DEFAULT 'pending',
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ CONSTRAINT fk_report_post FOREIGN KEY(post_id) REFERENCES posts(id),
+ CONSTRAINT fk_report_user FOREIGN KEY(reporter_id) REFERENCES users(id),
+ CONSTRAINT uq_post_report UNIQUE(post_id,reporter_id)
+);
+CREATE INDEX IF NOT EXISTS idx_post_reports_status ON post_reports(status,created_at);
+
 CREATE TABLE IF NOT EXISTS comments (
  id BIGINT AUTO_INCREMENT PRIMARY KEY,
  post_id BIGINT NOT NULL,
