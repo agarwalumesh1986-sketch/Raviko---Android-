@@ -14,7 +14,7 @@ import java.util.Map;
 public class ProfileController {
  private final JdbcTemplate db;
  public ProfileController(JdbcTemplate db){this.db=db;}
- public record UpdateProfileRequest(@Size(max=80) String name,@Size(max=500) String bio){}
+ public record UpdateProfileRequest(@Size(max=80) String name,@Size(max=500) String bio,@Size(max=1000) String avatarUrl,@Size(max=1000) String coverUrl){}
  private long me(HttpServletRequest req){
   String h=req.getHeader("Authorization");
   if(h==null||!h.startsWith("Bearer ")) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
@@ -31,13 +31,15 @@ public class ProfileController {
  @PatchMapping
  public Map<String,Object> update(@Valid @RequestBody UpdateProfileRequest req,HttpServletRequest http){
   long uid=me(http);
-  if(req.name()==null && req.bio()==null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Provide name or bio");
+  if(req.name()==null && req.bio()==null && req.avatarUrl()==null && req.coverUrl()==null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Provide a profile field");
   db.update("INSERT INTO user_profiles(user_id) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM user_profiles WHERE user_id=?)",uid,uid);
   if(req.name()!=null){
    String name=req.name().trim(); if(name.isEmpty()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Name cannot be empty");
    db.update("UPDATE users SET name=? WHERE id=?",name,uid);
   }
   if(req.bio()!=null) db.update("UPDATE user_profiles SET bio=?,updated_at=? WHERE user_id=?",req.bio().trim(),LocalDateTime.now(),uid);
+  if(req.avatarUrl()!=null) db.update("UPDATE user_profiles SET avatar_url=?,updated_at=? WHERE user_id=?",req.avatarUrl().trim(),LocalDateTime.now(),uid);
+  if(req.coverUrl()!=null) db.update("UPDATE user_profiles SET cover_url=?,updated_at=? WHERE user_id=?",req.coverUrl().trim(),LocalDateTime.now(),uid);
   return Map.of("status","updated");
  }
 }
