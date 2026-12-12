@@ -93,7 +93,16 @@ public class MainActivity extends Activity {
                     LinearLayout card=column(); card.setBackgroundColor(Color.WHITE);
                     card.addView(label(post.optString("name","RAVIKO सदस्य"),15,blue,true));
                     card.addView(label(post.optString("body",""),16,Color.BLACK,false));
-                    card.addView(label("♥ "+post.optInt("likeCount",0)+"   ·   टिप्पणियाँ "+post.optInt("commentCount",0),13,Color.DKGRAY,false));
+                    TextView counts=label("♥ "+post.optInt("likeCount",0)+"   ·   टिप्पणियाँ "+post.optInt("commentCount",0),13,Color.DKGRAY,false);
+                    card.addView(counts);
+                    LinearLayout actions=new LinearLayout(MainActivity.this);
+                    Button like=new Button(MainActivity.this); like.setText("♥ Like");
+                    like.setOnClickListener(v->onlineLike(post.optLong("id"),counts));
+                    Button comment=new Button(MainActivity.this); comment.setText("Comment");
+                    comment.setOnClickListener(v->onlineComments(post.optLong("id")));
+                    actions.addView(like,new LinearLayout.LayoutParams(0,-2,1));
+                    actions.addView(comment,new LinearLayout.LayoutParams(0,-2,1));
+                    card.addView(actions);
                     list.addView(card,new LinearLayout.LayoutParams(-1,-2));
                     View gap=new View(MainActivity.this); list.addView(gap,new LinearLayout.LayoutParams(1,8));
                 }
@@ -103,6 +112,50 @@ public class MainActivity extends Activity {
             }
             public void onError(String message){ info("ऑनलाइन फ़ीड नहीं खुली: "+message); }
         });
+    }
+
+    private void onlineLike(long postId, TextView counts) {
+        if(ApiClient.getToken(this).isEmpty()){ info("ऑनलाइन लाइक करने के लिए पहले लॉगिन करें।"); return; }
+        ApiClient.request(this,"POST","/api/posts/"+postId+"/like",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject result){
+                counts.setText("♥ "+result.optInt("likeCount",0)+"   ·   लाइक अपडेट हुआ");
+            }
+            public void onError(String message){ info("लाइक अपडेट नहीं हुआ: "+message); }
+        });
+    }
+
+    private void onlineComments(long postId) {
+        if(ApiClient.getToken(this).isEmpty()){ info("कमेंट देखने/करने के लिए पहले लॉगिन करें।"); return; }
+        ApiClient.request(this,"GET","/api/posts/"+postId+"/comments?page=0&size=30",null,false,new ApiClient.Callback(){
+            public void onSuccess(JSONObject result){
+                JSONArray rows=result.optJSONArray("items");
+                StringBuilder text=new StringBuilder();
+                if(rows!=null) for(int i=0;i<rows.length();i++){
+                    JSONObject c=rows.optJSONObject(i); if(c!=null) text.append(c.optString("name","सदस्य")).append(": ").append(c.optString("body","")).append("\n\n");
+                }
+                showCommentComposer(postId,text.toString());
+            }
+            public void onError(String message){ info("कमेंट लोड नहीं हुए: "+message); }
+        });
+    }
+
+    private void showCommentComposer(long postId,String existing) {
+        LinearLayout panel=column();
+        TextView comments=label(existing.isEmpty()?"अभी कोई टिप्पणी नहीं है।":existing,14,Color.DKGRAY,false);
+        ScrollView scroll=new ScrollView(this); scroll.addView(comments);
+        EditText input=new EditText(this); input.setHint("अपनी टिप्पणी लिखें");
+        panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1)); panel.addView(input);
+        new AlertDialog.Builder(this).setTitle("टिप्पणियाँ").setView(panel)
+            .setNegativeButton("बंद",null).setPositiveButton("भेजें",(d,w)->{
+                String body=input.getText().toString().trim();
+                if(body.isEmpty()) return;
+                JSONObject data=new JSONObject();
+                try{data.put("body",body);}catch(Exception ignored){}
+                ApiClient.request(this,"POST","/api/posts/"+postId+"/comments",data,true,new ApiClient.Callback(){
+                    public void onSuccess(JSONObject result){ info("आपकी टिप्पणी प्रकाशित हो गई।"); }
+                    public void onError(String message){ info("टिप्पणी नहीं भेजी गई: "+message); }
+                });
+            }).show();
     }
 
     private void renderPosts() {
