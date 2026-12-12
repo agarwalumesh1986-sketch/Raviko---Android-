@@ -100,6 +100,8 @@ public class MainActivity extends Activity {
                     like.setOnClickListener(v->onlineLike(post.optLong("id"),counts));
                     Button comment=new Button(MainActivity.this); comment.setText("Comment");
                     Button report=new Button(MainActivity.this); report.setText("Report");
+                    Button edit=new Button(MainActivity.this); edit.setText("Edit");
+                    edit.setOnClickListener(v->editOnlinePost(post.optLong("id"),post.optString("body","")));
                     Button delete=new Button(MainActivity.this); delete.setText("Delete");
                     delete.setOnClickListener(v->deleteOnlinePost(post.optLong("id")));
                     report.setOnClickListener(v->reportOnlinePost(post.optLong("id")));
@@ -107,6 +109,7 @@ public class MainActivity extends Activity {
                     actions.addView(like,new LinearLayout.LayoutParams(0,-2,1));
                     actions.addView(comment,new LinearLayout.LayoutParams(0,-2,1));
                     actions.addView(report,new LinearLayout.LayoutParams(0,-2,1));
+                    actions.addView(edit,new LinearLayout.LayoutParams(0,-2,1));
                     actions.addView(delete,new LinearLayout.LayoutParams(0,-2,1));
                     card.addView(actions);
                     list.addView(card,new LinearLayout.LayoutParams(-1,-2));
@@ -118,6 +121,22 @@ public class MainActivity extends Activity {
             }
             public void onError(String message){ info("ऑनलाइन फ़ीड नहीं खुली: "+message); }
         });
+    }
+
+    private void editOnlinePost(long postId,String currentBody) {
+        if(ApiClient.getToken(this).isEmpty()){ info("पोस्ट बदलने के लिए पहले लॉगिन करें।"); return; }
+        EditText body=new EditText(this); body.setHint("पोस्ट का टेक्स्ट"); body.setMinLines(2); body.setText(currentBody);
+        new AlertDialog.Builder(this).setTitle("अपनी पोस्ट संपादित करें").setView(body)
+            .setNegativeButton("रद्द",null).setPositiveButton("सेव",(d,w)->{
+                String value=body.getText().toString().trim();
+                if(value.isEmpty()){ info("पोस्ट खाली नहीं हो सकती।"); return; }
+                JSONObject payload=new JSONObject();
+                try{payload.put("body",value);}catch(Exception ignored){}
+                ApiClient.request(this,"PATCH","/api/posts/"+postId,payload,true,new ApiClient.Callback(){
+                    public void onSuccess(JSONObject result){ info("पोस्ट अपडेट हो गई।"); loadOnlineFeed(); }
+                    public void onError(String error){ info("पोस्ट अपडेट नहीं हुई: "+error); }
+                });
+            }).show();
     }
 
     private void deleteOnlinePost(long postId) {
