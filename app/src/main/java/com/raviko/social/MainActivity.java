@@ -453,43 +453,60 @@ public class MainActivity extends Activity {
         if(count==0) list.addView(label("अभी कोई स्थानीय वीडियो पोस्ट नहीं है। गैलरी से वीडियो चुनकर या कैमरे से रिकॉर्ड करके पोस्ट बनाएँ।",15,Color.DKGRAY,false));
         scroll.addView(list); root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1)); addNav();
     }
+    private void addProfileAction(LinearLayout list,String title,String detail,Runnable action) {
+        LinearLayout card=column(); card.setPadding(14,10,14,10);
+        card.setBackground(panelShape(Color.WHITE,16));
+        TextView heading=label(title,15,Color.rgb(25,48,76),true);
+        heading.setPadding(2,2,2,0);
+        TextView description=label(detail,12,Color.rgb(105,119,139),false);
+        description.setPadding(2,1,2,5);
+        card.addView(heading); card.addView(description);
+        card.setOnClickListener(v->action.run());
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);
+        params.setMargins(0,5,0,5); list.addView(card,params);
+    }
+
     private void showProfile() {
         base("मेरी प्रोफाइल");
-        root.addView(label("RAVIKO सदस्य",22,Color.BLACK,true));
-        root.addView(label("स्थानीय डेमो प्रोफाइल। ऑनलाइन अकाउंट, प्रोफाइल फोटो, कवर फोटो, परिचय और गोपनीयता सेटिंग सर्वर चरण में जोड़ी जाएँगी।",16,Color.DKGRAY,false));
-        Button server = new Button(this); server.setText("ऑनलाइन सर्वर सेटिंग और जाँच");
-        server.setOnClickListener(v -> serverSettings()); root.addView(server);
-        Button account = new Button(this); account.setText(ApiClient.getToken(this).isEmpty() ? "लॉगिन / नया अकाउंट" : "अकाउंट लॉगआउट");
-        account.setOnClickListener(v -> {
-            if (ApiClient.getToken(this).isEmpty()) accountDialog();
+        ScrollView scroll=new ScrollView(this);
+        LinearLayout content=column(); content.setPadding(14,14,14,14);
+        LinearLayout hero=column(); hero.setPadding(18,18,18,18);
+        hero.setBackground(panelShape(Color.rgb(20,55,98),22));
+        TextView avatar=label("R",30,Color.rgb(20,55,98),true);
+        avatar.setGravity(android.view.Gravity.CENTER);
+        avatar.setBackground(panelShape(Color.WHITE,40));
+        LinearLayout.LayoutParams avatarSize=new LinearLayout.LayoutParams(76,76);
+        avatarSize.bottomMargin=10; hero.addView(avatar,avatarSize);
+        hero.addView(label("आपका RAVIKO स्पेस",20,Color.WHITE,true));
+        hero.addView(label("अपनी पहचान बनाएँ, लोगों से जुड़ें और अपनी कम्युनिटी बढ़ाएँ।",13,Color.rgb(224,235,248),false));
+        content.addView(hero);
+        TextView section=label("अकाउंट और प्रोफाइल",18,Color.rgb(25,45,70),true);
+        section.setPadding(3,14,3,5); content.addView(section);
+        LinearLayout actions=column();
+        addProfileAction(actions,"लॉगिन / नया अकाउंट",ApiClient.getToken(this).isEmpty()?"RAVIKO में शामिल हों":"अकाउंट लॉगआउट",()->{
+            if(ApiClient.getToken(this).isEmpty()) accountDialog();
             else new AlertDialog.Builder(this).setMessage("क्या आप RAVIKO से लॉगआउट करना चाहते हैं?")
-                .setNegativeButton("नहीं", null).setPositiveButton("हाँ", (d,w) -> {
-                    ApiClient.request(this, "POST", "/api/auth/logout", null, true, new ApiClient.Callback() {
-                        public void onSuccess(JSONObject result) { ApiClient.clearToken(MainActivity.this); info("लॉगआउट हो गया।"); showProfile(); }
-                        public void onError(String message) { ApiClient.clearToken(MainActivity.this); info("इस डिवाइस से लॉगआउट कर दिया। सर्वर संदेश: " + message); showProfile(); }
-                    });
-                }).show();
-        }); root.addView(account);
-
-        Button profileOnline = new Button(this); profileOnline.setText("ऑनलाइन प्रोफाइल देखें");
-        profileOnline.setOnClickListener(v -> loadOnlineProfile()); root.addView(profileOnline);
-        Button editProfile = new Button(this); editProfile.setText("नाम और परिचय बदलें");
-        editProfile.setOnClickListener(v -> editOnlineProfile()); root.addView(editProfile);
-        Button people = new Button(this); people.setText("लोग खोजें / Follow करें");
-        people.setOnClickListener(v -> searchPeople()); root.addView(people);
-        Button chats = new Button(this); chats.setText("मेरी चैट / संदेश");
-        chats.setOnClickListener(v -> loadChats()); root.addView(chats);
-        Button groupChat = new Button(this); groupChat.setText("नया ग्रुप चैट बनाएँ");
-        groupChat.setOnClickListener(v -> createGroupChatDialog()); root.addView(groupChat);
-        Button requests = new Button(this); requests.setText("Friend Requests देखें");
-        requests.setOnClickListener(v -> loadFriendRequests()); root.addView(requests);
-        Button notifications = new Button(this); notifications.setText("सूचनाएँ देखें");
-        notifications.setOnClickListener(v -> loadNotifications()); root.addView(notifications);
-        Button clear = new Button(this); clear.setText("इस डिवाइस की डेमो पोस्ट मिटाएँ");
-        clear.setOnClickListener(v -> new AlertDialog.Builder(this).setMessage("क्या आप सभी स्थानीय डेमो पोस्ट हटाना चाहते हैं?")
-            .setNegativeButton("नहीं",null).setPositiveButton("हाँ",(d,w)->{ posts.clear(); savePosts(); showHome(); }).show());
-        root.addView(clear);
-        root.addView(new View(this),new LinearLayout.LayoutParams(1,0,1)); addNav();
+                .setNegativeButton("नहीं",null).setPositiveButton("हाँ",(d,w)->
+                    ApiClient.request(this,"POST","/api/auth/logout",null,true,new ApiClient.Callback(){
+                        public void onSuccess(JSONObject result){ApiClient.clearToken(MainActivity.this);info("लॉगआउट हो गया।");showProfile();}
+                        public void onError(String message){ApiClient.clearToken(MainActivity.this);info("इस डिवाइस से लॉगआउट कर दिया। सर्वर संदेश: "+message);showProfile();}
+                    })).show();
+        });
+        addProfileAction(actions,"ऑनलाइन प्रोफाइल","फोटो, परिचय और फॉलोअर्स देखें",()->loadOnlineProfile());
+        addProfileAction(actions,"प्रोफाइल संपादित करें","नाम और परिचय अपडेट करें",()->editOnlineProfile());
+        addProfileAction(actions,"लोग खोजें और Follow करें","नए लोगों से जुड़ें",()->searchPeople());
+        addProfileAction(actions,"मेरी चैट और संदेश","निजी बातचीत खोलें",()->loadChats());
+        addProfileAction(actions,"नया ग्रुप चैट","अपना ग्रुप बनाएँ",()->createGroupChatDialog());
+        addProfileAction(actions,"Friend Requests","आने वाली रिक्वेस्ट देखें",()->loadFriendRequests());
+        addProfileAction(actions,"नोटिफिकेशन","नई गतिविधियों की सूचना देखें",()->loadNotifications());
+        addProfileAction(actions,"सर्वर सेटिंग","ऑनलाइन कनेक्शन सेट और जाँचें",()->serverSettings());
+        addProfileAction(actions,"डेमो पोस्ट साफ करें","केवल इस डिवाइस की स्थानीय पोस्ट हटाएँ",()->new AlertDialog.Builder(this)
+            .setMessage("क्या आप सभी स्थानीय डेमो पोस्ट हटाना चाहते हैं?")
+            .setNegativeButton("नहीं",null).setPositiveButton("हाँ",(d,w)->{posts.clear();savePosts();showHome();}).show());
+        content.addView(actions);
+        scroll.addView(content);
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        addNav();
     }
     private void loadOnlineProfile() {
         if(ApiClient.getToken(this).isEmpty()){ info("प्रोफाइल देखने के लिए पहले लॉगिन करें।"); return; }
