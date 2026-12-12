@@ -21,3 +21,23 @@ CREATE TABLE IF NOT EXISTS posts (
 );
 CREATE INDEX IF NOT EXISTS idx_posts_created ON posts(created_at);
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+
+CREATE TABLE IF NOT EXISTS post_reactions (
+ post_id BIGINT NOT NULL,
+ user_id BIGINT NOT NULL,
+ reaction VARCHAR(20) NOT NULL DEFAULT 'like',
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(post_id,user_id),
+ CONSTRAINT fk_reaction_post FOREIGN KEY(post_id) REFERENCES posts(id),
+ CONSTRAINT fk_reaction_user FOREIGN KEY(user_id) REFERENCES users(id)
+);
+CREATE TABLE IF NOT EXISTS comments (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ post_id BIGINT NOT NULL,
+ user_id BIGINT NOT NULL,
+ body VARCHAR(2000) NOT NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ CONSTRAINT fk_comment_post FOREIGN KEY(post_id) REFERENCES posts(id),
+ CONSTRAINT fk_comment_user FOREIGN KEY(user_id) REFERENCES users(id)
+);
+CREATE INDEX IF NOT EXISTS idx_comments_post ON comments(post_id,created_at);
