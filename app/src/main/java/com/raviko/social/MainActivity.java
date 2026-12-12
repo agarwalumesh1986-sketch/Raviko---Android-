@@ -310,6 +310,10 @@ public class MainActivity extends Activity {
         profileOnline.setOnClickListener(v -> loadOnlineProfile()); root.addView(profileOnline);
         Button editProfile = new Button(this); editProfile.setText("नाम और परिचय बदलें");
         editProfile.setOnClickListener(v -> editOnlineProfile()); root.addView(editProfile);
+        Button people = new Button(this); people.setText("लोग खोजें / Follow करें");
+        people.setOnClickListener(v -> searchPeople()); root.addView(people);
+        Button requests = new Button(this); requests.setText("Friend Requests देखें");
+        requests.setOnClickListener(v -> loadFriendRequests()); root.addView(requests);
         Button notifications = new Button(this); notifications.setText("सूचनाएँ देखें");
         notifications.setOnClickListener(v -> loadNotifications()); root.addView(notifications);
         Button clear = new Button(this); clear.setText("इस डिवाइस की डेमो पोस्ट मिटाएँ");
@@ -358,6 +362,90 @@ public class MainActivity extends Activity {
             }
             public void onError(String error){ info("प्रोफाइल नहीं खुली: "+error); }
         });
+    }
+
+    private void searchPeople() {
+        if(ApiClient.getToken(this).isEmpty()){ info("लोग खोजने के लिए पहले लॉगिन करें।"); return; }
+        EditText query=new EditText(this); query.setSingleLine(true); query.setHint("नाम या ईमेल के कम से कम 2 अक्षर");
+        new AlertDialog.Builder(this).setTitle("RAVIKO पर लोग खोजें").setView(query)
+            .setNegativeButton("बंद",null).setPositiveButton("खोजें",(d,w)->{
+                String q=query.getText().toString().trim();
+                if(q.length()<2){ info("कम से कम 2 अक्षर लिखें।"); return; }
+                try {
+                    String encoded=java.net.URLEncoder.encode(q,"UTF-8");
+                    ApiClient.request(this,"GET","/api/users/search?q="+encoded+"&limit=20",null,true,new ApiClient.Callback(){
+                        public void onSuccess(JSONObject result){
+                            JSONArray rows=result.optJSONArray("items");
+                            if(rows==null||rows.length()==0){ info("कोई सदस्य नहीं मिला।"); return; }
+                            ArrayList<JSONObject> users=new ArrayList<>();
+                            ArrayList<String> names=new ArrayList<>();
+                            for(int i=0;i<rows.length();i++){
+                                JSONObject u=rows.optJSONObject(i);
+                                if(u!=null){ users.add(u); names.add(u.optString("name","RAVIKO सदस्य")+"  ·  ID "+u.optLong("id")); }
+                            }
+                            new AlertDialog.Builder(MainActivity.this).setTitle("सदस्य चुनें")
+                                .setItems(names.toArray(new String[0]),(dialog,index)->showPersonActions(users.get(index))).setNegativeButton("बंद",null).show();
+                        }
+                        public void onError(String error){ info("खोज नहीं हो सकी: "+error); }
+                    });
+                } catch(Exception e){ info("खोज शब्द तैयार नहीं हुआ।"); }
+            }).show();
+    }
+
+    private void showPersonActions(JSONObject person) {
+        long id=person.optLong("id");
+        String name=person.optString("name","सदस्य");
+        new AlertDialog.Builder(this).setTitle(name)
+            .setItems(new String[]{"Follow करें","Friend Request भेजें"},(d,which)->{
+                if(which==0) followPerson(id); else sendFriendRequest(id);
+            }).setNegativeButton("बंद",null).show();
+    }
+
+    private void followPerson(long id) {
+        ApiClient.request(this,"POST","/api/users/"+id+"/follow",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject result){ info("अब आप इस सदस्य को Follow कर रहे हैं।"); }
+            public void onError(String error){ info("Follow नहीं हो सका: "+error); }
+        });
+    }
+
+    private void sendFriendRequest(long id) {
+        ApiClient.request(this,"POST","/api/users/"+id+"/friend-request",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject result){ info("Friend Request भेज दी गई।"); }
+            public void onError(String error){ info("Friend Request नहीं भेजी गई: "+error); }
+        });
+    }
+
+    private void loadFriendRequests() {
+        if(ApiClient.getToken(this).isEmpty()){ info("Friend Requests देखने के लिए पहले लॉगिन करें।"); return; }
+        ApiClient.request(this,"GET","/api/users/friend-requests",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject result){
+                JSONArray rows=result.optJSONArray("items");
+                if(rows==null||rows.length()==0){ info("अभी कोई pending Friend Request नहीं है।"); return; }
+                ArrayList<JSONObject> requests=new ArrayList<>();
+                ArrayList<String> names=new ArrayList<>();
+                for(int i=0;i<rows.length();i++){
+                    JSONObject item=rows.optJSONObject(i);
+                    if(item!=null){ requests.add(item); names.add(item.optString("senderName","सदस्य")+"  ·  Request #"+item.optLong("id")); }
+                }
+                new AlertDialog.Builder(MainActivity.this).setTitle("Friend Requests")
+                    .setItems(names.toArray(new String[0]),(d,index)->respondFriendRequest(requests.get(index)))
+                    .setNegativeButton("बंद",null).show();
+            }
+            public void onError(String error){ info("Friend Requests नहीं मिलीं: "+error); }
+        });
+    }
+
+    private void respondFriendRequest(JSONObject request) {
+        long id=request.optLong("id");
+        String name=request.optString("senderName","सदस्य");
+        new AlertDialog.Builder(this).setTitle(name+" की रिक्वेस्ट")
+            .setItems(new String[]{"Accept करें","Decline करें"},(d,which)->{
+                String action=which==0?"accept":"decline";
+                ApiClient.request(this,"POST","/api/users/friend-requests/"+id+"/"+action,null,true,new ApiClient.Callback(){
+                    public void onSuccess(JSONObject result){ info(which==0?"Friend Request स्वीकार कर ली।":"Friend Request अस्वीकार कर दी।"); }
+                    public void onError(String error){ info("कार्रवाई नहीं हुई: "+error); }
+                });
+            }).setNegativeButton("बंद",null).show();
     }
 
     private void loadNotifications() {
