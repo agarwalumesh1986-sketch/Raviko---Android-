@@ -4,6 +4,27 @@ Java 17 + Spring Boot 3.3.5. Run with `mvn spring-boot:run` from this directory.
 
 By default it uses an in-memory H2 database for development. For deployment, configure `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD` and `PORT` with a persistent MySQL-compatible database.
 
+## Container build
+
+A Dockerfile is included. From the repository root:
+
+```bash
+docker build -f backend/Dockerfile -t raviko-api .
+```
+
+Run the image by supplying the database connection as environment variables. Example (replace values with your managed database details; do not commit real passwords):
+
+```bash
+docker run --rm -p 8080:8080 \
+  -e PORT=8080 \
+  -e DATABASE_URL='jdbc:mysql://YOUR_DB_HOST:3306/raviko?useSSL=true&serverTimezone=UTC' \
+  -e DATABASE_USER='YOUR_DB_USER' \
+  -e DATABASE_PASSWORD='YOUR_DB_PASSWORD' \
+  raviko-api
+```
+
+The container image is only a packaging step. It does not create a hosting account, provision a persistent database, configure a public HTTPS domain, or deploy the service. Do not use the default in-memory H2 database for a public launch.
+
 ## Implemented API routes
 
 - `GET /api/health`
