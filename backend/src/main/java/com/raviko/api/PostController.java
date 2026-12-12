@@ -47,7 +47,11 @@ public class PostController {
   long uid=userId(request); ensurePost(postId);
   Integer exists=db.queryForObject("SELECT COUNT(*) FROM post_reactions WHERE post_id=? AND user_id=?",Integer.class,postId,uid);
   boolean liked=exists==null || exists==0;
-  if(liked) db.update("INSERT INTO post_reactions(post_id,user_id,reaction) VALUES(?,?,'like')",postId,uid);
+  if(liked) {
+   db.update("INSERT INTO post_reactions(post_id,user_id,reaction) VALUES(?,?,'like')",postId,uid);
+   Long owner=db.queryForObject("SELECT user_id FROM posts WHERE id=?",Long.class,postId);
+   if(owner!=null && owner!=uid) db.update("INSERT INTO notifications(user_id,actor_id,type,reference_id,message) VALUES(?,?,'like',?,'आपकी पोस्ट पसंद की गई')",owner,uid,postId);
+  }
   else db.update("DELETE FROM post_reactions WHERE post_id=? AND user_id=?",postId,uid);
   Integer count=db.queryForObject("SELECT COUNT(*) FROM post_reactions WHERE post_id=?",Integer.class,postId);
   return Map.of("postId",postId,"liked",liked,"likeCount",count);
@@ -57,6 +61,8 @@ public class PostController {
   long uid=userId(request); ensurePost(postId);
   db.update("INSERT INTO comments(post_id,user_id,body) VALUES(?,?,?)",postId,uid,req.body().trim());
   Long id=db.queryForObject("SELECT MAX(id) FROM comments WHERE post_id=? AND user_id=?",Long.class,postId,uid);
+  Long owner=db.queryForObject("SELECT user_id FROM posts WHERE id=?",Long.class,postId);
+  if(owner!=null && owner!=uid) db.update("INSERT INTO notifications(user_id,actor_id,type,reference_id,message) VALUES(?,?,'comment',?,'आपकी पोस्ट पर टिप्पणी की गई')",owner,uid,postId);
   return Map.of("id",id,"postId",postId,"userId",uid,"body",req.body().trim(),"createdAt",LocalDateTime.now().toString());
  }
  @GetMapping("/{postId}/comments")
