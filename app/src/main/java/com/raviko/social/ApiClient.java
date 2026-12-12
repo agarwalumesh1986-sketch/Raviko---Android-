@@ -155,8 +155,14 @@ public final class ApiClient {
                         while ((line = reader.readLine()) != null) responseText.append(line);
                     }
                 }
-                JSONObject result = responseText.length() == 0
-                        ? new JSONObject() : new JSONObject(responseText.toString());
+                JSONObject result;
+                if (responseText.length() == 0) {
+                    result = new JSONObject();
+                } else if (responseText.charAt(0) == '[') {
+                    result = new JSONObject().put("items", new org.json.JSONArray(responseText.toString()));
+                } else {
+                    result = new JSONObject(responseText.toString());
+                }
                 if (status >= 200 && status < 300) {
                     deliverSuccess(callback, result);
                 } else {
