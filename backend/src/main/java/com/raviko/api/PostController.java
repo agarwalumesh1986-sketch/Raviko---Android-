@@ -42,6 +42,18 @@ public class PostController {
   int safePage=Math.max(0,Math.min(page,10000)), safeSize=Math.max(1,Math.min(size,50));
   return db.queryForList("SELECT p.id,p.user_id AS userId,u.name,p.body,p.created_at AS createdAt,(SELECT COUNT(*) FROM post_reactions r WHERE r.post_id=p.id) AS likeCount,(SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id) AS commentCount FROM posts p JOIN users u ON u.id=p.user_id ORDER BY p.created_at DESC,p.id DESC LIMIT ? OFFSET ?",safeSize,safePage*safeSize);
  }
+ @DeleteMapping("/{postId}")
+ public Map<String,Object> deleteOwnPost(@PathVariable long postId,HttpServletRequest request) {
+  long uid=userId(request);
+  Long owner=db.query("SELECT user_id FROM posts WHERE id=?",(rs,n)->rs.getLong(1),postId).stream().findFirst()
+      .orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Post not found"));
+  if(owner!=uid) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"You can delete only your own post");
+  db.update("DELETE FROM post_reports WHERE post_id=?",postId);
+  db.update("DELETE FROM post_reactions WHERE post_id=?",postId);
+  db.update("DELETE FROM comments WHERE post_id=?",postId);
+  db.update("DELETE FROM posts WHERE id=?",postId);
+  return Map.of("postId",postId,"deleted",true);
+ }
  @PostMapping("/{postId}/report")
  @ResponseStatus(HttpStatus.CREATED)
  public Map<String,Object> report(@PathVariable long postId,@RequestBody Map<String,String> body,HttpServletRequest request) {
