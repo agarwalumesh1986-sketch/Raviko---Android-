@@ -86,20 +86,26 @@ public class MainActivity extends Activity {
         root.addView(header); setContentView(root);
     }
     private void addNav() {
-        LinearLayout nav = new LinearLayout(this); nav.setBackgroundColor(Color.WHITE);
-        nav.setPadding(5,7,5,7);
-        String[] names = {"⌂  Home","▶  Videos","＋  Post","☺  Profile"};
-        for (String item : names) {
-            final String name=item.substring(3);
-            Button b = actionButton(item,Color.WHITE,Color.rgb(35,65,105));
-            b.setTextSize(11);
-            b.setOnClickListener(v -> {
-                if (name.equals("Home")) showHome();
-                else if (name.equals("Videos")) showVideos();
-                else if (name.equals("Posts")) composePost();
+        LinearLayout nav=new LinearLayout(this);
+        nav.setGravity(android.view.Gravity.CENTER);
+        nav.setBackgroundColor(Color.WHITE);
+        nav.setElevation(dp(8));
+        nav.setPadding(dp(4),dp(5),dp(4),dp(5));
+        String[][] items={{"⌂","Home"},{"▣","Videos"},{"＋","Post"},{"☺","Profile"}};
+        for(int i=0;i<items.length;i++){
+            final int index=i;
+            LinearLayout item=column();
+            item.setGravity(android.view.Gravity.CENTER);
+            TextView icon=centeredLabel(items[i][0],22,index==0?Color.rgb(24,119,242):Color.rgb(75,85,98),true);
+            TextView text=centeredLabel(items[i][1],10,index==0?Color.rgb(24,119,242):Color.rgb(75,85,98),true);
+            item.addView(icon);item.addView(text);
+            item.setOnClickListener(v->{
+                if(index==0) showHome();
+                else if(index==1) showVideos();
+                else if(index==2) composePost();
                 else showProfile();
             });
-            nav.addView(b, new LinearLayout.LayoutParams(0,-2,1));
+            nav.addView(item,new LinearLayout.LayoutParams(0,dp(50),1));
         }
         root.addView(nav);
     }
