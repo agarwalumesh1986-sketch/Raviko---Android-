@@ -116,6 +116,7 @@ public class PostController {
  @PostMapping("/{postId}/comments") @ResponseStatus(HttpStatus.CREATED)
  public Map<String,Object> comment(@PathVariable long postId,@Valid @RequestBody CreateComment req,HttpServletRequest request) {
   long uid=userId(request); ensurePost(postId);
+  Long postOwner=db.queryForObject("SELECT user_id FROM posts WHERE id=?",Long.class,postId); ensureCanViewPosts(postOwner,request);
   db.update("INSERT INTO comments(post_id,user_id,body) VALUES(?,?,?)",postId,uid,req.body().trim());
   Long id=db.queryForObject("SELECT MAX(id) FROM comments WHERE post_id=? AND user_id=?",Long.class,postId,uid);
   Long owner=db.queryForObject("SELECT user_id FROM posts WHERE id=?",Long.class,postId);
@@ -123,8 +124,9 @@ public class PostController {
   return Map.of("id",id,"postId",postId,"userId",uid,"body",req.body().trim(),"createdAt",LocalDateTime.now().toString());
  }
  @GetMapping("/{postId}/comments")
- public List<Map<String,Object>> comments(@PathVariable long postId,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="30") int size) {
+ public List<Map<String,Object>> comments(@PathVariable long postId,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="30") int size,HttpServletRequest request) {
   ensurePost(postId);
+  Long postOwner=db.queryForObject("SELECT user_id FROM posts WHERE id=?",Long.class,postId); ensureCanViewPosts(postOwner,request);
   int safePage=Math.max(0,Math.min(page,10000)), safeSize=Math.max(1,Math.min(size,100));
   return db.queryForList("SELECT c.id,c.post_id AS postId,c.user_id AS userId,u.name,c.body,c.created_at AS createdAt FROM comments c JOIN users u ON u.id=c.user_id WHERE c.post_id=? ORDER BY c.created_at ASC,c.id ASC LIMIT ? OFFSET ?",postId,safeSize,safePage*safeSize);
  }
