@@ -470,9 +470,15 @@ public class MainActivity extends Activity {
                 bio.setMinLines(2); bio.setText(p.optString("bio",""));
                 EditText avatar=new EditText(MainActivity.this); avatar.setSingleLine(true);
                 avatar.setHint("प्रोफाइल फोटो का HTTPS लिंक"); avatar.setText(p.optString("avatarUrl",""));
-                Spinner visibility=new Spinner(MainActivity.this);\n                String[] visibilityOptions={"सार्वजनिक (Public)","केवल फॉलोअर्स (Followers)","निजी (Private)"};\n                ArrayAdapter<String> visibilityAdapter=new ArrayAdapter<>(MainActivity.this,android.R.layout.simple_spinner_item,visibilityOptions);\n                visibilityAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item); visibility.setAdapter(visibilityAdapter);\n                String currentVisibility=p.optString("visibility","public"); visibility.setSelection("private".equals(currentVisibility)?2:("followers".equals(currentVisibility)?1:0));\n                EditText cover=new EditText(MainActivity.this); cover.setSingleLine(true);
+                Spinner visibility=new Spinner(MainActivity.this);
+                String[] visibilityOptions={"सार्वजनिक (Public)","केवल फॉलोअर्स (Followers)","निजी (Private)"};
+                ArrayAdapter<String> visibilityAdapter=new ArrayAdapter<>(MainActivity.this,android.R.layout.simple_spinner_item,visibilityOptions);
+                visibilityAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item); visibility.setAdapter(visibilityAdapter);
+                String currentVisibility=p.optString("visibility","public"); visibility.setSelection("private".equals(currentVisibility)?2:("followers".equals(currentVisibility)?1:0));
+                EditText cover=new EditText(MainActivity.this); cover.setSingleLine(true);
                 cover.setHint("कवर फोटो का HTTPS लिंक"); cover.setText(p.optString("coverUrl",""));
-                panel.addView(name); panel.addView(bio); panel.addView(avatar); panel.addView(cover);\n                panel.addView(label("प्रोफाइल कौन देख सकता है?",14,Color.DKGRAY,true)); panel.addView(visibility);
+                panel.addView(name); panel.addView(bio); panel.addView(avatar); panel.addView(cover);
+                panel.addView(label("प्रोफाइल कौन देख सकता है?",14,Color.DKGRAY,true)); panel.addView(visibility);
                 new AlertDialog.Builder(MainActivity.this).setTitle("प्रोफाइल संपादित करें")
                     .setMessage("फोटो लिंक अभी URL के रूप में सेव होंगे; सीधे फोटो अपलोड की सुविधा आगे जोड़ी जाएगी।")
                     .setView(panel).setNegativeButton("रद्द",null).setPositiveButton("सेव",(d,w)->{
@@ -481,7 +487,8 @@ public class MainActivity extends Activity {
                             body.put("name",name.getText().toString().trim());
                             body.put("bio",bio.getText().toString().trim());
                             body.put("avatarUrl",avatar.getText().toString().trim());
-                            body.put("coverUrl",cover.getText().toString().trim());\n                            body.put("visibility",visibility.getSelectedItemPosition()==2?"private":(visibility.getSelectedItemPosition()==1?"followers":"public"));
+                            body.put("coverUrl",cover.getText().toString().trim());
+                            body.put("visibility",visibility.getSelectedItemPosition()==2?"private":(visibility.getSelectedItemPosition()==1?"followers":"public"));
                         } catch(Exception ignored){}
                         ApiClient.request(MainActivity.this,"PATCH","/api/profile",body,true,new ApiClient.Callback(){
                             public void onSuccess(JSONObject result){ info("आपकी प्रोफाइल जानकारी और फोटो लिंक अपडेट हो गए।"); }
