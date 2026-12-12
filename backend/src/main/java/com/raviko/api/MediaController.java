@@ -60,13 +60,19 @@ public class MediaController {
  @GetMapping("/{id}")
  public ResponseEntity<Resource> download(@PathVariable String id,HttpServletRequest req) {
   long uid=me(req);
-  var rows=db.query("SELECT storage_name,content_type,original_name FROM media_assets WHERE id=? AND user_id=?",(rs,n)->new String[]{rs.getString(1),rs.getString(2),rs.getString(3)},id,uid);
+  var rows=db.query("SELECT ma.storage_name,ma.content_type,ma.original_name,ma.user_id FROM media_assets ma WHERE ma.id=?",(rs,n)->new Object[]{rs.getString(1),rs.getString(2),rs.getString(3),rs.getLong(4)},id);
   if(rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Media not found");
-  Path file=storage.resolve(rows.get(0)[0]).normalize();
+  Object[] asset=rows.get(0);
+  long owner=(Long)asset[3];
+  if(owner!=uid) {
+   Integer allowed=db.queryForObject("SELECT COUNT(*) FROM post_media pm JOIN posts p ON p.id=pm.post_id LEFT JOIN profile_settings ps ON ps.user_id=p.user_id WHERE pm.media_id=? AND (COALESCE(ps.visibility,'public')='public' OR (COALESCE(ps.visibility,'public')='followers' AND EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=? AND f.followed_id=p.user_id))) AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=? AND b.blocked_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_id=?))",Integer.class,id,uid,uid,uid);
+   if(allowed==null || allowed==0) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Media not found");
+  }
+  Path file=storage.resolve((String)asset[0]).normalize();
   if(!file.getParent().equals(storage)||!Files.isRegularFile(file)) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Media not found");
   Resource resource=new FileSystemResource(file);
-  return ResponseEntity.ok().contentType(MediaType.parseMediaType(rows.get(0)[1]))
-    .header(HttpHeaders.CONTENT_DISPOSITION,ContentDisposition.inline().filename(rows.get(0)[2]).build().toString())
+  return ResponseEntity.ok().contentType(MediaType.parseMediaType((String)asset[1]))
+    .header(HttpHeaders.CONTENT_DISPOSITION,ContentDisposition.inline().filename((String)asset[2]).build().toString())
     .header(HttpHeaders.CACHE_CONTROL,"private, no-store").body(resource);
  }
 }
