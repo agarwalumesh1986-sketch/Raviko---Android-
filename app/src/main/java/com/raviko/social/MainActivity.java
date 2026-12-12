@@ -19,6 +19,10 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.view.View;
 import android.widget.*;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.Player;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.ui.PlayerView;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.util.ArrayList;
@@ -34,6 +38,7 @@ public class MainActivity extends Activity {
     private static final int PICK_MEDIA = 701;
     private static final int RECORD_VIDEO = 702;
     private SharedPreferences prefs;
+    private final ArrayList<ExoPlayer> activePlayers = new ArrayList<>();
 
     private static class Post {
         String body, media, type;
@@ -285,10 +290,9 @@ public class MainActivity extends Activity {
                                 if(isFinishing()||isDestroyed()) return;
                                 card.removeView(loading);
                                 if(mediaType.startsWith("video/")){
-                                    FeedVideoView video=new FeedVideoView(MainActivity.this);
-                                    video.setVideoPath(file.getAbsolutePath());
-                                    video.setOnPreparedListener(mp->{ video.setSourceSize(mp.getVideoWidth(),mp.getVideoHeight()); });
-                                    card.addView(video,new LinearLayout.LayoutParams(-1,520));
+                                    android.widget.FrameLayout videoContainer=new android.widget.FrameLayout(MainActivity.this);
+                                    videoContainer.setBackgroundColor(Color.BLACK);
+                                    PlayerView video=createVideoPlayer(Uri.fromFile(file),videoContainer,false);
                                     Button play=new Button(MainActivity.this);play.setText("▶ Play Video");
                                     final String[] watchSession={""};
                                     final Handler watchHandler=new Handler(Looper.getMainLooper());
@@ -306,18 +310,18 @@ public class MainActivity extends Activity {
                                         }
                                     };
                                     heartbeat[0]=()->{
-                                        if(watchSession[0].isEmpty()||!video.isPlaying())return;
+                                        if(watchSession[0].isEmpty()||video.getPlayer()==null||!video.getPlayer().isPlaying())return;
                                         JSONObject beatBody=new JSONObject();
                                         try{beatBody.put("sessionId",watchSession[0]);}catch(Exception ignored){}
                                         ApiClient.request(MainActivity.this,"POST","/api/posts/"+post.optLong("id")+"/watch/heartbeat",beatBody,true,new ApiClient.Callback(){
-                                            public void onSuccess(JSONObject result){if(video.isPlaying()&&!watchSession[0].isEmpty())watchHandler.postDelayed(heartbeat[0],10000);}
+                                            public void onSuccess(JSONObject result){if(video.getPlayer()!=null&&video.getPlayer().isPlaying()&&!watchSession[0].isEmpty())watchHandler.postDelayed(heartbeat[0],10000);}
                                             public void onError(String error){ }
                                         });
                                     };
-                                    video.setOnCompletionListener(mp->{stopWatch.run();play.setText("▶ Play Video");});
+                                    if(video.getPlayer()!=null) video.getPlayer().addListener(new Player.Listener(){ @Override public void onPlaybackStateChanged(int state){ if(state==Player.STATE_ENDED){stopWatch.run();play.setText("▶ Play Video");} } });
                                     play.setOnClickListener(v->{
-                                        if(video.isPlaying()){
-                                            video.pause();stopWatch.run();play.setText("▶ Play Video");
+                                        if(video.getPlayer()!=null&&video.getPlayer().isPlaying()){
+                                            video.getPlayer().pause();stopWatch.run();play.setText("▶ Play Video");
                                         } else {
                                             ApiClient.request(MainActivity.this,"POST","/api/posts/"+post.optLong("id")+"/view",new JSONObject(),true,new ApiClient.Callback(){
                                                 public void onSuccess(JSONObject result){ }
@@ -326,13 +330,14 @@ public class MainActivity extends Activity {
                                             ApiClient.request(MainActivity.this,"POST","/api/posts/"+post.optLong("id")+"/watch/start",new JSONObject(),true,new ApiClient.Callback(){
                                                 public void onSuccess(JSONObject result){
                                                     watchSession[0]=result.optString("sessionId","");
-                                                    if(video.isPlaying()&&!watchSession[0].isEmpty())watchHandler.postDelayed(heartbeat[0],10000);
+                                                    if(video.getPlayer()!=null&&video.getPlayer().isPlaying()&&!watchSession[0].isEmpty())watchHandler.postDelayed(heartbeat[0],10000);
                                                 }
                                                 public void onError(String error){ }
                                             });
-                                            video.start();play.setText("Ⅱ Pause Video");
+                                            if(video.getPlayer()!=null) video.getPlayer().play();play.setText("Ⅱ Pause Video");
                                         }
                                     });
+                                    card.addView(videoContainer,new LinearLayout.LayoutParams(-1,dp(320)));
                                     card.addView(play);
                                 } else {
                                     ImageView image=new ImageView(MainActivity.this);
@@ -474,21 +479,25 @@ public class MainActivity extends Activity {
             }).show();
     }
 
-    private class FeedVideoView extends VideoView {
-        private int sourceWidth;
-        private int sourceHeight;
-        FeedVideoView(android.content.Context context) { super(context); setBackgroundColor(Color.BLACK); }
-        void setSourceSize(int width,int height) { sourceWidth=width; sourceHeight=height; requestLayout(); }
-        @Override protected void onMeasure(int widthMeasureSpec,int heightMeasureSpec) {
-            int width=MeasureSpec.getSize(widthMeasureSpec);
-            int maxHeight=dp(520);
-            int height=dp(280);
-            if(sourceWidth>0 && sourceHeight>0) {
-                height=(int)((float)width*sourceHeight/sourceWidth);
-                height=Math.min(height,maxHeight);
-            }
-            setMeasuredDimension(width,height);
-        }
+    private PlayerView createVideoPlayer(Uri uri, android.view.ViewGroup parent, boolean autoPlay) {
+        PlayerView playerView=new PlayerView(this);
+        playerView.setUseTextureView(true);
+        playerView.setBackgroundColor(Color.BLACK);
+        playerView.setLayoutParams(new android.view.ViewGroup.LayoutParams(-1,dp(320)));
+        ExoPlayer player=new ExoPlayer.Builder(this).build();
+        activePlayers.add(player);
+        playerView.setPlayer(player);
+        player.setMediaItem(MediaItem.fromUri(uri));
+        player.prepare();
+        if(autoPlay) player.play();
+        parent.addView(playerView,new android.view.ViewGroup.LayoutParams(-1,dp(320)));
+        return playerView;
+    }
+
+    @Override protected void onDestroy() {
+        for(ExoPlayer player:activePlayers) { try { player.release(); } catch(Exception ignored) {} }
+        activePlayers.clear();
+        super.onDestroy();
     }
 
     private void renderPosts() {
@@ -538,11 +547,7 @@ public class MainActivity extends Activity {
                     videoFrame.addView(playIcon,iconParams);
                     android.view.View.OnClickListener playVideo=v->{
                         videoFrame.removeAllViews();
-                        FeedVideoView video=new FeedVideoView(this);
-                        video.setVideoURI(mediaUri);
-                        video.setOnPreparedListener(mp->{ video.setSourceSize(mp.getVideoWidth(),mp.getVideoHeight()); video.start(); });
-                        video.setOnErrorListener((mp,what,extra)->{ info("This video format could not be played on this device."); return true; });
-                        videoFrame.addView(video,new android.widget.FrameLayout.LayoutParams(-1,dp(320)));
+                        createVideoPlayer(mediaUri,videoFrame,true);
                     };
                     videoFrame.setOnClickListener(playVideo);
                     playIcon.setOnClickListener(playVideo);
