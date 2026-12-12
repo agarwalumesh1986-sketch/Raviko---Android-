@@ -569,6 +569,7 @@ public class MainActivity extends Activity {
         addProfileAction(actions,"मेरी चैट और संदेश","निजी बातचीत खोलें",()->loadChats());
         addProfileAction(actions,"नया ग्रुप चैट","अपना ग्रुप बनाएँ",()->createGroupChatDialog());
         addProfileAction(actions,"Friend Requests","आने वाली रिक्वेस्ट देखें",()->loadFriendRequests());
+        addProfileAction(actions,"Blocked Members","ब्लॉक किए गए सदस्यों को देखें या Unblock करें",()->loadBlockedMembers());
         addProfileAction(actions,"नोटिफिकेशन","नई गतिविधियों की सूचना देखें",()->loadNotifications());
         addProfileAction(actions,"Creator Professional Dashboard","फॉलोअर्स, पोस्ट और Monetization स्थिति देखें",()->creatorDashboard());
         addProfileAction(actions,"सर्वर सेटिंग","ऑनलाइन कनेक्शन सेट और जाँचें",()->serverSettings());
@@ -835,6 +836,41 @@ public class MainActivity extends Activity {
                     });
                 } catch(Exception e){ info("सदस्य ID सही संख्या में लिखें, जैसे 12,15"); }
             }).show();
+    }
+
+    private void loadBlockedMembers() {
+        if(ApiClient.getToken(this).isEmpty()){ info("Blocked Members देखने के लिए पहले लॉगिन करें।"); return; }
+        ApiClient.request(this,"GET","/api/users/blocked",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject result){
+                JSONArray rows=result.optJSONArray("items");
+                if(rows==null||rows.length()==0){ info("आपने अभी किसी सदस्य को Block नहीं किया है।"); return; }
+                ArrayList<JSONObject> members=new ArrayList<>();
+                ArrayList<String> names=new ArrayList<>();
+                for(int i=0;i<rows.length();i++){
+                    JSONObject member=rows.optJSONObject(i);
+                    if(member!=null){
+                        members.add(member);
+                        names.add(member.optString("name","RAVIKO सदस्य")+"  ·  ID "+member.optLong("id"));
+                    }
+                }
+                new AlertDialog.Builder(MainActivity.this).setTitle("Blocked Members")
+                    .setItems(names.toArray(new String[0]),(dialog,index)->{
+                        JSONObject selected=members.get(index);
+                        long id=selected.optLong("id");
+                        String name=selected.optString("name","RAVIKO सदस्य");
+                        new AlertDialog.Builder(MainActivity.this).setTitle(name)
+                            .setMessage("क्या आप इस सदस्य को Unblock करना चाहते हैं?")
+                            .setNegativeButton("रद्द",null)
+                            .setPositiveButton("Unblock",(d,w)->
+                                ApiClient.request(MainActivity.this,"DELETE","/api/users/"+id+"/block",null,true,new ApiClient.Callback(){
+                                    public void onSuccess(JSONObject response){ info("सदस्य Unblock कर दिया गया।"); loadBlockedMembers(); }
+                                    public void onError(String error){ info("Unblock नहीं हुआ: "+error); }
+                                })).show();
+                    }).setPositiveButton("रीफ़्रेश",(dialog,which)->loadBlockedMembers())
+                    .setNegativeButton("बंद",null).show();
+            }
+            public void onError(String error){ info("Blocked Members की सूची नहीं मिली: "+error); }
+        });
     }
 
     private void blockPerson(long id,String name) {
