@@ -55,6 +55,8 @@ public class SocialController {
   Integer pending=db.queryForObject("SELECT COUNT(*) FROM friend_requests WHERE sender_id=? AND receiver_id=? AND status='pending'",Integer.class,uid,id);
   if(pending!=null && pending>0) return Map.of("status","pending","userId",id);
   db.update("INSERT INTO friend_requests(sender_id,receiver_id,status) VALUES(?,?,'pending')",uid,id);
+  Long requestId=db.queryForObject("SELECT MAX(id) FROM friend_requests WHERE sender_id=? AND receiver_id=?",Long.class,uid,id);
+  db.update("INSERT INTO notifications(user_id,actor_id,type,reference_id,message) VALUES(?,?,'friend_request',?,'आपको फ्रेंड रिक्वेस्ट मिली है')",id,uid,requestId);
   return Map.of("status","pending","userId",id);
  }
  @GetMapping("/friend-requests")
@@ -67,6 +69,8 @@ public class SocialController {
   long uid=me(req);
   int n=db.update("UPDATE friend_requests SET status='accepted',updated_at=? WHERE id=? AND receiver_id=? AND status='pending'",LocalDateTime.now(),requestId,uid);
   if(n==0) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Pending request not found");
+  Long sender=db.queryForObject("SELECT sender_id FROM friend_requests WHERE id=?",Long.class,requestId);
+  db.update("INSERT INTO notifications(user_id,actor_id,type,reference_id,message) VALUES(?,?,'friend_accepted',?,'आपकी फ्रेंड रिक्वेस्ट स्वीकार हुई')",sender,uid,requestId);
   return Map.of("requestId",requestId,"status","accepted");
  }
  @PostMapping("/friend-requests/{requestId}/decline")
