@@ -99,9 +99,12 @@ public class MainActivity extends Activity {
                     Button like=new Button(MainActivity.this); like.setText("♥ Like");
                     like.setOnClickListener(v->onlineLike(post.optLong("id"),counts));
                     Button comment=new Button(MainActivity.this); comment.setText("Comment");
+                    Button report=new Button(MainActivity.this); report.setText("Report");
+                    report.setOnClickListener(v->reportOnlinePost(post.optLong("id")));
                     comment.setOnClickListener(v->onlineComments(post.optLong("id")));
                     actions.addView(like,new LinearLayout.LayoutParams(0,-2,1));
                     actions.addView(comment,new LinearLayout.LayoutParams(0,-2,1));
+                    actions.addView(report,new LinearLayout.LayoutParams(0,-2,1));
                     card.addView(actions);
                     list.addView(card,new LinearLayout.LayoutParams(-1,-2));
                     View gap=new View(MainActivity.this); list.addView(gap,new LinearLayout.LayoutParams(1,8));
@@ -112,6 +115,22 @@ public class MainActivity extends Activity {
             }
             public void onError(String message){ info("ऑनलाइन फ़ीड नहीं खुली: "+message); }
         });
+    }
+
+    private void reportOnlinePost(long postId) {
+        if(ApiClient.getToken(this).isEmpty()){ info("पोस्ट रिपोर्ट करने के लिए पहले लॉगिन करें।"); return; }
+        EditText reason=new EditText(this); reason.setHint("रिपोर्ट का कारण लिखें");
+        new AlertDialog.Builder(this).setTitle("पोस्ट रिपोर्ट करें").setView(reason)
+            .setNegativeButton("रद्द",null).setPositiveButton("भेजें",(d,w)->{
+                String value=reason.getText().toString().trim();
+                if(value.isEmpty()){ info("कृपया रिपोर्ट का कारण लिखें।"); return; }
+                JSONObject body=new JSONObject();
+                try{body.put("reason",value);}catch(Exception ignored){}
+                ApiClient.request(this,"POST","/api/posts/"+postId+"/report",body,true,new ApiClient.Callback(){
+                    public void onSuccess(JSONObject result){ info("आपकी रिपोर्ट मॉडरेशन के लिए भेज दी गई है।"); }
+                    public void onError(String error){ info("रिपोर्ट नहीं भेजी गई: "+error); }
+                });
+            }).show();
     }
 
     private void onlineLike(long postId, TextView counts) {
