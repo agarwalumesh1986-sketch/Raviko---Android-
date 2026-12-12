@@ -207,6 +207,20 @@ public class MainActivity extends Activity {
         base("मेरी प्रोफाइल");
         root.addView(label("RAVIKO सदस्य",22,Color.BLACK,true));
         root.addView(label("स्थानीय डेमो प्रोफाइल। ऑनलाइन अकाउंट, प्रोफाइल फोटो, कवर फोटो, परिचय और गोपनीयता सेटिंग सर्वर चरण में जोड़ी जाएँगी।",16,Color.DKGRAY,false));
+        Button server = new Button(this); server.setText("ऑनलाइन सर्वर सेटिंग और जाँच");
+        server.setOnClickListener(v -> serverSettings()); root.addView(server);
+        Button account = new Button(this); account.setText(ApiClient.getToken(this).isEmpty() ? "लॉगिन / नया अकाउंट" : "अकाउंट लॉगआउट");
+        account.setOnClickListener(v -> {
+            if (ApiClient.getToken(this).isEmpty()) accountDialog();
+            else new AlertDialog.Builder(this).setMessage("क्या आप RAVIKO से लॉगआउट करना चाहते हैं?")
+                .setNegativeButton("नहीं", null).setPositiveButton("हाँ", (d,w) -> {
+                    ApiClient.request(this, "POST", "/api/auth/logout", null, true, new ApiClient.Callback() {
+                        public void onSuccess(JSONObject result) { ApiClient.clearToken(MainActivity.this); info("लॉगआउट हो गया।"); showProfile(); }
+                        public void onError(String message) { ApiClient.clearToken(MainActivity.this); info("इस डिवाइस से लॉगआउट कर दिया। सर्वर संदेश: " + message); showProfile(); }
+                    });
+                }).show();
+        }); root.addView(account);
+
         Button clear = new Button(this); clear.setText("इस डिवाइस की डेमो पोस्ट मिटाएँ");
         clear.setOnClickListener(v -> new AlertDialog.Builder(this).setMessage("क्या आप सभी स्थानीय डेमो पोस्ट हटाना चाहते हैं?")
             .setNegativeButton("नहीं",null).setPositiveButton("हाँ",(d,w)->{ posts.clear(); savePosts(); showHome(); }).show());
