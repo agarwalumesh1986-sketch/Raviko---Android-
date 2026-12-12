@@ -57,16 +57,35 @@ public class MainActivity extends Activity {
     private LinearLayout column() {
         LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); return l;
     }
+    private android.graphics.drawable.GradientDrawable panelShape(int color, int radius) {
+        android.graphics.drawable.GradientDrawable shape = new android.graphics.drawable.GradientDrawable();
+        shape.setColor(color); shape.setCornerRadius(radius * getResources().getDisplayMetrics().density);
+        return shape;
+    }
+    private Button actionButton(String title, int background, int foreground) {
+        Button b = new Button(this); b.setText(title); b.setTextSize(13);
+        b.setAllCaps(false); b.setTextColor(foreground); b.setBackground(panelShape(background,16));
+        b.setPadding(10,8,10,8); return b;
+    }
     private void base(String title) {
-        root = column(); root.setBackgroundColor(Color.rgb(246,248,252));
-        TextView header = label(title, 24, blue, true); header.setBackgroundColor(Color.WHITE);
+        root = column(); root.setBackgroundColor(Color.rgb(244,247,251));
+        LinearLayout header = new LinearLayout(this); header.setOrientation(LinearLayout.VERTICAL);
+        header.setPadding(18,14,18,14); header.setBackgroundColor(Color.WHITE);
+        TextView brand = label("RAVIKO",25,Color.rgb(20,45,82),true);
+        brand.setPadding(4,0,4,0);
+        TextView subtitle = label("जुड़ें • साझा करें • आगे बढ़ें",12,Color.rgb(105,119,139),false);
+        subtitle.setPadding(5,2,5,0);
+        header.addView(brand); header.addView(subtitle);
         root.addView(header); setContentView(root);
     }
     private void addNav() {
         LinearLayout nav = new LinearLayout(this); nav.setBackgroundColor(Color.WHITE);
-        String[] names = {"होम","वीडियो","पोस्ट","प्रोफाइल"};
-        for (String name : names) {
-            Button b = new Button(this); b.setText(name); b.setTextSize(11);
+        nav.setPadding(5,7,5,7);
+        String[] names = {"⌂  होम","▶  वीडियो","＋  पोस्ट","☺  प्रोफाइल"};
+        for (String item : names) {
+            final String name=item.substring(3);
+            Button b = actionButton(item,Color.WHITE,Color.rgb(35,65,105));
+            b.setTextSize(11);
             b.setOnClickListener(v -> {
                 if (name.equals("होम")) showHome();
                 else if (name.equals("वीडियो")) showVideos();
@@ -79,12 +98,29 @@ public class MainActivity extends Activity {
     }
     private void showHome() {
         base("RAVIKO");
-        Button create = new Button(this); create.setText("＋ नई पोस्ट बनाएँ");
-        create.setOnClickListener(v -> composePost()); root.addView(create);
-        Button online = new Button(this); online.setText("ऑनलाइन फ़ीड लोड करें");
-        online.setOnClickListener(v -> loadOnlineFeed()); root.addView(online);
-        ScrollView scroll = new ScrollView(this); feed = column(); renderPosts(); scroll.addView(feed);
-        root.addView(scroll, new LinearLayout.LayoutParams(-1,0,1)); addNav();
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout content = column(); content.setPadding(12,12,12,12);
+        LinearLayout welcome = column(); welcome.setPadding(16,16,16,16);
+        welcome.setBackground(panelShape(Color.rgb(20,55,98),22));
+        welcome.addView(label("आपकी दुनिया, आपकी कम्युनिटी",20,Color.WHITE,true));
+        welcome.addView(label("दोस्तों से जुड़ें और अपनी पसंद की बातें साझा करें।",13,Color.rgb(224,235,248),false));
+        Button create = actionButton("＋  नई पोस्ट बनाएँ",Color.rgb(255,255,255),Color.rgb(20,55,98));
+        create.setOnClickListener(v -> composePost());
+        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2); cp.topMargin=14;
+        welcome.addView(create,cp); content.addView(welcome);
+        LinearLayout shortcuts=new LinearLayout(this); shortcuts.setPadding(0,10,0,10);
+        Button online=actionButton("↻  फ़ीड रीफ़्रेश",Color.rgb(224,237,251),Color.rgb(25,85,150));
+        online.setOnClickListener(v->loadOnlineFeed());
+        Button account=actionButton("◎  अकाउंट",Color.rgb(232,244,239),Color.rgb(25,105,75));
+        account.setOnClickListener(v->accountDialog());
+        shortcuts.addView(online,new LinearLayout.LayoutParams(0,-2,1));
+        shortcuts.addView(account,new LinearLayout.LayoutParams(0,-2,1));
+        content.addView(shortcuts);
+        TextView heading=label("आपकी पोस्ट",18,Color.rgb(25,45,70),true);
+        heading.setPadding(5,8,5,4); content.addView(heading);
+        feed=column(); renderPosts(); content.addView(feed);
+        scroll.addView(content);
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1)); addNav();
     }
     private void loadOnlineFeed() {
         ApiClient.loadFeed(this,0,20,new ApiClient.Callback(){
