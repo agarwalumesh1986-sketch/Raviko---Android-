@@ -109,6 +109,68 @@ public final class ApiClient {
         request(context, "POST", "/api/posts", body, true, callback);
     }
 
+    public static void uploadMedia(Context context, android.net.Uri uri, Callback callback) {
+        String base = getBaseUrl(context);
+        String token = getToken(context);
+        if (base.isEmpty()) { deliverError(callback, "पहले RAVIKO सर्वर का HTTPS पता सेट करें।"); return; }
+        if (token.isEmpty()) { deliverError(callback, "मीडिया अपलोड करने के लिए पहले लॉगिन करें।"); return; }
+        if (!base.startsWith("https://") && !base.startsWith("http://10.0.2.2")
+                && !base.startsWith("http://localhost")) {
+            deliverError(callback, "सुरक्षा के लिए सर्वर का HTTPS पता इस्तेमाल करें।"); return;
+        }
+        EXECUTOR.execute(() -> {
+            HttpURLConnection connection = null;
+            String boundary = "RavikoBoundary" + java.util.UUID.randomUUID().toString().replace("-", "");
+            try {
+                String mime = context.getContentResolver().getType(uri);
+                if (mime == null) mime = "application/octet-stream";
+                String name = "upload";
+                try (android.database.Cursor cursor = context.getContentResolver().query(uri,
+                        new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+                    if (cursor != null && cursor.moveToFirst()) {
+                        int index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                        if (index >= 0) name = cursor.getString(index);
+                    }
+                }
+                URL url = new URL(base + "/api/media");
+                connection = (HttpURLConnection) url.openConnection();
+                connection.setRequestMethod("POST");
+                connection.setConnectTimeout(TIMEOUT_MS);
+                connection.setReadTimeout(120000);
+                connection.setDoOutput(true);
+                connection.setRequestProperty("Authorization", "Bearer " + token);
+                connection.setRequestProperty("Accept", "application/json");
+                connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary);
+                try (OutputStream out = connection.getOutputStream();
+                     InputStream in = context.getContentResolver().openInputStream(uri)) {
+                    if (in == null) throw new IllegalStateException("चुनी गई फाइल पढ़ी नहीं जा सकी।");
+                    String header = "--" + boundary + "\r\n"
+                            + "Content-Disposition: form-data; name=\"file\"; filename=\"" + name.replace("\"", "") + "\"\r\n"
+                            + "Content-Type: " + mime + "\r\n\r\n";
+                    out.write(header.getBytes(StandardCharsets.UTF_8));
+                    byte[] buffer = new byte[8192]; int count; long total = 0;
+                    while ((count = in.read(buffer)) != -1) {
+                        total += count;
+                        if (total > 25L * 1024 * 1024) throw new IllegalStateException("फाइल 25 MB से बड़ी है।");
+                        out.write(buffer, 0, count);
+                    }
+                    out.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+                }
+                int status = connection.getResponseCode();
+                InputStream stream = status >= 200 && status < 300 ? connection.getInputStream() : connection.getErrorStream();
+                StringBuilder responseText = new StringBuilder();
+                if (stream != null) try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                    String line; while ((line = reader.readLine()) != null) responseText.append(line);
+                }
+                JSONObject result = responseText.length() == 0 ? new JSONObject() : new JSONObject(responseText.toString());
+                if (status >= 200 && status < 300) deliverSuccess(callback, result);
+                else deliverError(callback, result.optString("message", "मीडिया अपलोड नहीं हुआ (HTTP " + status + ")"));
+            } catch (Exception e) {
+                deliverError(callback, e.getMessage() == null ? "मीडिया अपलोड नहीं हो पाया।" : e.getMessage());
+            } finally { if (connection != null) connection.disconnect(); }
+        });
+    }
+
     public static void request(Context context, String method, String path, JSONObject body,
                                boolean authenticated, Callback callback) {
         String base = getBaseUrl(context);
