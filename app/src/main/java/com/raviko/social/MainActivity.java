@@ -432,14 +432,23 @@ public class MainActivity extends Activity {
                 name.setHint("आपका नाम"); name.setText(p.optString("name",""));
                 EditText bio=new EditText(MainActivity.this); bio.setHint("अपने बारे में लिखें (500 अक्षर तक)");
                 bio.setMinLines(2); bio.setText(p.optString("bio",""));
-                panel.addView(name); panel.addView(bio);
+                EditText avatar=new EditText(MainActivity.this); avatar.setSingleLine(true);
+                avatar.setHint("प्रोफाइल फोटो का HTTPS लिंक"); avatar.setText(p.optString("avatarUrl",""));
+                EditText cover=new EditText(MainActivity.this); cover.setSingleLine(true);
+                cover.setHint("कवर फोटो का HTTPS लिंक"); cover.setText(p.optString("coverUrl",""));
+                panel.addView(name); panel.addView(bio); panel.addView(avatar); panel.addView(cover);
                 new AlertDialog.Builder(MainActivity.this).setTitle("प्रोफाइल संपादित करें")
+                    .setMessage("फोटो लिंक अभी URL के रूप में सेव होंगे; सीधे फोटो अपलोड की सुविधा आगे जोड़ी जाएगी।")
                     .setView(panel).setNegativeButton("रद्द",null).setPositiveButton("सेव",(d,w)->{
                         JSONObject body=new JSONObject();
-                        try{body.put("name",name.getText().toString().trim()); body.put("bio",bio.getText().toString().trim());}
-                        catch(Exception ignored){}
+                        try{
+                            body.put("name",name.getText().toString().trim());
+                            body.put("bio",bio.getText().toString().trim());
+                            body.put("avatarUrl",avatar.getText().toString().trim());
+                            body.put("coverUrl",cover.getText().toString().trim());
+                        } catch(Exception ignored){}
                         ApiClient.request(MainActivity.this,"PATCH","/api/profile",body,true,new ApiClient.Callback(){
-                            public void onSuccess(JSONObject result){ info("आपकी ऑनलाइन प्रोफाइल अपडेट हो गई।"); }
+                            public void onSuccess(JSONObject result){ info("आपकी प्रोफाइल जानकारी और फोटो लिंक अपडेट हो गए।"); }
                             public void onError(String error){ info("प्रोफाइल अपडेट नहीं हुई: "+error); }
                         });
                     }).show();
