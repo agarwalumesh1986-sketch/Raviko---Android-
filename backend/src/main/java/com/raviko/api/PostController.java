@@ -54,14 +54,15 @@ public class PostController {
  public List<Map<String,Object>> feed(@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size,HttpServletRequest request) {
   long viewer=userId(request);
   int safePage=Math.max(0,Math.min(page,10000)), safeSize=Math.max(1,Math.min(size,50));
-  return db.queryForList("SELECT p.id,p.user_id AS userId,u.name,p.body,p.created_at AS createdAt,(SELECT COUNT(*) FROM post_reactions r WHERE r.post_id=p.id) AS likeCount,(SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id) AS commentCount FROM posts p JOIN users u ON u.id=p.user_id
-   LEFT JOIN profile_settings ps ON ps.user_id=p.user_id
-   WHERE p.user_id=? OR (
-    COALESCE(ps.visibility,'public')='public'
-    OR (COALESCE(ps.visibility,'public')='followers' AND EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=? AND f.followed_id=p.user_id))
-   )
-   AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=? AND b.blocked_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_id=?))
-   ORDER BY p.created_at DESC,p.id DESC LIMIT ? OFFSET ?",viewer,viewer,viewer,viewer,safeSize,safePage*safeSize);
+  String sql="SELECT p.id,p.user_id AS userId,u.name,p.body,p.created_at AS createdAt,"+
+   "(SELECT COUNT(*) FROM post_reactions r WHERE r.post_id=p.id) AS likeCount,"+
+   "(SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id) AS commentCount "+
+   "FROM posts p JOIN users u ON u.id=p.user_id LEFT JOIN profile_settings ps ON ps.user_id=p.user_id "+
+   "WHERE (p.user_id=? OR COALESCE(ps.visibility,'public')='public' OR "+
+   "(COALESCE(ps.visibility,'public')='followers' AND EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=? AND f.followed_id=p.user_id))) "+
+   "AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=? AND b.blocked_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_id=?)) "+
+   "ORDER BY p.created_at DESC,p.id DESC LIMIT ? OFFSET ?";
+  return db.queryForList(sql,viewer,viewer,viewer,viewer,safeSize,safePage*safeSize);
  }
  public record UpdatePost(@jakarta.validation.constraints.NotBlank @Size(max=5000) String body) {}
  @PatchMapping("/{postId}")
@@ -99,6 +100,7 @@ public class PostController {
  @PostMapping("/{postId}/like")
  public Map<String,Object> toggleLike(@PathVariable long postId,HttpServletRequest request) {
   long uid=userId(request); ensurePost(postId);
+  Long ownerCheck=db.queryForObject("SELECT user_id FROM posts WHERE id=?",Long.class,postId); ensureCanViewPosts(ownerCheck,request);
   Integer exists=db.queryForObject("SELECT COUNT(*) FROM post_reactions WHERE post_id=? AND user_id=?",Integer.class,postId,uid);
   boolean liked=exists==null || exists==0;
   if(liked) {
