@@ -276,7 +276,24 @@ public class MainActivity extends Activity {
             .setPositiveButton("पोस्ट करें",(d,w)->{
                 String body=input.getText().toString().trim();
                 if (body.isEmpty() && pendingMedia == null) { info("पोस्ट में टेक्स्ट, फोटो या वीडियो जोड़ें।"); return; }
-                if (!ApiClient.getToken(this).isEmpty() && pendingMedia == null) {
+                if (!ApiClient.getToken(this).isEmpty() && pendingMedia != null) {
+                    Uri mediaToUpload = pendingMedia;
+                    String localType = pendingType;
+                    ApiClient.uploadMedia(this,mediaToUpload,new ApiClient.Callback(){
+                        public void onSuccess(JSONObject uploaded){
+                            String mediaId=uploaded.optString("id","");
+                            String publishedBody=(body.isEmpty()?"":body+"\n")+"[मीडिया अपलोड ID: "+mediaId+"]";
+                            ApiClient.createTextPost(MainActivity.this,publishedBody,new ApiClient.Callback(){
+                                public void onSuccess(JSONObject result){
+                                    posts.add(0,new Post(body,mediaToUpload.toString(),localType,false)); savePosts(); showHome();
+                                    info("मीडिया सर्वर पर अपलोड हुआ और पोस्ट प्रकाशित हुई।");
+                                }
+                                public void onError(String error){ info("मीडिया अपलोड हो गया, लेकिन पोस्ट प्रकाशित नहीं हुई: "+error+" | मीडिया ID: "+mediaId); }
+                            });
+                        }
+                        public void onError(String error){ info("मीडिया ऑनलाइन अपलोड नहीं हुआ: "+error+"\nफाइल इस डिवाइस पर सेव रहेगी।"); }
+                    });
+                } else if (!ApiClient.getToken(this).isEmpty()) {
                     ApiClient.createTextPost(this,body,new ApiClient.Callback(){
                         public void onSuccess(JSONObject result){ posts.add(0,new Post(body,"","",false)); savePosts(); showHome(); info("पोस्ट ऑनलाइन प्रकाशित हो गई।"); }
                         public void onError(String message){ info("ऑनलाइन पोस्ट नहीं हुई: "+message+"\nपोस्ट को स्थानीय डेमो में सेव किया जाएगा।"); posts.add(0,new Post(body,"","",false)); savePosts(); showHome(); }
@@ -284,7 +301,7 @@ public class MainActivity extends Activity {
                 } else {
                     posts.add(0,new Post(body,pendingMedia==null?"":pendingMedia.toString(),pendingType,false));
                     savePosts(); showHome();
-                    if(pendingMedia!=null) info("मीडिया इस डिवाइस पर सेव है; ऑनलाइन अपलोड के लिए मीडिया स्टोरेज सर्वर बाकी है।");
+                    if(pendingMedia!=null) info("मीडिया इस डिवाइस पर सेव है; ऑनलाइन अपलोड के लिए लॉगिन और सर्वर कनेक्शन जरूरी है।");
                 }
             }).show();
     }
