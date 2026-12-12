@@ -162,6 +162,10 @@ public class MainActivity extends Activity {
                                     ImageView image=new ImageView(MainActivity.this);
                                     Bitmap bitmap=BitmapFactory.decodeFile(file.getAbsolutePath());
                                     if(bitmap!=null) image.setImageBitmap(bitmap);
+                                    ApiClient.request(MainActivity.this,"POST","/api/posts/"+post.optLong("id")+"/view",new JSONObject(),true,new ApiClient.Callback(){
+                                        public void onSuccess(JSONObject result){ }
+                                        public void onError(String error){ }
+                                    });
                                     image.setAdjustViewBounds(true);
                                     image.setScaleType(ImageView.ScaleType.FIT_CENTER);
                                     card.addView(image,new LinearLayout.LayoutParams(-1,480));
