@@ -97,6 +97,34 @@ public class MainActivity extends Activity {
                     LinearLayout card=column(); card.setBackgroundColor(Color.WHITE);
                     card.addView(label(post.optString("name","RAVIKO सदस्य"),15,blue,true));
                     card.addView(label(post.optString("body",""),16,Color.BLACK,false));
+                    String mediaId=post.optString("mediaId","");
+                    String mediaType=post.optString("mediaType","");
+                    if(!mediaId.isEmpty()) {
+                        TextView loading=label("मीडिया लोड हो रहा है…",13,Color.DKGRAY,false);
+                        card.addView(loading);
+                        ApiClient.downloadMedia(MainActivity.this,mediaId,new ApiClient.MediaFileCallback(){
+                            public void onSuccess(java.io.File file){
+                                if(isFinishing()||isDestroyed()) return;
+                                card.removeView(loading);
+                                if(mediaType.startsWith("video/")){
+                                    VideoView video=new VideoView(MainActivity.this);
+                                    video.setVideoPath(file.getAbsolutePath());
+                                    card.addView(video,new LinearLayout.LayoutParams(-1,520));
+                                    Button play=new Button(MainActivity.this);play.setText("▶ वीडियो चलाएँ");
+                                    play.setOnClickListener(v->{if(video.isPlaying())video.pause();else video.start();});
+                                    card.addView(play);
+                                } else {
+                                    ImageView image=new ImageView(MainActivity.this);
+                                    Bitmap bitmap=BitmapFactory.decodeFile(file.getAbsolutePath());
+                                    if(bitmap!=null) image.setImageBitmap(bitmap);
+                                    image.setAdjustViewBounds(true);
+                                    image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                                    card.addView(image,new LinearLayout.LayoutParams(-1,480));
+                                }
+                            }
+                            public void onError(String error){if(!isFinishing()&&!isDestroyed()) loading.setText("मीडिया उपलब्ध नहीं: "+error);}
+                        });
+                    }
                     TextView counts=label("♥ "+post.optInt("likeCount",0)+"   ·   टिप्पणियाँ "+post.optInt("commentCount",0),13,Color.DKGRAY,false);
                     card.addView(counts);
                     LinearLayout actions=new LinearLayout(MainActivity.this);
