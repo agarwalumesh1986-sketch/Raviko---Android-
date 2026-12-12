@@ -147,7 +147,16 @@ public class MainActivity extends Activity {
                                     video.setVideoPath(file.getAbsolutePath());
                                     card.addView(video,new LinearLayout.LayoutParams(-1,520));
                                     Button play=new Button(MainActivity.this);play.setText("▶ वीडियो चलाएँ");
-                                    play.setOnClickListener(v->{if(video.isPlaying())video.pause();else video.start();});
+                                    play.setOnClickListener(v->{
+                                        if(video.isPlaying()){video.pause();play.setText("▶ वीडियो चलाएँ");}
+                                        else {
+                                            ApiClient.request(MainActivity.this,"POST","/api/posts/"+post.optLong("id")+"/view",new JSONObject(),true,new ApiClient.Callback(){
+                                                public void onSuccess(JSONObject result){ if(result.optBoolean("counted",false)) counts.setText("♥ "+post.optInt("likeCount",0)+"   ·   टिप्पणियाँ "+post.optInt("commentCount",0)+"   ·   व्यूज "+result.optInt("viewsCount",post.optInt("viewsCount",0))); }
+                                                public void onError(String error){ }
+                                            });
+                                            video.start(); play.setText("Ⅱ वीडियो रोकें");
+                                        }
+                                    });
                                     card.addView(play);
                                 } else {
                                     ImageView image=new ImageView(MainActivity.this);
@@ -161,7 +170,7 @@ public class MainActivity extends Activity {
                             public void onError(String error){if(!isFinishing()&&!isDestroyed()) loading.setText("मीडिया उपलब्ध नहीं: "+error);}
                         });
                     }
-                    TextView counts=label("♥ "+post.optInt("likeCount",0)+"   ·   टिप्पणियाँ "+post.optInt("commentCount",0),13,Color.DKGRAY,false);
+                    TextView counts=label("♥ "+post.optInt("likeCount",0)+"   ·   टिप्पणियाँ "+post.optInt("commentCount",0)+"   ·   व्यूज "+post.optInt("viewsCount",0),13,Color.DKGRAY,false);
                     card.addView(counts);
                     LinearLayout primaryActions=new LinearLayout(MainActivity.this);
                     Button like=actionButton("♥ पसंद",Color.rgb(232,241,251),Color.rgb(25,83,145));
