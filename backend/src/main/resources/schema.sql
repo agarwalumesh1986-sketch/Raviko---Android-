@@ -142,3 +142,14 @@ CREATE TABLE IF NOT EXISTS notifications (
  CONSTRAINT fk_notification_actor FOREIGN KEY(actor_id) REFERENCES users(id)
 );
 CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id,is_read,created_at);
+
+CREATE TABLE IF NOT EXISTS media_assets (
+ id VARCHAR(36) PRIMARY KEY,
+ user_id BIGINT NOT NULL,
+ original_name VARCHAR(255) NOT NULL,
+ content_type VARCHAR(100) NOT NULL,
+ storage_name VARCHAR(80) NOT NULL UNIQUE,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ CONSTRAINT fk_media_user FOREIGN KEY(user_id) REFERENCES users(id)
+);
+CREATE INDEX IF NOT EXISTS idx_media_user ON media_assets(user_id,created_at);
