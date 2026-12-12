@@ -63,7 +63,7 @@ The container image is only a packaging step. It does not create a hosting accou
 - `GET /api/creator/dashboard` (creator profile metrics, ledger totals and unique daily post views)
 - `POST /api/posts/{postId}/view` (counts at most one view per signed-in viewer per post per day; own-post views are excluded)
 - `POST /api/posts/{postId}/watch/start`, `/heartbeat`, `/stop` (server-timed watch sessions; each heartbeat accepts only a plausible server-measured interval, and a session qualifies after 30 seconds)
-- Creator dashboard includes qualified watch-session and watch-time development metrics; these are not connected to payouts or ad revenue
+- Creator dashboard includes server-timed watch-time and deduplicated qualified daily-view development metrics; a viewer can qualify at most once per post per day. Active watch sessions are limited and stale sessions expire. These metrics are not connected to payouts or ad revenue
 - `GET /api/creator/eligibility` (current program status and general requirements)
 
 Protected routes require `Authorization: Bearer <token>`. Passwords are BCrypt-hashed; raw session tokens are returned once and only SHA-256 hashes are stored.
