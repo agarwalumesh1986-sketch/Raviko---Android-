@@ -68,6 +68,7 @@ public class ChatController {
   long uid=me(http); member(chatId,uid);
   db.update("INSERT INTO messages(conversation_id,sender_id,body) VALUES(?,?,?)",chatId,uid,req.body().trim());
   Long id=db.queryForObject("SELECT MAX(id) FROM messages WHERE conversation_id=? AND sender_id=?",Long.class,chatId,uid);
+  db.update("INSERT INTO notifications(user_id,actor_id,type,reference_id,message) SELECT user_id,?,'message',?,'आपको नया संदेश मिला है' FROM conversation_members WHERE conversation_id=? AND user_id<>?",uid,id,chatId,uid);
   return Map.of("id",id,"chatId",chatId,"senderId",uid,"body",req.body().trim());
  }
 }
