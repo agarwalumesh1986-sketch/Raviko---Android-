@@ -44,11 +44,11 @@ class AuthFlowTest {
   mvc.perform(patch("/api/profile").header("Authorization","Bearer "+ownerToken)
     .contentType(MediaType.APPLICATION_JSON).content("{\"visibility\":\"private\"}"))
     .andExpect(status().isOk());
-  mvc.perform(get("/api/profile/"+ownerId).header("Authorization","Bearer "+viewerToken))
+  mvc.perform(get("/api/profile/{userId}",ownerId).header("Authorization","Bearer "+viewerToken))
     .andExpect(status().isForbidden());
-  mvc.perform(get("/api/posts/"+postId+"/comments").header("Authorization","Bearer "+viewerToken))
+  mvc.perform(get("/api/posts/{postId}/comments",postId).header("Authorization","Bearer "+viewerToken))
     .andExpect(status().isForbidden());
-  mvc.perform(post("/api/posts/"+postId+"/comments").header("Authorization","Bearer "+viewerToken)
+  mvc.perform(post("/api/posts/{postId}/comments",postId).header("Authorization","Bearer "+viewerToken)
     .contentType(MediaType.APPLICATION_JSON).content("{\"body\":\"Not allowed\"}"))
     .andExpect(status().isForbidden());
  }
