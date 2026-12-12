@@ -48,7 +48,7 @@ public class CreatorController {
         Integer likes = db.queryForObject("SELECT COUNT(*) FROM post_reactions r JOIN posts p ON p.id=r.post_id WHERE p.user_id=?", Integer.class, uid);
         Integer comments = db.queryForObject("SELECT COUNT(*) FROM comments c JOIN posts p ON p.id=c.post_id WHERE p.user_id=?", Integer.class, uid);
         Integer views = db.queryForObject("SELECT COUNT(*) FROM post_daily_views v JOIN posts p ON p.id=v.post_id WHERE p.user_id=?", Integer.class, uid);
-        Integer qualifiedViews = db.queryForObject("SELECT COUNT(*) FROM post_watch_sessions w JOIN posts p ON p.id=w.post_id WHERE p.user_id=? AND w.qualified=TRUE", Integer.class, uid);
+        Integer qualifiedViews = db.queryForObject("SELECT COUNT(*) FROM post_daily_qualified_views q JOIN posts p ON p.id=q.post_id WHERE p.user_id=?", Integer.class, uid);
         Long watchSeconds = db.queryForObject("SELECT COALESCE(SUM(w.watched_seconds),0) FROM post_watch_sessions w JOIN posts p ON p.id=w.post_id WHERE p.user_id=?", Long.class, uid);
         Long paidMinor = db.queryForObject("SELECT COALESCE(SUM(amount_minor),0) FROM creator_earnings_ledger WHERE creator_id=? AND status='paid'", Long.class, uid);
         Long pendingMinor = db.queryForObject("SELECT COALESCE(SUM(amount_minor),0) FROM creator_earnings_ledger WHERE creator_id=? AND status IN ('pending','approved')", Long.class, uid);
@@ -63,7 +63,7 @@ public class CreatorController {
                 "likesReceived", likes == null ? 0 : likes,
                 "commentsReceived", comments == null ? 0 : comments,
                 "uniqueViews", views == null ? 0 : views,
-                "qualifiedWatchSessions", qualifiedViews == null ? 0 : qualifiedViews,
+                "qualifiedDailyViews", qualifiedViews == null ? 0 : qualifiedViews,
                 "watchTimeSeconds", watchSeconds == null ? 0L : watchSeconds
             ),
             "earnings", Map.of(
