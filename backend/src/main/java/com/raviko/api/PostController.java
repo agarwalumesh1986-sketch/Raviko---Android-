@@ -42,6 +42,16 @@ public class PostController {
   int safePage=Math.max(0,Math.min(page,10000)), safeSize=Math.max(1,Math.min(size,50));
   return db.queryForList("SELECT p.id,p.user_id AS userId,u.name,p.body,p.created_at AS createdAt,(SELECT COUNT(*) FROM post_reactions r WHERE r.post_id=p.id) AS likeCount,(SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id) AS commentCount FROM posts p JOIN users u ON u.id=p.user_id ORDER BY p.created_at DESC,p.id DESC LIMIT ? OFFSET ?",safeSize,safePage*safeSize);
  }
+ @PostMapping("/{postId}/report")
+ @ResponseStatus(HttpStatus.CREATED)
+ public Map<String,Object> report(@PathVariable long postId,@RequestBody Map<String,String> body,HttpServletRequest request) {
+  long uid=userId(request); ensurePost(postId);
+  String reason=body.getOrDefault("reason","").trim();
+  if(reason.isEmpty() || reason.length()>500) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"A report reason is required (max 500 characters)");
+  Integer existing=db.queryForObject("SELECT COUNT(*) FROM post_reports WHERE post_id=? AND reporter_id=?",Integer.class,postId,uid);
+  if(existing==null || existing==0) db.update("INSERT INTO post_reports(post_id,reporter_id,reason) VALUES(?,?,?)",postId,uid,reason);
+  return Map.of("postId",postId,"status","pending");
+ }
  @PostMapping("/{postId}/like")
  public Map<String,Object> toggleLike(@PathVariable long postId,HttpServletRequest request) {
   long uid=userId(request); ensurePost(postId);
