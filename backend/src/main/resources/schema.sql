@@ -41,3 +41,32 @@ CREATE TABLE IF NOT EXISTS comments (
  CONSTRAINT fk_comment_user FOREIGN KEY(user_id) REFERENCES users(id)
 );
 CREATE INDEX IF NOT EXISTS idx_comments_post ON comments(post_id,created_at);
+
+CREATE TABLE IF NOT EXISTS follows (
+ follower_id BIGINT NOT NULL,
+ followed_id BIGINT NOT NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(follower_id,followed_id),
+ CONSTRAINT fk_follow_follower FOREIGN KEY(follower_id) REFERENCES users(id),
+ CONSTRAINT fk_follow_followed FOREIGN KEY(followed_id) REFERENCES users(id)
+);
+CREATE TABLE IF NOT EXISTS friend_requests (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ sender_id BIGINT NOT NULL,
+ receiver_id BIGINT NOT NULL,
+ status VARCHAR(20) NOT NULL DEFAULT 'pending',
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ CONSTRAINT fk_friend_sender FOREIGN KEY(sender_id) REFERENCES users(id),
+ CONSTRAINT fk_friend_receiver FOREIGN KEY(receiver_id) REFERENCES users(id),
+ CONSTRAINT chk_friend_status CHECK (status IN ('pending','accepted','declined','cancelled'))
+);
+CREATE TABLE IF NOT EXISTS blocks (
+ blocker_id BIGINT NOT NULL,
+ blocked_id BIGINT NOT NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(blocker_id,blocked_id),
+ CONSTRAINT fk_block_blocker FOREIGN KEY(blocker_id) REFERENCES users(id),
+ CONSTRAINT fk_block_blocked FOREIGN KEY(blocked_id) REFERENCES users(id)
+);
+CREATE INDEX IF NOT EXISTS idx_friend_receiver_status ON friend_requests(receiver_id,status,created_at);
