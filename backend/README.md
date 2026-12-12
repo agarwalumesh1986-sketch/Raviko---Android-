@@ -44,9 +44,12 @@ The container image is only a packaging step. It does not create a hosting accou
 ## Implemented API routes
 
 - `GET /api/health`
+- `POST /api/media` (multipart upload; authenticated; 25 MB limit)
+- `GET /api/media/{mediaId}` (authenticated download; visibility and block rules apply)
 - `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`
 - `GET /api/posts?page=0&size=20`, `POST /api/posts`, `POST /api/posts/{postId}/like`
 - `GET/POST /api/posts/{postId}/comments`
+- `POST /api/posts` accepts text and/or an uploaded `mediaId`; upload media first with `POST /api/media`
 - `GET /api/users/search?q=...`
 - `POST/DELETE /api/users/{id}/follow`
 - `POST /api/users/{id}/friend-request`, `GET /api/users/friend-requests`
