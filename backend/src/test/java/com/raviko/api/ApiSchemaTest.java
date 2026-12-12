@@ -10,7 +10,7 @@ class ApiSchemaTest {
  @Autowired JdbcTemplate db;
  @Test void allCoreTablesAreInitialized() {
   for(String table:new String[]{"USERS","SESSIONS","POSTS","POST_REACTIONS","COMMENTS","FOLLOWS","FRIEND_REQUESTS","BLOCKS","CONVERSATIONS","CONVERSATION_MEMBERS","MESSAGES","USER_PROFILES","NOTIFICATIONS"}) {
-   Integer count=db.queryForObject("SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME=?",Integer.class,table);
+   Integer count=db.queryForObject("SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA='PUBLIC' AND TABLE_NAME=?",Integer.class,table);
    assertThat(count).as("table "+table).isEqualTo(1);
   }
  }
