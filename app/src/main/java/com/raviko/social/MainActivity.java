@@ -6,6 +6,8 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.Bitmap;
@@ -147,14 +149,47 @@ public class MainActivity extends Activity {
                                     video.setVideoPath(file.getAbsolutePath());
                                     card.addView(video,new LinearLayout.LayoutParams(-1,520));
                                     Button play=new Button(MainActivity.this);play.setText("▶ वीडियो चलाएँ");
-                                    play.setOnClickListener(v->{
-                                        if(video.isPlaying()){video.pause();play.setText("▶ वीडियो चलाएँ");}
-                                        else {
-                                            ApiClient.request(MainActivity.this,"POST","/api/posts/"+post.optLong("id")+"/view",new JSONObject(),true,new ApiClient.Callback(){
-                                                public void onSuccess(JSONObject result){ /* view count is refreshed with the next feed load */ }
+                                    final String[] watchSession={""};
+                                    final Handler watchHandler=new Handler(Looper.getMainLooper());
+                                    final Runnable[] heartbeat={null};
+                                    final Runnable stopWatch=()->{
+                                        watchHandler.removeCallbacks(heartbeat[0]);
+                                        if(!watchSession[0].isEmpty()){
+                                            JSONObject stopBody=new JSONObject();
+                                            try{stopBody.put("sessionId",watchSession[0]);}catch(Exception ignored){}
+                                            ApiClient.request(MainActivity.this,"POST","/api/posts/"+post.optLong("id")+"/watch/stop",stopBody,true,new ApiClient.Callback(){
+                                                public void onSuccess(JSONObject result){ }
                                                 public void onError(String error){ }
                                             });
-                                            video.start(); play.setText("Ⅱ वीडियो रोकें");
+                                            watchSession[0]="";
+                                        }
+                                    };
+                                    heartbeat[0]=()->{
+                                        if(watchSession[0].isEmpty()||!video.isPlaying())return;
+                                        JSONObject beatBody=new JSONObject();
+                                        try{beatBody.put("sessionId",watchSession[0]);}catch(Exception ignored){}
+                                        ApiClient.request(MainActivity.this,"POST","/api/posts/"+post.optLong("id")+"/watch/heartbeat",beatBody,true,new ApiClient.Callback(){
+                                            public void onSuccess(JSONObject result){if(video.isPlaying()&&!watchSession[0].isEmpty())watchHandler.postDelayed(heartbeat[0],10000);}
+                                            public void onError(String error){ }
+                                        });
+                                    };
+                                    video.setOnCompletionListener(mp->{stopWatch.run();play.setText("▶ वीडियो चलाएँ");});
+                                    play.setOnClickListener(v->{
+                                        if(video.isPlaying()){
+                                            video.pause();stopWatch.run();play.setText("▶ वीडियो चलाएँ");
+                                        } else {
+                                            ApiClient.request(MainActivity.this,"POST","/api/posts/"+post.optLong("id")+"/view",new JSONObject(),true,new ApiClient.Callback(){
+                                                public void onSuccess(JSONObject result){ }
+                                                public void onError(String error){ }
+                                            });
+                                            ApiClient.request(MainActivity.this,"POST","/api/posts/"+post.optLong("id")+"/watch/start",new JSONObject(),true,new ApiClient.Callback(){
+                                                public void onSuccess(JSONObject result){
+                                                    watchSession[0]=result.optString("sessionId","");
+                                                    if(video.isPlaying()&&!watchSession[0].isEmpty())watchHandler.postDelayed(heartbeat[0],10000);
+                                                }
+                                                public void onError(String error){ }
+                                            });
+                                            video.start();play.setText("Ⅱ वीडियो रोकें");
                                         }
                                     });
                                     card.addView(play);
