@@ -1,0 +1,43 @@
+package com.raviko.api;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+import java.time.LocalDateTime;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/profile")
+public class ProfileController {
+ private final JdbcTemplate db;
+ public ProfileController(JdbcTemplate db){this.db=db;}
+ public record UpdateProfileRequest(@Size(max=80) String name,@Size(max=500) String bio){}
+ private long me(HttpServletRequest req){
+  String h=req.getHeader("Authorization");
+  if(h==null||!h.startsWith("Bearer ")) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+  var ids=db.query("SELECT user_id FROM sessions WHERE token_hash=? AND expires_at>?",(rs,n)->rs.getLong(1),AuthController.hash(h.substring(7).trim()),LocalDateTime.now());
+  if(ids.isEmpty()) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+  return ids.get(0);
+ }
+ @GetMapping
+ public Map<String,Object> get(HttpServletRequest req){
+  long uid=me(req);
+  db.update("INSERT INTO user_profiles(user_id) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM user_profiles WHERE user_id=?)",uid,uid);
+  return db.queryForMap("SELECT u.id,u.name,u.email,p.bio,p.avatar_url AS avatarUrl,p.cover_url AS coverUrl,u.created_at AS joinedAt,(SELECT COUNT(*) FROM follows WHERE followed_id=u.id) AS followersCount,(SELECT COUNT(*) FROM follows WHERE follower_id=u.id) AS followingCount,(SELECT COUNT(*) FROM posts WHERE user_id=u.id) AS postsCount FROM users u JOIN user_profiles p ON p.user_id=u.id WHERE u.id=?",uid);
+ }
+ @PatchMapping
+ public Map<String,Object> update(@Valid @RequestBody UpdateProfileRequest req,HttpServletRequest http){
+  long uid=me(http);
+  if(req.name()==null && req.bio()==null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Provide name or bio");
+  db.update("INSERT INTO user_profiles(user_id) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM user_profiles WHERE user_id=?)",uid,uid);
+  if(req.name()!=null){
+   String name=req.name().trim(); if(name.isEmpty()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Name cannot be empty");
+   db.update("UPDATE users SET name=? WHERE id=?",name,uid);
+  }
+  if(req.bio()!=null) db.update("UPDATE user_profiles SET bio=?,updated_at=? WHERE user_id=?",req.bio().trim(),LocalDateTime.now(),uid);
+  return Map.of("status","updated");
+ }
+}
