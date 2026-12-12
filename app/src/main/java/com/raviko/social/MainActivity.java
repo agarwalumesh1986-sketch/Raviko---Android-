@@ -336,9 +336,37 @@ public class MainActivity extends Activity {
     private void showVideos() {
         base("RAVIKO Videos");
         root.addView(label("वीडियो फ़ीड",20,blue,true));
-        root.addView(label("इस संस्करण में कैमरे से वीडियो रिकॉर्ड करना, गैलरी से वीडियो चुनना और पोस्ट को इसी डिवाइस पर सेव रखना जोड़ा गया है। ऑनलाइन अपलोड और Shorts फ़ीड अगला सर्वर चरण है।",16,Color.DKGRAY,false));
-        Button b=new Button(this); b.setText("वीडियो पोस्ट बनाएँ"); b.setOnClickListener(v->composePost()); root.addView(b);
-        root.addView(new View(this),new LinearLayout.LayoutParams(1,0,1)); addNav();
+        Button create=new Button(this); create.setText("＋ वीडियो पोस्ट बनाएँ");
+        create.setOnClickListener(v->composePost()); root.addView(create);
+        ScrollView scroll=new ScrollView(this);
+        LinearLayout list=column();
+        int count=0;
+        for(Post post:posts){
+            if(!"video".equals(post.type)||post.media==null||post.media.isEmpty()) continue;
+            count++;
+            LinearLayout card=column(); card.setBackgroundColor(Color.WHITE);
+            card.addView(label("RAVIKO सदस्य · इस डिवाइस पर सेव",13,Color.DKGRAY,true));
+            if(post.body!=null&&!post.body.isEmpty()) card.addView(label(post.body,15,Color.BLACK,false));
+            VideoView video=new VideoView(this);
+            video.setVideoURI(Uri.parse(post.media));
+            card.addView(video,new LinearLayout.LayoutParams(-1,520));
+            Button play=new Button(this); play.setText("▶ वीडियो चलाएँ");
+            play.setOnClickListener(v->{ if(video.isPlaying()) video.pause(); else video.start(); });
+            card.addView(play);
+            Button share=new Button(this); share.setText("वीडियो पोस्ट शेयर करें");
+            share.setOnClickListener(v->{
+                Intent send=new Intent(Intent.ACTION_SEND); send.setType("video/*");
+                send.putExtra(Intent.EXTRA_STREAM,Uri.parse(post.media));
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                try{startActivity(Intent.createChooser(send,"वीडियो शेयर करें"));}
+                catch(Exception e){info("इस वीडियो को शेयर नहीं किया जा सका।");}
+            });
+            card.addView(share);
+            list.addView(card,new LinearLayout.LayoutParams(-1,-2));
+            View gap=new View(this); list.addView(gap,new LinearLayout.LayoutParams(1,10));
+        }
+        if(count==0) list.addView(label("अभी कोई स्थानीय वीडियो पोस्ट नहीं है। गैलरी से वीडियो चुनकर या कैमरे से रिकॉर्ड करके पोस्ट बनाएँ।",15,Color.DKGRAY,false));
+        scroll.addView(list); root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1)); addNav();
     }
     private void showProfile() {
         base("मेरी प्रोफाइल");
