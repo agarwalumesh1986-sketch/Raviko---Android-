@@ -212,3 +212,14 @@ CREATE TABLE IF NOT EXISTS post_watch_sessions (
  CONSTRAINT fk_watch_user FOREIGN KEY(viewer_id) REFERENCES users(id)
 );
 CREATE INDEX IF NOT EXISTS idx_watch_creator ON post_watch_sessions(post_id,qualified);
+
+CREATE TABLE IF NOT EXISTS post_daily_qualified_views (
+ post_id BIGINT NOT NULL,
+ viewer_id BIGINT NOT NULL,
+ view_date DATE NOT NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(post_id,viewer_id,view_date),
+ CONSTRAINT fk_qualified_view_post FOREIGN KEY(post_id) REFERENCES posts(id),
+ CONSTRAINT fk_qualified_view_user FOREIGN KEY(viewer_id) REFERENCES users(id)
+);
+CREATE INDEX IF NOT EXISTS idx_qualified_views_post_date ON post_daily_qualified_views(post_id,view_date);
