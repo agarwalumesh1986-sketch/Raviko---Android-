@@ -620,17 +620,45 @@ public class MainActivity extends Activity {
 
     private void loadNotifications() {
         if(ApiClient.getToken(this).isEmpty()){ info("सूचनाएँ देखने के लिए पहले लॉगिन करें।"); return; }
-        ApiClient.request(this,"GET","/api/notifications",null,true,new ApiClient.Callback(){
-            public void onSuccess(JSONObject result){
-                JSONArray rows=result.optJSONArray("items");
-                StringBuilder message=new StringBuilder();
-                if(rows!=null) for(int i=0;i<rows.length();i++){
-                    JSONObject n=rows.optJSONObject(i); if(n!=null)
-                        message.append(n.optString("message","नई सूचना")).append("\n\n");
-                }
-                info(message.length()==0?"अभी कोई सूचना नहीं है।":message.toString());
+        ApiClient.request(this,"GET","/api/notifications/unread-count",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject count){
+                ApiClient.request(MainActivity.this,"GET","/api/notifications?page=0&size=50",null,true,new ApiClient.Callback(){
+                    public void onSuccess(JSONObject result){
+                        JSONArray rows=result.optJSONArray("items");
+                        if(rows==null||rows.length()==0){ info("अभी कोई सूचना नहीं है।"); return; }
+                        ArrayList<JSONObject> items=new ArrayList<>();
+                        ArrayList<String> labels=new ArrayList<>();
+                        for(int i=0;i<rows.length();i++){
+                            JSONObject n=rows.optJSONObject(i);
+                            if(n!=null){
+                                items.add(n);
+                                String status=n.optBoolean("isRead",false)?"पढ़ी गई":"नई";
+                                labels.add((status.equals("नई")?"● ":"○ ")+n.optString("message","नई सूचना")+"  ·  "+status);
+                            }
+                        }
+                        new AlertDialog.Builder(MainActivity.this).setTitle("सूचनाएँ · नई "+count.optInt("unreadCount",0))
+                            .setItems(labels.toArray(new String[0]),(d,index)->markNotificationRead(items.get(index).optLong("id")))
+                            .setNeutralButton("सभी पढ़ी गई", (d,w)->markAllNotificationsRead())
+                            .setNegativeButton("बंद",null).show();
+                    }
+                    public void onError(String error){ info("सूचनाएँ नहीं मिलीं: "+error); }
+                });
             }
-            public void onError(String error){ info("सूचनाएँ नहीं मिलीं: "+error); }
+            public void onError(String error){ info("नई सूचनाओं की गिनती नहीं मिली: "+error); }
+        });
+    }
+
+    private void markNotificationRead(long id) {
+        ApiClient.request(this,"POST","/api/notifications/"+id+"/read",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject result){ info("सूचना पढ़ी गई।"); loadNotifications(); }
+            public void onError(String error){ info("सूचना अपडेट नहीं हुई: "+error); }
+        });
+    }
+
+    private void markAllNotificationsRead() {
+        ApiClient.request(this,"POST","/api/notifications/read-all",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject result){ info("सभी सूचनाएँ पढ़ी गईं।"); loadNotifications(); }
+            public void onError(String error){ info("सूचनाएँ अपडेट नहीं हुईं: "+error); }
         });
     }
 
