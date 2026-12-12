@@ -99,14 +99,23 @@ public final class ApiClient {
     }
 
     public static void createTextPost(Context context, String text, Callback callback) {
+        createTextPost(context,text,null,callback);
+    }
+
+    public static void createTextPost(Context context, String text, String mediaId, Callback callback) {
         JSONObject body = new JSONObject();
         try {
             body.put("body", text);
+            if(mediaId!=null && !mediaId.isEmpty()) body.put("mediaId",mediaId);
         } catch (Exception e) {
             deliverError(callback, "पोस्ट तैयार नहीं हो पाई।");
             return;
         }
         request(context, "POST", "/api/posts", body, true, callback);
+    }
+
+    public static String mediaUrl(Context context,String mediaId) {
+        return getBaseUrl(context)+"/api/media/"+mediaId;
     }
 
     public static void uploadMedia(Context context, android.net.Uri uri, Callback callback) {
