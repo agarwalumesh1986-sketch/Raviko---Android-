@@ -53,6 +53,39 @@ class PostModerationFlowTest {
     }
 
     @Test
+    void blockedListShowsOnlyMembersBlockedByCurrentUserAndUnblockRemovesThem() throws Exception {
+        String owner = register("blocked-list-owner");
+        String blocker = register("blocked-list-user");
+        Long ownerId = db.queryForObject("SELECT user_id FROM sessions WHERE token_hash=?",
+            Long.class, AuthController.hash(owner));
+
+        mvc.perform(post("/api/users/{id}/block", ownerId)
+                .header("Authorization", "Bearer " + blocker))
+            .andExpect(status().isOk());
+
+        mvc.perform(get("/api/users/blocked")
+                .header("Authorization", "Bearer " + blocker))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].id").value(ownerId))
+            .andExpect(jsonPath("$[0].name").value("Moderation Test"));
+
+        mvc.perform(get("/api/users/blocked")
+                .header("Authorization", "Bearer " + owner))
+            .andExpect(status().isOk())
+            .andExpect(content().json("[]"));
+
+        mvc.perform(delete("/api/users/{id}/block", ownerId)
+                .header("Authorization", "Bearer " + blocker))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.blocked").value(false));
+
+        mvc.perform(get("/api/users/blocked")
+                .header("Authorization", "Bearer " + blocker))
+            .andExpect(status().isOk())
+            .andExpect(content().json("[]"));
+    }
+
+    @Test
     void blockedMembersCannotViewOrReportEachOthersPosts() throws Exception {
         String owner = register("block-owner");
         String viewer = register("block-viewer");
