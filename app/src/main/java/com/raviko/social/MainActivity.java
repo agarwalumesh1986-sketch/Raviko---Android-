@@ -100,11 +100,14 @@ public class MainActivity extends Activity {
                     like.setOnClickListener(v->onlineLike(post.optLong("id"),counts));
                     Button comment=new Button(MainActivity.this); comment.setText("Comment");
                     Button report=new Button(MainActivity.this); report.setText("Report");
+                    Button delete=new Button(MainActivity.this); delete.setText("Delete");
+                    delete.setOnClickListener(v->deleteOnlinePost(post.optLong("id")));
                     report.setOnClickListener(v->reportOnlinePost(post.optLong("id")));
                     comment.setOnClickListener(v->onlineComments(post.optLong("id")));
                     actions.addView(like,new LinearLayout.LayoutParams(0,-2,1));
                     actions.addView(comment,new LinearLayout.LayoutParams(0,-2,1));
                     actions.addView(report,new LinearLayout.LayoutParams(0,-2,1));
+                    actions.addView(delete,new LinearLayout.LayoutParams(0,-2,1));
                     card.addView(actions);
                     list.addView(card,new LinearLayout.LayoutParams(-1,-2));
                     View gap=new View(MainActivity.this); list.addView(gap,new LinearLayout.LayoutParams(1,8));
@@ -115,6 +118,17 @@ public class MainActivity extends Activity {
             }
             public void onError(String message){ info("ऑनलाइन फ़ीड नहीं खुली: "+message); }
         });
+    }
+
+    private void deleteOnlinePost(long postId) {
+        if(ApiClient.getToken(this).isEmpty()){ info("पोस्ट हटाने के लिए पहले लॉगिन करें।"); return; }
+        new AlertDialog.Builder(this).setTitle("अपनी पोस्ट हटाएँ?")
+            .setMessage("आप केवल अपनी पोस्ट हटा सकते हैं। यह कार्रवाई वापस नहीं होगी।")
+            .setNegativeButton("रद्द",null).setPositiveButton("हटाएँ",(d,w)->
+                ApiClient.request(this,"DELETE","/api/posts/"+postId,null,true,new ApiClient.Callback(){
+                    public void onSuccess(JSONObject result){ info("पोस्ट हटा दी गई।"); loadOnlineFeed(); }
+                    public void onError(String error){ info("पोस्ट नहीं हटी: "+error); }
+                })).show();
     }
 
     private void reportOnlinePost(long postId) {
