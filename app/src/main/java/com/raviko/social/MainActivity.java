@@ -330,7 +330,7 @@ public class MainActivity extends Activity {
                                             ApiClient.request(MainActivity.this,"POST","/api/posts/"+post.optLong("id")+"/watch/start",new JSONObject(),true,new ApiClient.Callback(){
                                                 public void onSuccess(JSONObject result){
                                                     watchSession[0]=result.optString("sessionId","");
-                                                    if(video.getPlayer()!=null&&video.getPlayer().isPlaying()&&!watchSession[0].isEmpty())watchHandler.postDelayed(heartbeat[0],10000);
+                                                    if(video!=null&&video.isPlaying()&&!watchSession[0].isEmpty())watchHandler.postDelayed(heartbeat[0],10000);
                                                 }
                                                 public void onError(String error){ }
                                             });
@@ -692,10 +692,10 @@ public class MainActivity extends Activity {
             if(post.body!=null&&!post.body.isEmpty()) card.addView(label(post.body,15,Color.BLACK,false));
             android.widget.FrameLayout videoBox=new android.widget.FrameLayout(this);
             videoBox.setBackgroundColor(Color.BLACK);
-            PlayerView video=createVideoPlayer(Uri.parse(post.media),videoBox,false);
+            ExoPlayer video=createVideoPlayer(Uri.parse(post.media),videoBox,false);
             card.addView(videoBox,new LinearLayout.LayoutParams(-1,dp(320)));
             Button play=new Button(this); play.setText("▶ Play Video");
-            play.setOnClickListener(v->{ if(video.getPlayer()!=null&&video.getPlayer().isPlaying()){video.getPlayer().pause();play.setText("▶ Play Video");}else{if(video.getPlayer()!=null)video.play();play.setText("Ⅱ Pause Video");} });
+            play.setOnClickListener(v->{ if(video!=null&&video.isPlaying()){video.pause();play.setText("▶ Play Video");}else{if(video!=null)video.play();play.setText("Ⅱ Pause Video");} });
             card.addView(play);
             Button share=new Button(this); share.setText("Share Video on WhatsApp");
             share.setOnClickListener(v->shareVideo(Uri.parse(post.media),post.body));
