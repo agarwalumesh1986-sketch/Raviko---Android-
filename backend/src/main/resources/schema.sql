@@ -163,3 +163,27 @@ CREATE TABLE IF NOT EXISTS post_media (
  CONSTRAINT fk_post_media_asset FOREIGN KEY(media_id) REFERENCES media_assets(id)
 );
 CREATE INDEX IF NOT EXISTS idx_post_media_post ON post_media(post_id);
+
+CREATE TABLE IF NOT EXISTS creator_profiles (
+ user_id BIGINT PRIMARY KEY,
+ creator_mode BOOLEAN NOT NULL DEFAULT FALSE,
+ monetization_status VARCHAR(24) NOT NULL DEFAULT 'not_launched',
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ CONSTRAINT fk_creator_profile_user FOREIGN KEY(user_id) REFERENCES users(id),
+ CONSTRAINT chk_creator_monetization_status CHECK (monetization_status IN ('not_launched','under_review','eligible','restricted','not_eligible'))
+);
+CREATE TABLE IF NOT EXISTS creator_earnings_ledger (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ creator_id BIGINT NOT NULL,
+ source_type VARCHAR(24) NOT NULL,
+ source_reference VARCHAR(100),
+ amount_minor BIGINT NOT NULL,
+ currency CHAR(3) NOT NULL DEFAULT 'INR',
+ status VARCHAR(20) NOT NULL DEFAULT 'pending',
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ CONSTRAINT fk_creator_ledger_user FOREIGN KEY(creator_id) REFERENCES users(id),
+ CONSTRAINT chk_creator_ledger_source CHECK (source_type IN ('content','gift','subscription','brand_deal','adjustment')),
+ CONSTRAINT chk_creator_ledger_status CHECK (status IN ('pending','approved','paid','reversed'))
+);
+CREATE INDEX IF NOT EXISTS idx_creator_ledger_user ON creator_earnings_ledger(creator_id,created_at);
