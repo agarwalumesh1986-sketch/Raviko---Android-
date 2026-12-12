@@ -103,31 +103,157 @@ public class MainActivity extends Activity {
         }
         root.addView(nav);
     }
+    private int dp(float value) {
+        return (int)(value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private TextView centeredLabel(String value, int size, int color, boolean bold) {
+        TextView t=label(value,size,color,bold);
+        t.setGravity(android.view.Gravity.CENTER);
+        return t;
+    }
+
     private void showHome() {
-        base("RAVIKO");
-        ScrollView scroll = new ScrollView(this);
-        LinearLayout content = column(); content.setPadding(12,12,12,12);
-        LinearLayout welcome = column(); welcome.setPadding(16,16,16,16);
-        welcome.setBackground(panelShape(Color.rgb(20,55,98),22));
-        welcome.addView(label("Your World, Your Community",20,Color.WHITE,true));
-        welcome.addView(label("Connect with friends and share what matters to you.",13,Color.rgb(224,235,248),false));
-        Button create = actionButton("＋  Create Post",Color.rgb(255,255,255),Color.rgb(20,55,98));
-        create.setOnClickListener(v -> composePost());
-        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2); cp.topMargin=14;
-        welcome.addView(create,cp); content.addView(welcome);
-        LinearLayout shortcuts=new LinearLayout(this); shortcuts.setPadding(0,10,0,10);
-        Button online=actionButton("↻  Refresh Feed",Color.rgb(224,237,251),Color.rgb(25,85,150));
-        online.setOnClickListener(v->loadOnlineFeed());
-        Button account=actionButton("◎  Account",Color.rgb(232,244,239),Color.rgb(25,105,75));
-        account.setOnClickListener(v->accountDialog());
-        shortcuts.addView(online,new LinearLayout.LayoutParams(0,-2,1));
-        shortcuts.addView(account,new LinearLayout.LayoutParams(0,-2,1));
-        content.addView(shortcuts);
-        TextView heading=label("Your Posts",18,Color.rgb(25,45,70),true);
-        heading.setPadding(5,8,5,4); content.addView(heading);
-        feed=column(); renderPosts(); content.addView(feed);
+        root=column();
+        root.setBackgroundColor(Color.rgb(255,255,255));
+        setContentView(root);
+
+        // Facebook-inspired top app bar
+        LinearLayout top=new LinearLayout(this);
+        top.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        top.setPadding(dp(14),dp(7),dp(12),dp(5));
+        top.setBackgroundColor(Color.WHITE);
+        TextView brand=label("RAVIKO",29,Color.rgb(24,119,242),true);
+        brand.setPadding(0,0,0,0);
+        top.addView(brand,new LinearLayout.LayoutParams(0,dp(48),1));
+        Button create=actionButton("＋",Color.WHITE,Color.rgb(25,35,50));
+        create.setTextSize(27);
+        create.setMinWidth(dp(48));
+        create.setOnClickListener(v->composePost());
+        Button search=actionButton("⌕",Color.WHITE,Color.rgb(25,35,50));
+        search.setTextSize(28);
+        search.setMinWidth(dp(48));
+        search.setOnClickListener(v->searchPeople());
+        Button messages=actionButton("●",Color.WHITE,Color.rgb(25,35,50));
+        messages.setTextSize(18);
+        messages.setMinWidth(dp(42));
+        messages.setOnClickListener(v->showProfile());
+        top.addView(create); top.addView(search); top.addView(messages);
+        root.addView(top);
+
+        // Main section navigation
+        LinearLayout tabs=new LinearLayout(this);
+        tabs.setGravity(android.view.Gravity.CENTER);
+        tabs.setBackgroundColor(Color.WHITE);
+        String[][] tabData={{"⌂","Home"},{"▣","Videos"},{"♧","Friends"},{"♧","Alerts"},{"☺","Profile"}};
+        for(int i=0;i<tabData.length;i++){
+            final int index=i;
+            LinearLayout tab=column();
+            tab.setGravity(android.view.Gravity.CENTER);
+            TextView icon=centeredLabel(tabData[i][0],25,i==0?Color.rgb(24,119,242):Color.rgb(75,85,98),true);
+            TextView caption=centeredLabel(tabData[i][1],10,i==0?Color.rgb(24,119,242):Color.rgb(90,98,108),false);
+            tab.addView(icon); tab.addView(caption);
+            if(i==0){ View line=new View(this);line.setBackgroundColor(Color.rgb(24,119,242));tab.addView(line,new LinearLayout.LayoutParams(-1,dp(3))); }
+            tab.setOnClickListener(v->{
+                if(index==0) showHome();
+                else if(index==1) showVideos();
+                else if(index==2) searchPeople();
+                else if(index==3) showProfile();
+                else showProfile();
+            });
+            tabs.addView(tab,new LinearLayout.LayoutParams(0,dp(58),1));
+        }
+        root.addView(tabs);
+        View topDivider=new View(this);topDivider.setBackgroundColor(Color.rgb(225,228,232));
+        root.addView(topDivider,new LinearLayout.LayoutParams(-1,dp(1)));
+
+        ScrollView scroll=new ScrollView(this);
+        scroll.setFillViewport(false);
+        LinearLayout content=column();
+        content.setBackgroundColor(Color.rgb(246,247,249));
+
+        // Composer row
+        LinearLayout composer= new LinearLayout(this);
+        composer.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        composer.setPadding(dp(13),dp(12),dp(13),dp(12));
+        composer.setBackgroundColor(Color.WHITE);
+        TextView avatar=centeredLabel("R",18,Color.WHITE,true);
+        avatar.setBackground(panelShape(Color.rgb(24,119,242),30));
+        composer.addView(avatar,new LinearLayout.LayoutParams(dp(42),dp(42)));
+        TextView prompt=label("What's on your mind?",16,Color.rgb(45,52,60),false);
+        prompt.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        prompt.setBackground(panelShape(Color.rgb(246,247,249),24));
+        LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(0,dp(44),1);
+        pp.setMargins(dp(10),0,dp(8),0);
+        composer.addView(prompt,pp);
+        prompt.setOnClickListener(v->composePost());
+        Button photo=actionButton("▧",Color.WHITE,Color.rgb(45,160,95));
+        photo.setTextSize(23); photo.setMinWidth(dp(42));
+        photo.setOnClickListener(v->pickMedia("image/*"));
+        composer.addView(photo);
+        content.addView(composer);
+
+        View separator=new View(this);separator.setBackgroundColor(Color.rgb(226,228,232));
+        content.addView(separator,new LinearLayout.LayoutParams(-1,dp(7)));
+
+        // Stories strip (story publishing is not yet enabled)
+        LinearLayout storySection=column();
+        storySection.setPadding(0,dp(10),0,dp(10));
+        storySection.setBackgroundColor(Color.WHITE);
+        TextView storyTitle=label("Stories",17,Color.rgb(28,35,45),true);
+        storyTitle.setPadding(dp(14),dp(2),dp(14),dp(8));
+        storySection.addView(storyTitle);
+        HorizontalScrollView storyScroll=new HorizontalScrollView(this);
+        storyScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout storyRow=new LinearLayout(this);
+        storyRow.setPadding(dp(10),0,dp(10),0);
+        LinearLayout ownStory=column();
+        ownStory.setBackground(panelShape(Color.rgb(231,239,250),14));
+        ownStory.setClipToOutline(true);
+        TextView ownArt=centeredLabel("＋",38,Color.rgb(24,119,242),true);
+        ownArt.setBackground(panelShape(Color.rgb(218,232,250),14));
+        ownStory.addView(ownArt,new LinearLayout.LayoutParams(dp(112),dp(132)));
+        TextView ownText=centeredLabel("Create story",12,Color.rgb(35,42,52),true);
+        ownStory.addView(ownText,new LinearLayout.LayoutParams(dp(112),dp(38)));
+        storyRow.addView(ownStory);
+        LinearLayout.LayoutParams storyGap=new LinearLayout.LayoutParams(dp(112),dp(170));
+        storyGap.setMargins(0,0,dp(8),0);
+        ownStory.setLayoutParams(storyGap);
+        ownStory.setOnClickListener(v->info("Story publishing is coming soon. You can create a post now."));
+        LinearLayout emptyStory=column();
+        emptyStory.setGravity(android.view.Gravity.CENTER);
+        emptyStory.setBackground(panelShape(Color.rgb(239,242,246),14));
+        emptyStory.addView(centeredLabel("Stories from friends",12,Color.rgb(105,113,125),true));
+        LinearLayout.LayoutParams es=new LinearLayout.LayoutParams(dp(145),dp(170));
+        es.setMargins(0,0,dp(8),0);
+        storyRow.addView(emptyStory,es);
+        storyScroll.addView(storyRow);
+        storySection.addView(storyScroll);
+        content.addView(storySection);
+
+        View storyDivider=new View(this);storyDivider.setBackgroundColor(Color.rgb(225,228,232));
+        LinearLayout.LayoutParams sd=new LinearLayout.LayoutParams(-1,dp(8));sd.topMargin=dp(5);
+        content.addView(storyDivider,sd);
+
+        // Feed heading and refresh
+        LinearLayout feedHeader=new LinearLayout(this);
+        feedHeader.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        feedHeader.setPadding(dp(12),dp(8),dp(12),dp(4));
+        TextView heading=label("News Feed",18,Color.rgb(28,35,45),true);
+        feedHeader.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+        Button refresh=actionButton("↻ Refresh",Color.WHITE,Color.rgb(24,119,242));
+        refresh.setTextSize(12);
+        refresh.setOnClickListener(v->loadOnlineFeed());
+        feedHeader.addView(refresh);
+        content.addView(feedHeader);
+
+        feed=column();
+        feed.setPadding(dp(8),dp(2),dp(8),dp(10));
+        renderPosts();
+        content.addView(feed);
         scroll.addView(content);
-        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1)); addNav();
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        addNav();
     }
     private void loadOnlineFeed() {
         ApiClient.loadFeed(this,0,20,new ApiClient.Callback(){
