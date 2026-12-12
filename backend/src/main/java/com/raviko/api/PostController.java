@@ -16,7 +16,7 @@ import java.util.Map;
 public class PostController {
  private final JdbcTemplate db;
  public PostController(JdbcTemplate db) { this.db=db; }
- public record CreatePost(@NotBlank @Size(max=5000) String body) {}
+ public record CreatePost(@Size(max=5000) String body, String mediaId) {}
  public record CreateComment(@NotBlank @Size(max=2000) String body) {}
  private long userId(HttpServletRequest request) {
   String header=request.getHeader("Authorization");
@@ -46,9 +46,20 @@ public class PostController {
  @PostMapping @ResponseStatus(HttpStatus.CREATED)
  public Map<String,Object> create(@Valid @RequestBody CreatePost post,HttpServletRequest request) {
   long uid=userId(request);
-  db.update("INSERT INTO posts(user_id,body) VALUES(?,?)",uid,post.body().trim());
+  String body=post.body()==null?"":post.body().trim();
+  if(body.isEmpty() && (post.mediaId()==null || post.mediaId().isBlank()))
+   throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Post text or media is required");
+  db.update("INSERT INTO posts(user_id,body) VALUES(?,?)",uid,body);
   Long id=db.queryForObject("SELECT MAX(id) FROM posts WHERE user_id=?",Long.class,uid);
-  return Map.of("id",id,"userId",uid,"body",post.body().trim(),"createdAt",LocalDateTime.now().toString());
+  if(post.mediaId()!=null && !post.mediaId().isBlank()) {
+   Integer owned=db.queryForObject("SELECT COUNT(*) FROM media_assets WHERE id=? AND user_id=?",Integer.class,post.mediaId(),uid);
+   if(owned==null || owned==0) {
+    db.update("DELETE FROM posts WHERE id=?",id);
+    throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Media does not belong to this account");
+   }
+   db.update("INSERT INTO post_media(post_id,media_id) VALUES(?,?)",id,post.mediaId());
+  }
+  return Map.of("id",id,"userId",uid,"body",body,"createdAt",LocalDateTime.now().toString());
  }
  @GetMapping
  public List<Map<String,Object>> feed(@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size,HttpServletRequest request) {
@@ -56,7 +67,9 @@ public class PostController {
   int safePage=Math.max(0,Math.min(page,10000)), safeSize=Math.max(1,Math.min(size,50));
   String sql="SELECT p.id,p.user_id AS userId,u.name,p.body,p.created_at AS createdAt,"+
    "(SELECT COUNT(*) FROM post_reactions r WHERE r.post_id=p.id) AS likeCount,"+
-   "(SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id) AS commentCount "+
+   "(SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id) AS commentCount,"+
+   "(SELECT pm.media_id FROM post_media pm WHERE pm.post_id=p.id LIMIT 1) AS mediaId,"+
+   "(SELECT ma.content_type FROM post_media pm JOIN media_assets ma ON ma.id=pm.media_id WHERE pm.post_id=p.id LIMIT 1) AS mediaType "+
    "FROM posts p JOIN users u ON u.id=p.user_id LEFT JOIN profile_settings ps ON ps.user_id=p.user_id "+
    "WHERE (p.user_id=? OR COALESCE(ps.visibility,'public')='public' OR "+
    "(COALESCE(ps.visibility,'public')='followers' AND EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=? AND f.followed_id=p.user_id))) "+
