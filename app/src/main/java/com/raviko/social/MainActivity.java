@@ -328,10 +328,10 @@ public class MainActivity extends Activity {
                                             public void onError(String error){ }
                                         });
                                     };
-                                    video.setOnCompletionListener(mp->{stopWatch.run();play.setText("▶");});
+                                    video.setOnCompletionListener(mp->{stopWatch.run();play.setText("▶");play.setVisibility(View.VISIBLE);});
                                     play.setOnClickListener(v->{
                                         if(video.isPlaying()){
-                                            video.pause();stopWatch.run();play.setText("▶");
+                                            video.pause();stopWatch.run();play.setText("▶");play.setVisibility(View.VISIBLE);
                                         } else {
                                             ApiClient.request(MainActivity.this,"POST","/api/posts/"+post.optLong("id")+"/view",new JSONObject(),true,new ApiClient.Callback(){
                                                 public void onSuccess(JSONObject result){ }
@@ -347,6 +347,7 @@ public class MainActivity extends Activity {
                                             video.start();play.setVisibility(View.GONE);
                                         }
                                     });
+                                    videoContainer.setOnClickListener(v->{if(video.isPlaying()){video.pause();stopWatch.run();play.setVisibility(View.VISIBLE);}else{play.performClick();}});
                                     card.addView(videoContainer,new LinearLayout.LayoutParams(-1,dp(360)));
                                 } else {
                                     ImageView image=new ImageView(MainActivity.this);
