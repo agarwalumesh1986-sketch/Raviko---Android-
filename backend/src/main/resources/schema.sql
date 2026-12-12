@@ -122,6 +122,13 @@ CREATE TABLE IF NOT EXISTS user_profiles (
  CONSTRAINT fk_profile_user FOREIGN KEY(user_id) REFERENCES users(id)
 );
 
+CREATE TABLE IF NOT EXISTS profile_settings (
+ user_id BIGINT PRIMARY KEY,
+ visibility VARCHAR(20) NOT NULL DEFAULT 'public',
+ updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ CONSTRAINT fk_profile_settings_user FOREIGN KEY(user_id) REFERENCES users(id),
+ CONSTRAINT chk_profile_visibility CHECK (visibility IN ('public','followers','private'))
+);
 CREATE TABLE IF NOT EXISTS notifications (
  id BIGINT AUTO_INCREMENT PRIMARY KEY,
  user_id BIGINT NOT NULL,
