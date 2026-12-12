@@ -41,7 +41,7 @@ public final class ApiClient {
 
     public static void downloadMedia(Context context,String mediaId,MediaFileCallback callback) {
         String base=getBaseUrl(context), token=getToken(context);
-        if(base.isEmpty()||token.isEmpty()){ if(callback!=null) MAIN.post(()->callback.onError("मीडिया देखने के लिए Log In और सर्वर जरूरी है।")); return; }
+        if(base.isEmpty()||token.isEmpty()){ if(callback!=null) MAIN.post(()->callback.onError("Log in and connect to a server to view media.")); return; }
         EXECUTOR.execute(()->{
             HttpURLConnection connection=null;
             try {
@@ -49,14 +49,14 @@ public final class ApiClient {
                 connection.setConnectTimeout(TIMEOUT_MS); connection.setReadTimeout(60000);
                 connection.setRequestProperty("Authorization","Bearer "+token);
                 int status=connection.getResponseCode();
-                if(status<200||status>=300) throw new IllegalStateException("मीडिया लोड No हुआ (HTTP "+status+")");
+                if(status<200||status>=300) throw new IllegalStateException("Could not load media (HTTP "+status+")");
                 java.io.File target=java.io.File.createTempFile("raviko_"+mediaId,".media",context.getCacheDir());
                 try(InputStream in=connection.getInputStream();java.io.FileOutputStream out=new java.io.FileOutputStream(target)){
                     byte[] buffer=new byte[8192]; int n; long total=0;
                     while((n=in.read(buffer))!=-1){total+=n;if(total>25L*1024*1024)throw new IllegalStateException("Media exceeds 25 MB.");out.write(buffer,0,n);}
                 }
                 if(callback!=null) MAIN.post(()->callback.onSuccess(target));
-            } catch(Exception e){String message=e.getMessage()==null?"मीडिया डाउनलोड No हुआ।":e.getMessage();if(callback!=null) MAIN.post(()->callback.onError(message));}
+            } catch(Exception e){String message=e.getMessage()==null?"Could not download media.":e.getMessage();if(callback!=null) MAIN.post(()->callback.onError(message));}
             finally{if(connection!=null)connection.disconnect();}
         });
     }
@@ -101,7 +101,7 @@ public final class ApiClient {
             body.put("email", email);
             body.put("password", password);
         } catch (Exception e) {
-            deliverError(callback, "रजिस्ट्रेशन डेटा तैयार No हो पाया।");
+            deliverError(callback, "Could not prepare registration data.");
             return;
         }
         request(context, "POST", "/api/auth/register", body, false, callback);
@@ -113,7 +113,7 @@ public final class ApiClient {
             body.put("email", email);
             body.put("password", password);
         } catch (Exception e) {
-            deliverError(callback, "Log In डेटा तैयार No हो पाया।");
+            deliverError(callback, "Could not prepare login data.");
             return;
         }
         request(context, "POST", "/api/auth/login", body, false, callback);
@@ -134,7 +134,7 @@ public final class ApiClient {
             body.put("body", text);
             if(mediaId!=null && !mediaId.isEmpty()) body.put("mediaId",mediaId);
         } catch (Exception e) {
-            deliverError(callback, "Posts तैयार No हो पाई।");
+            deliverError(callback, "Could not prepare post.");
             return;
         }
         request(context, "POST", "/api/posts", body, true, callback);
@@ -148,7 +148,7 @@ public final class ApiClient {
         String base = getBaseUrl(context);
         String token = getToken(context);
         if (base.isEmpty()) { deliverError(callback, "Set the RAVIKO server HTTPS address first."); return; }
-        if (token.isEmpty()) { deliverError(callback, "मीडिया अपलोड करने के लिए पहले Log In करें।"); return; }
+        if (token.isEmpty()) { deliverError(callback, "Please log in to upload media."); return; }
         if (!base.startsWith("https://") && !base.startsWith("http://10.0.2.2")
                 && !base.startsWith("http://localhost")) {
             deliverError(callback, "For security, use an HTTPS server address."); return;
@@ -178,7 +178,7 @@ public final class ApiClient {
                 connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary);
                 try (OutputStream out = connection.getOutputStream();
                      InputStream in = context.getContentResolver().openInputStream(uri)) {
-                    if (in == null) throw new IllegalStateException("चुनी गई फाइल पढ़ी No जा सकी।");
+                    if (in == null) throw new IllegalStateException("Could not read the selected file.");
                     String header = "--" + boundary + "\r\n"
                             + "Content-Disposition: form-data; name=\"file\"; filename=\"" + name.replace("\"", "") + "\"\r\n"
                             + "Content-Type: " + mime + "\r\n\r\n";
@@ -199,9 +199,9 @@ public final class ApiClient {
                 }
                 JSONObject result = responseText.length() == 0 ? new JSONObject() : new JSONObject(responseText.toString());
                 if (status >= 200 && status < 300) deliverSuccess(callback, result);
-                else deliverError(callback, result.optString("message", "मीडिया अपलोड No हुआ (HTTP " + status + ")"));
+                else deliverError(callback, result.optString("message", "Media upload failed (HTTP " + status + ")"));
             } catch (Exception e) {
-                deliverError(callback, e.getMessage() == null ? "मीडिया अपलोड No हो पाया।" : e.getMessage());
+                deliverError(callback, e.getMessage() == null ? "Could not upload media." : e.getMessage());
             } finally { if (connection != null) connection.disconnect(); }
         });
     }
@@ -237,7 +237,7 @@ public final class ApiClient {
                     }
                 }
                 if (authenticated) {
-                    if (token.isEmpty()) throw new IllegalStateException("पहले Log In करें।");
+                    if (token.isEmpty()) throw new IllegalStateException("Please log in first.");
                     connection.setRequestProperty("Authorization", "Bearer " + token);
                 }
 
@@ -264,12 +264,12 @@ public final class ApiClient {
                     deliverSuccess(callback, result);
                 } else {
                     String message = result.optString("message",
-                            result.optString("error", "सर्वर ने अनुरोध स्वीकार No किया (HTTP " + status + ")"));
+                            result.optString("error", "The server rejected the request (HTTP " + status + ")"));
                     deliverError(callback, message);
                 }
             } catch (Exception e) {
                 String message = e.getMessage() == null
-                        ? "सर्वर से संपर्क No हो पाया।" : e.getMessage();
+                        ? "Could not connect to the server." : e.getMessage();
                 deliverError(callback, message);
             } finally {
                 if (connection != null) connection.disconnect();
