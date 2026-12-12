@@ -198,3 +198,17 @@ CREATE TABLE IF NOT EXISTS post_daily_views (
  CONSTRAINT fk_daily_view_user FOREIGN KEY(viewer_id) REFERENCES users(id)
 );
 CREATE INDEX IF NOT EXISTS idx_post_daily_views_post_date ON post_daily_views(post_id,view_date);
+
+CREATE TABLE IF NOT EXISTS post_watch_sessions (
+ session_id VARCHAR(36) PRIMARY KEY,
+ post_id BIGINT NOT NULL,
+ viewer_id BIGINT NOT NULL,
+ last_heartbeat_at TIMESTAMP NOT NULL,
+ watched_seconds BIGINT NOT NULL DEFAULT 0,
+ qualified BOOLEAN NOT NULL DEFAULT FALSE,
+ active BOOLEAN NOT NULL DEFAULT TRUE,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ CONSTRAINT fk_watch_post FOREIGN KEY(post_id) REFERENCES posts(id),
+ CONSTRAINT fk_watch_user FOREIGN KEY(viewer_id) REFERENCES users(id)
+);
+CREATE INDEX IF NOT EXISTS idx_watch_creator ON post_watch_sessions(post_id,qualified);
