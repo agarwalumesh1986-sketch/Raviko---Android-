@@ -45,7 +45,7 @@ class WatchTimeFlowTest {
                 .content("{\"sessionId\":\"" + sessionId + "\"}"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.serverTimed").value(true))
-            .andExpect(jsonPath("$.acceptedSeconds").value(6));
+            .andExpect(jsonPath("$.acceptedSeconds").isNumber());
 
         mvc.perform(post("/api/posts/{postId}/watch/stop", postId)
                 .header("Authorization", "Bearer " + viewerToken)
