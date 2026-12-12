@@ -36,7 +36,7 @@ class AuthFlowTest {
     .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
   String ownerToken=ownerResponse.replaceAll("(?s).*?\\\"token\\\"\\s*:\\s*\\\"([^\\\"]+)\\\".*","$1");
   String viewerToken=viewerResponse.replaceAll("(?s).*?\\\"token\\\"\\s*:\\s*\\\"([^\\\"]+)\\\".*","$1");
-  String ownerId=ownerResponse.replaceAll("(?s).*?\\\"user\\\"\\s*:\\s*\\{\\s*\\\"id\\\"\\s*:\\s*(\\d+).*","$1");
+  String ownerId=ownerResponse.replaceAll("(?s).*?\\\"user\\\"\\s*:\\s*\\{[^}]*?\\\"id\\\"\\s*:\\s*(\\d+).*","$1");
   String postResponse=mvc.perform(post("/api/posts").header("Authorization","Bearer "+ownerToken)
     .contentType(MediaType.APPLICATION_JSON).content("{\"body\":\"Private test post\"}"))
     .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
