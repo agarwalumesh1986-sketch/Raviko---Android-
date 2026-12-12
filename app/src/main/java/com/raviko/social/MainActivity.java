@@ -282,8 +282,8 @@ public class MainActivity extends Activity {
                     ApiClient.uploadMedia(this,mediaToUpload,new ApiClient.Callback(){
                         public void onSuccess(JSONObject uploaded){
                             String mediaId=uploaded.optString("id","");
-                            String publishedBody=(body.isEmpty()?"":body+"\n")+"[मीडिया अपलोड ID: "+mediaId+"]";
-                            ApiClient.createTextPost(MainActivity.this,publishedBody,new ApiClient.Callback(){
+                            String publishedBody=body;
+                            ApiClient.createTextPost(MainActivity.this,publishedBody,mediaId,new ApiClient.Callback(){
                                 public void onSuccess(JSONObject result){
                                     posts.add(0,new Post(body,mediaToUpload.toString(),localType,false)); savePosts(); showHome();
                                     info("मीडिया सर्वर पर अपलोड हुआ और पोस्ट प्रकाशित हुई।");
