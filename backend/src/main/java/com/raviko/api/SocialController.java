@@ -39,7 +39,8 @@ public class SocialController {
  public Map<String,Object> follow(@PathVariable long id,HttpServletRequest req) {
   long uid=me(req); if(uid==id) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Cannot follow yourself");
   exists(id); notBlockedEitherWay(uid,id);
-  db.update("MERGE INTO follows (follower_id,followed_id) KEY(follower_id,followed_id) VALUES (?,?)",uid,id);
+  Integer already=db.queryForObject("SELECT COUNT(*) FROM follows WHERE follower_id=? AND followed_id=?",Integer.class,uid,id);
+  if(already==null || already==0) db.update("INSERT INTO follows(follower_id,followed_id) VALUES(?,?)",uid,id);
   return Map.of("following",true,"userId",id);
  }
  @DeleteMapping("/{id}/follow")
@@ -79,7 +80,8 @@ public class SocialController {
  public Map<String,Object> block(@PathVariable long id,HttpServletRequest req) {
   long uid=me(req); if(uid==id) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Cannot block yourself");
   exists(id);
-  db.update("MERGE INTO blocks (blocker_id,blocked_id) KEY(blocker_id,blocked_id) VALUES (?,?)",uid,id);
+  Integer already=db.queryForObject("SELECT COUNT(*) FROM blocks WHERE blocker_id=? AND blocked_id=?",Integer.class,uid,id);
+  if(already==null || already==0) db.update("INSERT INTO blocks(blocker_id,blocked_id) VALUES(?,?)",uid,id);
   db.update("DELETE FROM follows WHERE (follower_id=? AND followed_id=?) OR (follower_id=? AND followed_id=?)",uid,id,id,uid);
   db.update("UPDATE friend_requests SET status='cancelled',updated_at=? WHERE status='pending' AND ((sender_id=? AND receiver_id=?) OR (sender_id=? AND receiver_id=?))",LocalDateTime.now(),uid,id,id,uid);
   return Map.of("blocked",true,"userId",id);
