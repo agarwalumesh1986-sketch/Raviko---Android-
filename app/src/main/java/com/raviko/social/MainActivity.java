@@ -819,21 +819,45 @@ public class MainActivity extends Activity {
                 ApiClient.request(MainActivity.this,"GET","/api/notifications?page=0&size=50",null,true,new ApiClient.Callback(){
                     public void onSuccess(JSONObject result){
                         JSONArray rows=result.optJSONArray("items");
-                        if(rows==null||rows.length()==0){ info("अभी कोई सूचना नहीं है।"); return; }
-                        ArrayList<JSONObject> items=new ArrayList<>();
-                        ArrayList<String> labels=new ArrayList<>();
-                        for(int i=0;i<rows.length();i++){
-                            JSONObject n=rows.optJSONObject(i);
-                            if(n!=null){
-                                items.add(n);
-                                String status=n.optBoolean("isRead",false)?"पढ़ी गई":"नई";
-                                labels.add((status.equals("नई")?"● ":"○ ")+n.optString("message","नई सूचना")+"  ·  "+status);
+                        LinearLayout panel=column(); panel.setPadding(14,12,14,12);
+                        int unread=count.optInt("unreadCount",0);
+                        LinearLayout summary=column(); summary.setPadding(16,14,16,14);
+                        summary.setBackground(panelShape(Color.rgb(20,55,98),18));
+                        summary.addView(label("आपकी गतिविधियाँ",19,Color.WHITE,true));
+                        summary.addView(label("नई सूचनाएँ: "+unread,13,Color.rgb(225,235,248),false));
+                        panel.addView(summary);
+                        Button markAll=actionButton("✓  सभी को पढ़ा हुआ करें",Color.rgb(225,238,250),Color.rgb(25,75,130));
+                        markAll.setOnClickListener(v->markAllNotificationsRead());
+                        LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(-1,-2); mp.topMargin=10; panel.addView(markAll,mp);
+                        if(rows==null||rows.length()==0){
+                            LinearLayout empty=column(); empty.setPadding(18,25,18,25);
+                            empty.setGravity(android.view.Gravity.CENTER);
+                            empty.addView(label("आप पूरी तरह अपडेट हैं",16,Color.rgb(35,55,80),true));
+                            empty.addView(label("नई गतिविधियाँ यहाँ दिखाई देंगी।",13,Color.GRAY,false));
+                            panel.addView(empty);
+                        } else {
+                            for(int i=0;i<rows.length();i++){
+                                JSONObject n=rows.optJSONObject(i); if(n==null) continue;
+                                final long notificationId=n.optLong("id");
+                                boolean read=n.optBoolean("isRead",false);
+                                LinearLayout item=column(); item.setPadding(13,11,13,11);
+                                item.setBackground(panelShape(read?Color.WHITE:Color.rgb(239,246,253),15));
+                                TextView status=label(read?"पढ़ी गई":"● नई सूचना",11,read?Color.GRAY:Color.rgb(30,105,175),true);
+                                status.setPadding(2,0,2,4);
+                                item.addView(status);
+                                item.addView(label(n.optString("message","नई सूचना"),14,Color.rgb(35,48,65),false));
+                                if(!read){
+                                    Button readButton=actionButton("पढ़ लिया",Color.WHITE,Color.rgb(30,90,150));
+                                    readButton.setOnClickListener(v->markNotificationRead(notificationId));
+                                    item.addView(readButton);
+                                }
+                                LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(-1,-2);
+                                ip.topMargin=7; panel.addView(item,ip);
                             }
                         }
-                        new AlertDialog.Builder(MainActivity.this).setTitle("सूचनाएँ · नई "+count.optInt("unreadCount",0))
-                            .setItems(labels.toArray(new String[0]),(d,index)->markNotificationRead(items.get(index).optLong("id")))
-                            .setNeutralButton("सभी पढ़ी गई", (d,w)->markAllNotificationsRead())
-                            .setNegativeButton("बंद",null).show();
+                        ScrollView scroll=new ScrollView(MainActivity.this); scroll.addView(panel);
+                        new AlertDialog.Builder(MainActivity.this).setTitle("RAVIKO नोटिफिकेशन")
+                            .setView(scroll).setNegativeButton("बंद",null).show();
                     }
                     public void onError(String error){ info("सूचनाएँ नहीं मिलीं: "+error); }
                 });
