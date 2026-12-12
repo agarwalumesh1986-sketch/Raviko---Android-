@@ -42,6 +42,17 @@ public class PostController {
   int safePage=Math.max(0,Math.min(page,10000)), safeSize=Math.max(1,Math.min(size,50));
   return db.queryForList("SELECT p.id,p.user_id AS userId,u.name,p.body,p.created_at AS createdAt,(SELECT COUNT(*) FROM post_reactions r WHERE r.post_id=p.id) AS likeCount,(SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id) AS commentCount FROM posts p JOIN users u ON u.id=p.user_id ORDER BY p.created_at DESC,p.id DESC LIMIT ? OFFSET ?",safeSize,safePage*safeSize);
  }
+ public record UpdatePost(@jakarta.validation.constraints.NotBlank @Size(max=5000) String body) {}
+ @PatchMapping("/{postId}")
+ public Map<String,Object> updateOwnPost(@PathVariable long postId,@Valid @RequestBody UpdatePost req,HttpServletRequest request) {
+  long uid=userId(request);
+  Long owner=db.query("SELECT user_id FROM posts WHERE id=?",(rs,n)->rs.getLong(1),postId).stream().findFirst()
+      .orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Post not found"));
+  if(owner!=uid) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"You can edit only your own post");
+  String value=req.body().trim();
+  db.update("UPDATE posts SET body=? WHERE id=?",value,postId);
+  return Map.of("postId",postId,"body",value,"updated",true);
+ }
  @DeleteMapping("/{postId}")
  public Map<String,Object> deleteOwnPost(@PathVariable long postId,HttpServletRequest request) {
   long uid=userId(request);
