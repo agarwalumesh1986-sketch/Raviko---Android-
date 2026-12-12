@@ -312,6 +312,8 @@ public class MainActivity extends Activity {
         editProfile.setOnClickListener(v -> editOnlineProfile()); root.addView(editProfile);
         Button people = new Button(this); people.setText("लोग खोजें / Follow करें");
         people.setOnClickListener(v -> searchPeople()); root.addView(people);
+        Button chats = new Button(this); chats.setText("मेरी चैट / संदेश");
+        chats.setOnClickListener(v -> loadChats()); root.addView(chats);
         Button requests = new Button(this); requests.setText("Friend Requests देखें");
         requests.setOnClickListener(v -> loadFriendRequests()); root.addView(requests);
         Button notifications = new Button(this); notifications.setText("सूचनाएँ देखें");
@@ -396,8 +398,8 @@ public class MainActivity extends Activity {
         long id=person.optLong("id");
         String name=person.optString("name","सदस्य");
         new AlertDialog.Builder(this).setTitle(name)
-            .setItems(new String[]{"Follow करें","Friend Request भेजें"},(d,which)->{
-                if(which==0) followPerson(id); else sendFriendRequest(id);
+            .setItems(new String[]{"Follow करें","Friend Request भेजें","संदेश भेजें"},(d,which)->{
+                if(which==0) followPerson(id); else if(which==1) sendFriendRequest(id); else startDirectChat(id,name);
             }).setNegativeButton("बंद",null).show();
     }
 
@@ -446,6 +448,84 @@ public class MainActivity extends Activity {
                     public void onError(String error){ info("कार्रवाई नहीं हुई: "+error); }
                 });
             }).setNegativeButton("बंद",null).show();
+    }
+
+    private void startDirectChat(long userId,String name) {
+        if(ApiClient.getToken(this).isEmpty()){ info("संदेश भेजने के लिए पहले लॉगिन करें।"); return; }
+        JSONObject body=new JSONObject();
+        try { JSONArray members=new JSONArray(); members.put(userId); body.put("memberIds",members); }
+        catch(Exception ignored){}
+        ApiClient.request(this,"POST","/api/chats",body,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject result){
+                long chatId=result.optLong("id");
+                if(chatId>0) openChat(chatId,name); else info("चैट नहीं खुल सकी।");
+            }
+            public void onError(String error){ info("चैट शुरू नहीं हुई: "+error); }
+        });
+    }
+
+    private void loadChats() {
+        if(ApiClient.getToken(this).isEmpty()){ info("चैट देखने के लिए पहले लॉगिन करें।"); return; }
+        ApiClient.request(this,"GET","/api/chats",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject result){
+                JSONArray rows=result.optJSONArray("items");
+                if(rows==null||rows.length()==0){ info("अभी कोई चैट नहीं है। किसी सदस्य को खोजकर संदेश भेजें।"); return; }
+                ArrayList<JSONObject> chats=new ArrayList<>();
+                ArrayList<String> titles=new ArrayList<>();
+                for(int i=0;i<rows.length();i++){
+                    JSONObject chat=rows.optJSONObject(i);
+                    if(chat!=null){
+                        chats.add(chat);
+                        String title=chat.optString("title","");
+                        if(title.isEmpty()) title="चैट #"+chat.optLong("id");
+                        String last=chat.optString("lastMessage","");
+                        titles.add(title+(last.isEmpty()?"":"\n"+last));
+                    }
+                }
+                new AlertDialog.Builder(MainActivity.this).setTitle("आपकी चैट")
+                    .setItems(titles.toArray(new String[0]),(d,index)->{
+                        JSONObject selected=chats.get(index);
+                        openChat(selected.optLong("id"),selected.optString("title","RAVIKO चैट"));
+                    }).setPositiveButton("रीफ्रेश", (d,w)->loadChats()).setNegativeButton("बंद",null).show();
+            }
+            public void onError(String error){ info("चैट लोड नहीं हुई: "+error); }
+        });
+    }
+
+    private void openChat(long chatId,String title) {
+        ApiClient.request(this,"GET","/api/chats/"+chatId+"/messages?limit=50",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject result){
+                JSONArray rows=result.optJSONArray("items");
+                StringBuilder history=new StringBuilder();
+                if(rows!=null) for(int i=rows.length()-1;i>=0;i--){
+                    JSONObject m=rows.optJSONObject(i);
+                    if(m!=null) history.append(m.optString("senderName","सदस्य")).append(": ")
+                        .append(m.optString("body","")).append("\\n\\n");
+                }
+                showChatComposer(chatId,title,history.toString());
+            }
+            public void onError(String error){ info("संदेश लोड नहीं हुए: "+error); }
+        });
+    }
+
+    private void showChatComposer(long chatId,String title,String history) {
+        LinearLayout panel=column();
+        TextView messages=label(history.isEmpty()?"यह चैट शुरू करें।":history,14,Color.DKGRAY,false);
+        ScrollView scroll=new ScrollView(this); scroll.addView(messages);
+        EditText input=new EditText(this); input.setHint("संदेश लिखें"); input.setMinLines(1);
+        panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1)); panel.addView(input);
+        new AlertDialog.Builder(this).setTitle(title).setView(panel)
+            .setNegativeButton("बंद",null).setNeutralButton("रीफ्रेश",(d,w)->openChat(chatId,title))
+            .setPositiveButton("भेजें",(d,w)->{
+                String body=input.getText().toString().trim();
+                if(body.isEmpty()) return;
+                JSONObject payload=new JSONObject();
+                try{payload.put("body",body);}catch(Exception ignored){}
+                ApiClient.request(this,"POST","/api/chats/"+chatId+"/messages",payload,true,new ApiClient.Callback(){
+                    public void onSuccess(JSONObject result){ info("संदेश भेज दिया गया।"); openChat(chatId,title); }
+                    public void onError(String error){ info("संदेश नहीं भेजा गया: "+error); }
+                });
+            }).show();
     }
 
     private void loadNotifications() {
