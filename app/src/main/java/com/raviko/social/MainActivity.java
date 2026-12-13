@@ -24,6 +24,7 @@ import android.widget.*;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.Player;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.ui.PlayerView;
 import android.view.SurfaceView;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -552,61 +553,39 @@ public class MainActivity extends Activity {
             if (uri == null || uri.toString().trim().isEmpty()) {
                 throw new IllegalArgumentException("Video address is empty");
             }
-            android.view.TextureView textureView = new android.view.TextureView(this);
-            textureView.setBackgroundColor(Color.BLACK);
-            parent.addView(textureView, new android.widget.FrameLayout.LayoutParams(-1, -1));
+            // Use Media3's supported PlayerView instead of attaching a raw TextureView.
+            PlayerView playerView = new PlayerView(this);
+            playerView.setUseTextureView(true);
+            playerView.setUseController(true);
+            playerView.setControllerAutoShow(true);
+            playerView.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING);
+            playerView.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
+            parent.addView(playerView, new android.widget.FrameLayout.LayoutParams(-1, -1));
+
             player = new ExoPlayer.Builder(this).build();
             activePlayers.add(player);
-            player.setVideoTextureView(textureView);
+            playerView.setPlayer(player);
             player.setMediaItem(MediaItem.fromUri(uri));
-            TextView toggle = centeredLabel("▶", 30, Color.WHITE, true);
-            toggle.setBackground(panelShape(0xCC000000, 50));
-            parent.addView(toggle, new android.widget.FrameLayout.LayoutParams(dp(76), dp(76), android.view.Gravity.CENTER));
-            ExoPlayer activePlayer = player;
-            toggle.setOnClickListener(v -> {
-                try {
-                    if (activePlayer.isPlaying()) {
-                        activePlayer.pause();
-                        toggle.setText("▶");
-                        toggle.setVisibility(View.VISIBLE);
-                    } else {
-                        activePlayer.play();
-                        toggle.setVisibility(View.GONE);
-                    }
-                } catch (Exception ex) {
-                    android.util.Log.e("RAVIKO", "Video playback failed", ex);
-                    toggle.setVisibility(View.VISIBLE);
-                    info("This video could not be played. Please try another MP4 video.");
-                }
-            });
-            activePlayer.addListener(new Player.Listener() {
-                @Override public void onPlaybackStateChanged(int state) {
-                    if (state == Player.STATE_ENDED) {
-                        toggle.setText("↻");
-                        toggle.setVisibility(View.VISIBLE);
-                    }
-                }
+            player.addListener(new Player.Listener() {
                 @Override public void onPlayerError(androidx.media3.common.PlaybackException error) {
-                    android.util.Log.e("RAVIKO", "Media3 playback error", error);
-                    toggle.setText("!");
-                    toggle.setVisibility(View.VISIBLE);
+                    android.util.Log.e("RAVIKO", "Media3 playback error: " + uri, error);
+                    Toast.makeText(MainActivity.this,
+                        "Video playback error: " + error.getErrorCodeName(), Toast.LENGTH_LONG).show();
                 }
             });
-            activePlayer.prepare();
-            if (autoPlay) {
-                activePlayer.play();
-                toggle.setVisibility(View.GONE);
-            }
-            return activePlayer;
+            player.prepare();
+            if (autoPlay) player.play();
+            return player;
         } catch (Exception ex) {
-            android.util.Log.e("RAVIKO", "Could not create video player", ex);
+            android.util.Log.e("RAVIKO", "Could not create video player for " + uri, ex);
             if (player != null) {
                 activePlayers.remove(player);
                 try { player.release(); } catch (Exception ignored) {}
             }
             parent.removeAllViews();
             parent.setBackgroundColor(Color.BLACK);
-            TextView error = centeredLabel("Video unavailable. Try another MP4.", 13, Color.WHITE, false);
+            String detail = ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
+            TextView error = centeredLabel("Unable to open video: " + detail, 13, Color.WHITE, false);
             parent.addView(error, new android.widget.FrameLayout.LayoutParams(-1, -1));
             return null;
         }
