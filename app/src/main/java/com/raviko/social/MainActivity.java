@@ -537,18 +537,27 @@ public class MainActivity extends Activity {
     }
 
     private ExoPlayer createVideoPlayer(Uri uri, android.widget.FrameLayout parent, boolean autoPlay) {
-        androidx.media3.ui.PlayerView playerView=new androidx.media3.ui.PlayerView(this);
-        playerView.setUseController(true);
-        playerView.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
-        playerView.setSurfaceType(androidx.media3.ui.PlayerView.SURFACE_TYPE_TEXTURE_VIEW);
-        playerView.setBackgroundColor(Color.BLACK);
-        parent.addView(playerView,new android.widget.FrameLayout.LayoutParams(-1,-1));
+        android.view.TextureView textureView=new android.view.TextureView(this);
+        textureView.setBackgroundColor(Color.BLACK);
+        parent.addView(textureView,new android.widget.FrameLayout.LayoutParams(-1,-1));
         ExoPlayer player=new ExoPlayer.Builder(this).build();
         activePlayers.add(player);
-        playerView.setPlayer(player);
+        player.setVideoTextureView(textureView);
         player.setMediaItem(MediaItem.fromUri(uri));
         player.prepare();
-        if(autoPlay) player.play();
+        TextView toggle=centeredLabel("▶",30,Color.WHITE,true);
+        toggle.setBackground(panelShape(0xCC000000,50));
+        parent.addView(toggle,new android.widget.FrameLayout.LayoutParams(dp(76),dp(76),android.view.Gravity.CENTER));
+        toggle.setOnClickListener(v->{
+            if(player.isPlaying()){player.pause();toggle.setText("▶");toggle.setVisibility(View.VISIBLE);}
+            else {player.play();toggle.setVisibility(View.GONE);}
+        });
+        player.addListener(new Player.Listener(){
+            @Override public void onPlaybackStateChanged(int state){
+                if(state==Player.STATE_ENDED){toggle.setText("↻");toggle.setVisibility(View.VISIBLE);}
+            }
+        });
+        if(autoPlay){player.play();toggle.setVisibility(View.GONE);}
         return player;
     }
 
