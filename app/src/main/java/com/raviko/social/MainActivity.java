@@ -298,7 +298,7 @@ public class MainActivity extends Activity {
                                     video.setVideoPath(file.getAbsolutePath());
                                     video.setBackgroundColor(Color.BLACK);
                                     video.setOnPreparedListener(mp->{video.setSourceSize(mp.getVideoWidth(),mp.getVideoHeight());});
-                                    videoContainer.addView(video,new android.widget.FrameLayout.LayoutParams(-1,-1));
+                                    videoContainer.addView(video,new android.widget.FrameLayout.LayoutParams(-1,-2));
                                     TextView play=centeredLabel("▶",34,Color.WHITE,true);
                                     play.setBackground(panelShape(0xCC000000,50));
                                     android.widget.FrameLayout.LayoutParams playParams=new android.widget.FrameLayout.LayoutParams(dp(84),dp(84),android.view.Gravity.CENTER);
@@ -349,7 +349,7 @@ public class MainActivity extends Activity {
                                         }
                                     });
                                     videoContainer.setOnClickListener(v->{if(video.isPlaying()){video.pause();stopWatch.run();play.setVisibility(View.VISIBLE);}else{play.performClick();}});
-                                    card.addView(videoContainer,new LinearLayout.LayoutParams(-1,dp(360)));
+                                    card.addView(videoContainer,new LinearLayout.LayoutParams(-1,-2));
                                 } else {
                                     ImageView image=new ImageView(MainActivity.this);
                                     Bitmap bitmap=BitmapFactory.decodeFile(file.getAbsolutePath());
@@ -609,7 +609,7 @@ public class MainActivity extends Activity {
                     video.setVideoURI(mediaUri);
                     video.setBackgroundColor(Color.BLACK);
                     video.setOnPreparedListener(mp->{video.setSourceSize(mp.getVideoWidth(),mp.getVideoHeight());});
-                    videoFrame.addView(video,new android.widget.FrameLayout.LayoutParams(-1,-1));
+                    videoFrame.addView(video,new android.widget.FrameLayout.LayoutParams(-1,-2));
                     TextView playIcon=centeredLabel("▶",34,Color.WHITE,true);
                     playIcon.setBackground(panelShape(0xCC000000,50));
                     android.widget.FrameLayout.LayoutParams iconParams=new android.widget.FrameLayout.LayoutParams(dp(84),dp(84),android.view.Gravity.CENTER);
@@ -621,7 +621,7 @@ public class MainActivity extends Activity {
                     };
                     videoFrame.setOnClickListener(playVideo);
                     playIcon.setOnClickListener(playVideo);
-                    card.addView(videoFrame,new LinearLayout.LayoutParams(-1,dp(280)));
+                    card.addView(videoFrame,new LinearLayout.LayoutParams(-1,-2));
                 } else {
                     ImageView image = new ImageView(this);
                     image.setImageURI(mediaUri); image.setAdjustViewBounds(true);
@@ -767,14 +767,14 @@ public class MainActivity extends Activity {
             FeedVideoView video=new FeedVideoView(this);
             video.setVideoURI(Uri.parse(post.media));
             video.setOnPreparedListener(mp->{video.setSourceSize(mp.getVideoWidth(),mp.getVideoHeight());});
-            videoBox.addView(video,new android.widget.FrameLayout.LayoutParams(-1,-1));
+            videoBox.addView(video,new android.widget.FrameLayout.LayoutParams(-1,-2));
             TextView play=centeredLabel("▶",34,Color.WHITE,true);
             play.setBackground(panelShape(0xCC000000,50));
             videoBox.addView(play,new android.widget.FrameLayout.LayoutParams(dp(84),dp(84),android.view.Gravity.CENTER));
             video.setOnCompletionListener(mp->{play.setVisibility(View.VISIBLE);});
             play.setOnClickListener(v->{if(video.isPlaying()){video.pause();play.setVisibility(View.VISIBLE);}else{video.start();play.setVisibility(View.GONE);}});
             videoBox.setOnClickListener(v->{if(video.isPlaying()){video.pause();play.setVisibility(View.VISIBLE);}else{video.start();play.setVisibility(View.GONE);}});
-            card.addView(videoBox,new LinearLayout.LayoutParams(-1,dp(360)));
+            card.addView(videoBox,new LinearLayout.LayoutParams(-1,-2));
             Button share=new Button(this); share.setText("Share Video on WhatsApp");
             share.setOnClickListener(v->shareVideo(Uri.parse(post.media),post.body));
             card.addView(share);
