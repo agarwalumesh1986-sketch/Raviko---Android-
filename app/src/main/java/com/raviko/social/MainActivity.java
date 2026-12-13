@@ -555,7 +555,6 @@ public class MainActivity extends Activity {
             }
             // Use Media3's supported PlayerView instead of attaching a raw TextureView.
             PlayerView playerView = new PlayerView(this);
-            playerView.setUseTextureView(true);
             playerView.setUseController(true);
             playerView.setControllerAutoShow(true);
             playerView.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING);
