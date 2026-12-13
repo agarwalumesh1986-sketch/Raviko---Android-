@@ -294,9 +294,10 @@ public class MainActivity extends Activity {
                                 if(mediaType.startsWith("video/")){
                                     android.widget.FrameLayout videoContainer=new android.widget.FrameLayout(MainActivity.this);
                                     videoContainer.setBackgroundColor(Color.BLACK);
-                                    VideoView video=new VideoView(MainActivity.this);
+                                    FeedVideoView video=new FeedVideoView(MainActivity.this);
                                     video.setVideoPath(file.getAbsolutePath());
                                     video.setBackgroundColor(Color.BLACK);
+                                    video.setOnPreparedListener(mp->{video.setSourceSize(mp.getVideoWidth(),mp.getVideoHeight());});
                                     videoContainer.addView(video,new android.widget.FrameLayout.LayoutParams(-1,-1));
                                     TextView play=centeredLabel("▶",34,Color.WHITE,true);
                                     play.setBackground(panelShape(0xCC000000,50));
@@ -530,6 +531,22 @@ public class MainActivity extends Activity {
         }
     }
 
+    private class FeedVideoView extends VideoView {
+        private int sourceWidth;
+        private int sourceHeight;
+        FeedVideoView(android.content.Context context) { super(context); setBackgroundColor(Color.BLACK); }
+        void setSourceSize(int width,int height) { sourceWidth=width; sourceHeight=height; requestLayout(); }
+        @Override protected void onMeasure(int widthMeasureSpec,int heightMeasureSpec) {
+            int width=MeasureSpec.getSize(widthMeasureSpec);
+            int height=dp(280);
+            if(sourceWidth>0 && sourceHeight>0) {
+                height=(int)((float)width*sourceHeight/sourceWidth);
+                height=Math.max(dp(180),Math.min(height,dp(520)));
+            }
+            setMeasuredDimension(width,height);
+        }
+    }
+
     private ExoPlayer createVideoPlayer(Uri uri, android.widget.FrameLayout parent, boolean autoPlay) {
         SurfaceView surfaceView=new SurfaceView(this);
         surfaceView.setBackgroundColor(Color.BLACK);
@@ -588,18 +605,10 @@ public class MainActivity extends Activity {
                     videoFrame.setBackgroundColor(Color.rgb(235,238,242));
                     ImageView poster=new ImageView(this);
                     poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                    Bitmap frame=getVideoThumbnail(mediaUri);
-                    if(frame!=null) {
-                        poster.setImageBitmap(frame);
-                    } else {
-                        poster.setBackgroundColor(Color.rgb(45,58,75));
-                        poster.setImageResource(android.R.drawable.ic_media_play);
-                        poster.setColorFilter(Color.WHITE);
-                    }
-                    videoFrame.addView(poster,new android.widget.FrameLayout.LayoutParams(-1,dp(320)));
-                    VideoView video=new VideoView(this);
+                    FeedVideoView video=new FeedVideoView(this);
                     video.setVideoURI(mediaUri);
                     video.setBackgroundColor(Color.BLACK);
+                    video.setOnPreparedListener(mp->{video.setSourceSize(mp.getVideoWidth(),mp.getVideoHeight());});
                     videoFrame.addView(video,new android.widget.FrameLayout.LayoutParams(-1,-1));
                     TextView playIcon=centeredLabel("▶",34,Color.WHITE,true);
                     playIcon.setBackground(panelShape(0xCC000000,50));
@@ -612,7 +621,7 @@ public class MainActivity extends Activity {
                     };
                     videoFrame.setOnClickListener(playVideo);
                     playIcon.setOnClickListener(playVideo);
-                    card.addView(videoFrame,new LinearLayout.LayoutParams(-1,dp(320)));
+                    card.addView(videoFrame,new LinearLayout.LayoutParams(-1,dp(280)));
                 } else {
                     ImageView image = new ImageView(this);
                     image.setImageURI(mediaUri); image.setAdjustViewBounds(true);
@@ -755,8 +764,9 @@ public class MainActivity extends Activity {
             if(post.body!=null&&!post.body.isEmpty()) card.addView(label(post.body,15,Color.BLACK,false));
             android.widget.FrameLayout videoBox=new android.widget.FrameLayout(this);
             videoBox.setBackgroundColor(Color.BLACK);
-            VideoView video=new VideoView(this);
+            FeedVideoView video=new FeedVideoView(this);
             video.setVideoURI(Uri.parse(post.media));
+            video.setOnPreparedListener(mp->{video.setSourceSize(mp.getVideoWidth(),mp.getVideoHeight());});
             videoBox.addView(video,new android.widget.FrameLayout.LayoutParams(-1,-1));
             TextView play=centeredLabel("▶",34,Color.WHITE,true);
             play.setBackground(panelShape(0xCC000000,50));
