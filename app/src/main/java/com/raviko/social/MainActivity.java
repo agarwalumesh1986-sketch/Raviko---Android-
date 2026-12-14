@@ -1520,20 +1520,22 @@ public class MainActivity extends Activity {
     }
 
     private void registerDialog() {
-        LinearLayout panel=column();
-        EditText name=new EditText(this); name.setHint("Your Name"); name.setSingleLine(true);
-        EditText email=new EditText(this); email.setHint("Email"); email.setSingleLine(true);
-        email.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
-        EditText password=new EditText(this); password.setHint("Password (at least 8 characters)"); password.setSingleLine(true);
-        password.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        panel.addView(name); panel.addView(email); panel.addView(password);
-        new AlertDialog.Builder(this).setTitle("Create RAVIKO Account").setView(panel)
+        LinearLayout panel=column(); panel.setPadding(dp(12),dp(8),dp(12),dp(8));
+        EditText firstName=new EditText(this); firstName.setHint("First name"); firstName.setSingleLine(true);
+        EditText lastName=new EditText(this); lastName.setHint("Surname / Last name"); lastName.setSingleLine(true);
+        EditText mobile=new EditText(this); mobile.setHint("Mobile number (10 digits)"); mobile.setSingleLine(true); mobile.setInputType(android.text.InputType.TYPE_CLASS_PHONE);
+        EditText email=new EditText(this); email.setHint("Email address"); email.setSingleLine(true); email.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        EditText address=new EditText(this); address.setHint("Address (house, street, city, state, PIN)"); address.setMinLines(2); address.setMaxLines(3);
+        EditText password=new EditText(this); password.setHint("Password (at least 8 characters)"); password.setSingleLine(true); password.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        panel.addView(firstName); panel.addView(lastName); panel.addView(mobile); panel.addView(email); panel.addView(address); panel.addView(password);
+        ScrollView scroll=new ScrollView(this); scroll.addView(panel);
+        new AlertDialog.Builder(this).setTitle("Create Your RAVIKO Account").setView(scroll)
             .setNegativeButton("Cancel",null).setPositiveButton("Register",(d,w)->{
-                ApiClient.register(this,name.getText().toString().trim(),email.getText().toString().trim(),password.getText().toString(),new ApiClient.Callback(){
-                    public void onSuccess(JSONObject result){
-                        ApiClient.saveToken(MainActivity.this,result.optString("token",""));
-                        info("Account created and logged in."); showProfile();
-                    }
+                String phone=mobile.getText().toString().trim();
+                if(!phone.matches("[6-9][0-9]{9}")){ info("Enter a valid 10-digit Indian mobile number."); return; }
+                if(firstName.getText().toString().trim().isEmpty() || lastName.getText().toString().trim().isEmpty() || address.getText().toString().trim().isEmpty() || email.getText().toString().trim().isEmpty() || password.getText().toString().length()<8){ info("Please fill every field. Password must be at least 8 characters."); return; }
+                ApiClient.register(this,firstName.getText().toString().trim(),lastName.getText().toString().trim(),phone,address.getText().toString().trim(),email.getText().toString().trim(),password.getText().toString(),new ApiClient.Callback(){
+                    public void onSuccess(JSONObject result){ ApiClient.saveToken(MainActivity.this,result.optString("token","")); info("Account created and logged in."); showProfile(); }
                     public void onError(String message){ info("Registration failed: "+message); }
                 });
             }).show();
