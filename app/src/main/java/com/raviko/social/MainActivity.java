@@ -73,27 +73,45 @@ public class MainActivity extends Activity {
     }
 
     private void handleIncomingShare(Intent intent) {
-        if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) return;
+        if (intent == null) return;
+        String action = intent.getAction();
+        if (!Intent.ACTION_SEND.equals(action) && !Intent.ACTION_SEND_MULTIPLE.equals(action)) return;
         Uri shared = null;
-        try { shared = (Uri) intent.getParcelableExtra(Intent.EXTRA_STREAM); } catch (Exception ignored) { }
+        try {
+            if (Intent.ACTION_SEND_MULTIPLE.equals(action)) {
+                ArrayList<Uri> streams = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+                if (streams != null && !streams.isEmpty()) shared = streams.get(0);
+            } else {
+                shared = (Uri) intent.getParcelableExtra(Intent.EXTRA_STREAM);
+            }
+        } catch (Exception ignored) { }
         if (shared == null && intent.getClipData() != null && intent.getClipData().getItemCount() > 0) {
             shared = intent.getClipData().getItemAt(0).getUri();
         }
         String sharedText = intent.getStringExtra(Intent.EXTRA_TEXT);
-        String mime = shared == null ? intent.getType() : getContentResolver().getType(shared);
-        if (mime == null) mime = intent.getType();
+        String mime = intent.getType();
         if (shared != null) {
+            String resolvedMime = getContentResolver().getType(shared);
+            if (resolvedMime != null && !resolvedMime.trim().isEmpty()) mime = resolvedMime;
             try {
-                pendingType = mime != null && mime.startsWith("video/") ? "video" : "image";
+                if (mime == null || (!mime.startsWith("video/") && !mime.startsWith("image/"))) {
+                    String name = shared.getLastPathSegment();
+                    mime = name != null && name.toLowerCase(java.util.Locale.ROOT).matches(".*\\.(mp4|m4v|mov|webm|3gp)$")
+                            ? "video/mp4" : "image/jpeg";
+                }
+                pendingType = mime.startsWith("video/") ? "video" : "image";
                 pendingMedia = copyMediaIntoAppStorage(shared, mime);
                 composePost(sharedText == null ? "" : sharedText, pendingMedia, pendingType);
+                if (Intent.ACTION_SEND_MULTIPLE.equals(action)) info("Multiple items received; the first media item was added. You can add the others separately.");
             } catch (Exception ex) {
                 pendingMedia = null; pendingType = "";
                 info("RAVIKO could not import this shared media: " + ex.getMessage());
-                composePost(sharedText == null ? "" : sharedText, null, "");
+                if (sharedText != null && !sharedText.trim().isEmpty()) composePost(sharedText, null, "");
             }
         } else if (sharedText != null && !sharedText.trim().isEmpty()) {
             composePost(sharedText, null, "");
+        } else {
+            info("Facebook did not provide a video file to RAVIKO. Try sharing the video file from your phone gallery.");
         }
     }
 
