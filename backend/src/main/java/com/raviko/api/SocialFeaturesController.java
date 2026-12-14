@@ -98,7 +98,8 @@ public class SocialFeaturesController {
   if(!List.of("interested","going","not_going").contains(response)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid event response");
   Integer exists=db.queryForObject("SELECT COUNT(*) FROM events WHERE id=?",Integer.class,id);
   if(exists==null||exists==0) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Event not found");
-  db.update("MERGE INTO event_responses(event_id,user_id,response,updated_at) KEY(event_id,user_id) VALUES(?,?,?,?)",id,uid,response,LocalDateTime.now());
+  int changed=db.update("UPDATE event_responses SET response=?,updated_at=? WHERE event_id=? AND user_id=?",response,LocalDateTime.now(),id,uid);
+  if(changed==0) db.update("INSERT INTO event_responses(event_id,user_id,response,updated_at) VALUES(?,?,?,?)",id,uid,response,LocalDateTime.now());
   return Map.of("eventId",id,"response",response);
  }
  private LocalDateTime parse(String value){
