@@ -72,3 +72,13 @@ Set `RAVIKO_ADMIN_EMAIL` in the deployment environment to the exact email addres
 ## Not production-ready yet
 
 This is a development backend starter, not a deployed public service. H2 is volatile and not suitable for production persistence. Before public launch it still needs production database provisioning, HTTPS hosting, rate limiting, email verification, password reset, session lifecycle hardening, media object storage, moderation/reporting, privacy controls, backups, security review and end-to-end Android integration. Chat currently uses request/response APIs; realtime delivery and push notifications are not implemented.
+
+## Deploy to Render (single instance)
+
+The repository root contains `render.yaml`. In the Render dashboard choose **New → Blueprint**, connect this repository, and select the `fix/feed-video-fill` branch. Review the detected `raviko-api` service and its Starter plan plus 1 GB persistent disk before applying it; these resources may incur charges. Do not modify or replace any unrelated service.
+
+This initial Blueprint uses a file-backed H2 database and stores uploaded media under `/var/data/media` on the same persistent disk. It is intended for a single-instance pilot only. Keep the persistent disk attached; deleting it deletes the database and uploaded media. Back up the disk data before upgrades or migrations. Do not scale this service to multiple instances.
+
+After deployment, verify `https://YOUR-SERVICE.onrender.com/api/health` returns JSON with `status: ok` and `service: raviko-api`. Then configure that exact HTTPS base URL in the Android app under Profile → Server Settings. Test registration, login, text post, image/video upload, and media playback before inviting users.
+
+Before a public production launch, replace file-backed H2 with managed MySQL, move media to durable object storage, configure backups, add email verification/password recovery, rate limiting, monitoring and a security/privacy review. Never place database credentials or private tokens in Git.
