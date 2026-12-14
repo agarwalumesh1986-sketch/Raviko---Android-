@@ -50,9 +50,12 @@ public class MainActivity extends Activity {
 
     private static class Post {
         String body, media, type;
-        boolean liked;
+        boolean liked, saved;
         Post(String body, String media, String type, boolean liked) {
-            this.body = body; this.media = media; this.type = type; this.liked = liked;
+            this(body, media, type, liked, false);
+        }
+        Post(String body, String media, String type, boolean liked, boolean saved) {
+            this.body = body; this.media = media; this.type = type; this.liked = liked; this.saved = saved;
         }
     }
 
@@ -853,7 +856,23 @@ public class MainActivity extends Activity {
             LinearLayout identity=column(); identity.setPadding(9,0,0,0);
             identity.addView(label("RAVIKO Member",14,Color.rgb(28,48,72),true));
             identity.addView(label("Saved on this device",11,Color.rgb(125,137,151),false));
-            author.addView(identity); card.addView(author);
+            author.addView(identity);
+            TextView follow = label(prefs.getBoolean("follow_raviko_member", false) ? "Following ✓" : "+ Follow", 12,
+                    prefs.getBoolean("follow_raviko_member", false) ? Color.rgb(35,104,210) : Color.rgb(45,105,185), true);
+            follow.setGravity(android.view.Gravity.CENTER);
+            follow.setPadding(dp(10), dp(7), dp(10), dp(7));
+            follow.setBackground(panelShape(Color.rgb(239,246,255), 18));
+            follow.setOnClickListener(v -> {
+                boolean nowFollowing = !prefs.getBoolean("follow_raviko_member", false);
+                prefs.edit().putBoolean("follow_raviko_member", nowFollowing).apply();
+                follow.setText(nowFollowing ? "Following ✓" : "+ Follow");
+                info(nowFollowing ? "You are following this RAVIKO creator on this device." : "You unfollowed this RAVIKO creator on this device.");
+            });
+            LinearLayout.LayoutParams followParams = new LinearLayout.LayoutParams(-2, -2);
+            followParams.gravity = android.view.Gravity.CENTER_VERTICAL;
+            followParams.leftMargin = dp(8);
+            author.addView(follow, followParams);
+            card.addView(author);
             String facebookUrl = extractFacebookUrl(post.body);
             String displayBody = post.body == null ? "" : post.body;
             if (!facebookUrl.isEmpty()) displayBody = displayBody.replace(facebookUrl, "").trim();
@@ -886,6 +905,16 @@ public class MainActivity extends Activity {
             like.setOnClickListener(v -> { post.liked = !post.liked; like.setText(post.liked ? "♥ Liked" : "♡ Like"); savePosts(); });
             Button comment = actionButton("◯ Comment",Color.WHITE,Color.rgb(70,85,105));
             comment.setOnClickListener(v -> info("Comments will be available when an online server is connected."));
+            Button save = actionButton(post.saved ? "✓ Saved" : "☆ Save", post.saved ? Color.rgb(239,246,255) : Color.WHITE,
+                    post.saved ? Color.rgb(35,104,210) : Color.rgb(70,85,105));
+            save.setOnClickListener(v -> {
+                post.saved = !post.saved;
+                save.setText(post.saved ? "✓ Saved" : "☆ Save");
+                save.setBackgroundColor(post.saved ? Color.rgb(239,246,255) : Color.WHITE);
+                save.setTextColor(post.saved ? Color.rgb(35,104,210) : Color.rgb(70,85,105));
+                savePosts();
+                info(post.saved ? "Post saved to your RAVIKO collection." : "Post removed from your saved collection.");
+            });
             Button share = actionButton("↗ Share",Color.WHITE,Color.rgb(70,85,105));
             share.setOnClickListener(v -> {
                 if ("video".equals(post.type) && post.media != null && !post.media.isEmpty()) {
@@ -899,6 +928,7 @@ public class MainActivity extends Activity {
             });
             actions.addView(like,new LinearLayout.LayoutParams(0,-2,1));
             actions.addView(comment,new LinearLayout.LayoutParams(0,-2,1));
+            actions.addView(save,new LinearLayout.LayoutParams(0,-2,1));
             actions.addView(share,new LinearLayout.LayoutParams(0,-2,1));
             card.addView(actions); feed.addView(card,cp);
         }
@@ -982,7 +1012,7 @@ public class MainActivity extends Activity {
         try {
             for (Post p : posts) {
                 JSONObject o = new JSONObject();
-                o.put("body", p.body); o.put("media", p.media); o.put("type", p.type); o.put("liked", p.liked);
+                o.put("body", p.body); o.put("media", p.media); o.put("type", p.type); o.put("liked", p.liked); o.put("saved", p.saved);
                 array.put(o);
             }
             prefs.edit().putString("posts", array.toString()).apply();
@@ -994,7 +1024,7 @@ public class MainActivity extends Activity {
             JSONArray array = new JSONArray(raw);
             for (int i=0; i<array.length(); i++) {
                 JSONObject o = array.getJSONObject(i);
-                posts.add(new Post(o.optString("body"), o.optString("media"), o.optString("type"), o.optBoolean("liked")));
+                posts.add(new Post(o.optString("body"), o.optString("media"), o.optString("type"), o.optBoolean("liked"), o.optBoolean("saved")));
             }
         } catch (Exception ignored) { posts.clear(); }
     }
