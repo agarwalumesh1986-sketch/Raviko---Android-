@@ -223,3 +223,59 @@ CREATE TABLE IF NOT EXISTS post_daily_qualified_views (
  CONSTRAINT fk_qualified_view_user FOREIGN KEY(viewer_id) REFERENCES users(id)
 );
 CREATE INDEX IF NOT EXISTS idx_qualified_views_post_date ON post_daily_qualified_views(post_id,view_date);
+
+-- Interest-based discovery and moderated community groups.
+CREATE TABLE IF NOT EXISTS user_interests (
+ user_id BIGINT NOT NULL,
+ interest VARCHAR(60) NOT NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(user_id,interest),
+ CONSTRAINT fk_interest_user FOREIGN KEY(user_id) REFERENCES users(id)
+);
+CREATE TABLE IF NOT EXISTS post_topics (
+ post_id BIGINT NOT NULL,
+ topic VARCHAR(60) NOT NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(post_id,topic),
+ CONSTRAINT fk_topic_post FOREIGN KEY(post_id) REFERENCES posts(id)
+);
+CREATE INDEX IF NOT EXISTS idx_post_topics_topic ON post_topics(topic,post_id);
+CREATE TABLE IF NOT EXISTS communities (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ name VARCHAR(100) NOT NULL,
+ description VARCHAR(500) NOT NULL DEFAULT '',
+ topic VARCHAR(60) NOT NULL,
+ city VARCHAR(100) NOT NULL DEFAULT '',
+ created_by BIGINT NOT NULL,
+ visibility VARCHAR(16) NOT NULL DEFAULT 'public',
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ CONSTRAINT fk_community_creator FOREIGN KEY(created_by) REFERENCES users(id),
+ CONSTRAINT chk_community_visibility CHECK (visibility IN ('public','private'))
+);
+CREATE TABLE IF NOT EXISTS community_members (
+ community_id BIGINT NOT NULL,
+ user_id BIGINT NOT NULL,
+ role VARCHAR(16) NOT NULL DEFAULT 'member',
+ joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(community_id,user_id),
+ CONSTRAINT fk_community_member_group FOREIGN KEY(community_id) REFERENCES communities(id),
+ CONSTRAINT fk_community_member_user FOREIGN KEY(user_id) REFERENCES users(id),
+ CONSTRAINT chk_community_member_role CHECK (role IN ('owner','moderator','member'))
+);
+CREATE TABLE IF NOT EXISTS community_posts (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ community_id BIGINT NOT NULL,
+ user_id BIGINT NOT NULL,
+ body VARCHAR(2000) NOT NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ CONSTRAINT fk_community_post_group FOREIGN KEY(community_id) REFERENCES communities(id),
+ CONSTRAINT fk_community_post_user FOREIGN KEY(user_id) REFERENCES users(id)
+);
+CREATE TABLE IF NOT EXISTS creator_badges (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ user_id BIGINT NOT NULL,
+ badge_code VARCHAR(40) NOT NULL,
+ awarded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ UNIQUE(user_id,badge_code),
+ CONSTRAINT fk_creator_badge_user FOREIGN KEY(user_id) REFERENCES users(id)
+);
