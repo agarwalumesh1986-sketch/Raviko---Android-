@@ -61,13 +61,11 @@ public class StoriesController {
    LEFT JOIN media_assets ma ON ma.id=s.media_id
    LEFT JOIN profile_settings ps ON ps.user_id=s.user_id
    WHERE (s.expires_at IS NULL OR s.expires_at>?)
-    AND (s.user_id=? OR
-      (s.visibility='public' AND COALESCE(ps.visibility,'public')='public') OR
-      (s.visibility='followers' AND COALESCE(ps.visibility,'public')<>'private'
-       AND EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=? AND f.followed_id=s.user_id)
-       AND COALESCE(ps.visibility,'public')<>'followers' OR
-       s.visibility='followers' AND COALESCE(ps.visibility,'public')='followers'
-       AND EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=? AND f.followed_id=s.user_id)))
+    AND (s.user_id=? OR (
+      COALESCE(ps.visibility,'public')<>'private'
+      AND (COALESCE(ps.visibility,'public')='public' OR EXISTS(SELECT 1 FROM follows pf WHERE pf.follower_id=? AND pf.followed_id=s.user_id))
+      AND (s.visibility='public' OR (s.visibility='followers' AND EXISTS(SELECT 1 FROM follows sf WHERE sf.follower_id=? AND sf.followed_id=s.user_id)))
+    ))
     AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=? AND b.blocked_id=s.user_id) OR (b.blocker_id=s.user_id AND b.blocked_id=?))
    ORDER BY s.created_at DESC LIMIT 200
    """,LocalDateTime.now(),uid,uid,uid,uid,uid);
