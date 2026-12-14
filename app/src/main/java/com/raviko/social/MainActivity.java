@@ -1109,31 +1109,54 @@ public class MainActivity extends Activity {
     }
     private void showVideos() {
         base("RAVIKO Videos");
-        root.addView(label("Video Feed",20,blue,true));
-        Button create=new Button(this); create.setText("＋ Videos Posts Create");
-        create.setOnClickListener(v->composePost()); root.addView(create);
+        root.addView(label("Reels & Videos",20,blue,true));
+        Button create=actionButton("＋ Create Video Post",blue,Color.WHITE);
+        create.setOnClickListener(v->composePost());
+        root.addView(create,new LinearLayout.LayoutParams(-1,-2));
         ScrollView scroll=new ScrollView(this);
         LinearLayout list=column();
+        list.setPadding(dp(10),dp(8),dp(10),dp(8));
         int count=0;
         for(Post post:posts){
             if(!"video".equals(post.type)||post.media==null||post.media.isEmpty()) continue;
             count++;
-            LinearLayout card=column(); card.setBackgroundColor(Color.WHITE);
+            LinearLayout card=column();
+            card.setPadding(dp(10),dp(10),dp(10),dp(10));
+            card.setBackground(panelShape(Color.WHITE,16));
+            LinearLayout.LayoutParams cardParams=new LinearLayout.LayoutParams(-1,-2);
+            cardParams.bottomMargin=dp(12);
             card.addView(label("RAVIKO Member · Saved on this device",13,Color.DKGRAY,true));
-            if(post.body!=null&&!post.body.isEmpty()) card.addView(label(post.body,15,Color.BLACK,false));
-            android.widget.FrameLayout videoBox=new android.widget.FrameLayout(this);
-            videoBox.setBackgroundColor(Color.BLACK);
-            createVideoPlayer(Uri.parse(post.media),videoBox,false);
-            card.addView(videoBox,new LinearLayout.LayoutParams(-1,dp(260)));
-            Button share=new Button(this); share.setText("Share Video on WhatsApp");
+            if(post.body!=null&&!post.body.isEmpty())
+                card.addView(label(post.body,14,Color.BLACK,false));
+            android.widget.FrameLayout preview=new android.widget.FrameLayout(this);
+            preview.setBackgroundColor(Color.BLACK);
+            preview.setClipToOutline(true);
+            ImageView poster=new ImageView(this);
+            poster.setBackgroundColor(Color.BLACK);
+            poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            Bitmap thumbnail=getVideoThumbnail(Uri.parse(post.media));
+            if(thumbnail!=null) poster.setImageBitmap(thumbnail);
+            preview.addView(poster,new android.widget.FrameLayout.LayoutParams(-1,-1));
+            TextView play=centeredLabel("▶",34,Color.WHITE,true);
+            play.setBackground(panelShape(0xCC000000,50));
+            preview.addView(play,new android.widget.FrameLayout.LayoutParams(dp(68),dp(68),android.view.Gravity.CENTER));
+            preview.setOnClickListener(v->openFullscreenVideo(post));
+            play.setOnClickListener(v->openFullscreenVideo(post));
+            card.addView(preview,new LinearLayout.LayoutParams(-1,dp(300)));
+            TextView hint=label("Tap to watch full screen",12,Color.GRAY,false);
+            hint.setGravity(android.view.Gravity.CENTER);
+            card.addView(hint);
+            Button share=actionButton("Share Video",Color.rgb(235,241,249),Color.rgb(25,65,110));
             share.setOnClickListener(v->shareVideo(Uri.parse(post.media),post.body));
-            card.addView(share);
-            list.addView(card,new LinearLayout.LayoutParams(-1,-2));
-            View gap=new View(this); list.addView(gap,new LinearLayout.LayoutParams(1,10));
+            card.addView(share,new LinearLayout.LayoutParams(-1,-2));
+            list.addView(card,cardParams);
         }
         if(count==0) list.addView(label("No local videos yet. Choose a video from your gallery or record one to create a post.",15,Color.DKGRAY,false));
-        scroll.addView(list); root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1)); addNav();
+        scroll.addView(list);
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        addNav();
     }
+
     private void addProfileAction(LinearLayout list,String title,String detail,Runnable action) {
         LinearLayout card=column(); card.setPadding(14,10,14,10);
         card.setBackground(panelShape(Color.WHITE,16));
