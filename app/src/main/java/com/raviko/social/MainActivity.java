@@ -1258,27 +1258,54 @@ public class MainActivity extends Activity {
         if(ApiClient.getToken(this).isEmpty()){ info("Please log in to create a group."); return; }
         LinearLayout panel=column();
         EditText title=new EditText(this); title.setHint("Group Name");
-        EditText ids=new EditText(this); ids.setHint("Member IDs, separated by commas (e.g. 12,15)");
-        ids.setInputType(android.text.InputType.TYPE_CLASS_TEXT);
-        panel.addView(title); panel.addView(ids);
+        EditText query=new EditText(this); query.setSingleLine(true); query.setHint("Search members by name");
+        TextView selectedLabel=label("Selected members: none",13,Color.rgb(70,85,100),false);
+        ArrayList<Long> selectedIds=new ArrayList<>();
+        Button find=actionButton("Search & Select Members",Color.rgb(225,238,250),Color.rgb(25,75,130));
+        find.setOnClickListener(v->{
+            String q=query.getText().toString().trim();
+            if(q.length()<2){ info("Enter at least 2 letters to search members."); return; }
+            try{
+                String encoded=java.net.URLEncoder.encode(q,"UTF-8");
+                ApiClient.request(this,"GET","/api/users/search?q="+encoded+"&limit=20",null,true,new ApiClient.Callback(){
+                    public void onSuccess(JSONObject result){
+                        JSONArray rows=result.optJSONArray("items");
+                        if(rows==null||rows.length()==0){ info("No members found."); return; }
+                        ArrayList<JSONObject> people=new ArrayList<>();
+                        ArrayList<String> names=new ArrayList<>();
+                        boolean[] checked=new boolean[rows.length()];
+                        for(int i=0;i<rows.length();i++){
+                            JSONObject person=rows.optJSONObject(i); if(person==null) continue;
+                            people.add(person); long id=person.optLong("id");
+                            names.add(person.optString("name","RAVIKO Member")+"  ·  ID "+id);
+                            checked[i]=selectedIds.contains(id);
+                        }
+                        new AlertDialog.Builder(MainActivity.this).setTitle("Choose group members")
+                            .setMultiChoiceItems(names.toArray(new String[0]),checked,(dlg,which,isChecked)->{
+                                long id=people.get(which).optLong("id");
+                                if(isChecked){ if(!selectedIds.contains(id)) selectedIds.add(id); }
+                                else selectedIds.remove(id);
+                            }).setPositiveButton("Done",(dlg,w)->selectedLabel.setText("Selected members: "+selectedIds.size()))
+                            .setNegativeButton("Cancel",null).show();
+                    }
+                    public void onError(String error){ info("Member search failed: "+error); }
+                });
+            }catch(Exception e){ info("Could not search members."); }
+        });
+        panel.addView(title); panel.addView(query); panel.addView(find); panel.addView(selectedLabel);
         new AlertDialog.Builder(this).setTitle("New Group Chat").setView(panel)
             .setNegativeButton("Cancel",null).setPositiveButton("Create",(d,w)->{
-                try {
-                    JSONArray members=new JSONArray();
-                    for(String part:ids.getText().toString().split(",")){
-                        String value=part.trim(); if(!value.isEmpty()) members.put(Long.parseLong(value));
-                    }
-                    if(members.length()<2){ info("Enter at least two other member IDs for the group."); return; }
-                    JSONObject payload=new JSONObject(); payload.put("memberIds",members);
-                    payload.put("title",title.getText().toString().trim());
+                if(selectedIds.size()<2){ info("Select at least two other members."); return; }
+                try{
+                    JSONArray members=new JSONArray(); for(Long id:selectedIds) members.put(id);
+                    JSONObject payload=new JSONObject(); payload.put("memberIds",members); payload.put("title",title.getText().toString().trim());
                     ApiClient.request(this,"POST","/api/chats",payload,true,new ApiClient.Callback(){
                         public void onSuccess(JSONObject result){ info("Group chat created."); openChat(result.optLong("id"),result.optString("title","RAVIKO Group")); }
                         public void onError(String error){ info("Could not create group: "+error); }
                     });
-                } catch(Exception e){ info("Enter valid member IDs, e.g. 12,15"); }
+                }catch(Exception e){ info("Could not create group."); }
             }).show();
     }
-
     private void loadBlockedMembers() {
         if(ApiClient.getToken(this).isEmpty()){ info("Please log in to view blocked members."); return; }
         ApiClient.request(this,"GET","/api/users/blocked",null,true,new ApiClient.Callback(){
