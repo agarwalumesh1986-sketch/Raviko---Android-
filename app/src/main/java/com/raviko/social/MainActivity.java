@@ -729,11 +729,13 @@ public class MainActivity extends Activity {
             identity.addView(label("RAVIKO Member",14,Color.rgb(28,48,72),true));
             identity.addView(label("Saved on this device",11,Color.rgb(125,137,151),false));
             author.addView(identity); card.addView(author);
-            if (post.body != null && !post.body.isEmpty()) {
-                TextView body=label(post.body,16,Color.rgb(35,45,58),false);
+            String facebookUrl = extractFacebookUrl(post.body);
+            String displayBody = post.body == null ? "" : post.body;
+            if (!facebookUrl.isEmpty()) displayBody = displayBody.replace(facebookUrl, "").trim();
+            if (!displayBody.isEmpty()) {
+                TextView body=label(displayBody,16,Color.rgb(35,45,58),false);
                 body.setPadding(3,12,3,12); card.addView(body);
             }
-            String facebookUrl = extractFacebookUrl(post.body);
             if (facebookUrl.isEmpty() && post.media != null && !post.media.isEmpty()) {
                 Uri mediaUri = Uri.parse(post.media);
                 if ("video".equals(post.type)) {
