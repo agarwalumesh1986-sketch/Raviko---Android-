@@ -255,7 +255,7 @@ public class MainActivity extends Activity {
         View separator=new View(this);separator.setBackgroundColor(Color.rgb(226,228,232));
         content.addView(separator,new LinearLayout.LayoutParams(-1,dp(7)));
 
-        // Stories strip (story publishing is not yet enabled)
+        // Stories strip (publish a photo or video moment)
         LinearLayout storySection=column();
         storySection.setPadding(0,dp(10),0,dp(10));
         storySection.setBackgroundColor(Color.WHITE);
@@ -1624,12 +1624,32 @@ public class MainActivity extends Activity {
         public void onSuccess(JSONObject result){
           JSONArray rows=result.optJSONArray("items");LinearLayout list=column();list.setPadding(12,10,12,10);
           if(rows==null||rows.length()==0)list.addView(label("No Reels yet. Publish a video post to see it here.",14,Color.GRAY,false));
-          else for(int i=0;i<rows.length();i++){JSONObject p=rows.optJSONObject(i);if(p==null)continue;list.addView(label(p.optString("name","RAVIKO Member")+" · "+p.optString("body",""),15,Color.rgb(30,50,75),true));list.addView(label("Video media ID: "+p.optString("mediaId",""),11,Color.GRAY,false));}
+          else for(int i=0;i<rows.length();i++){JSONObject p=rows.optJSONObject(i);if(p==null)continue;String mediaId=p.optString("mediaId","");list.addView(label(p.optString("name","RAVIKO Member")+" · "+p.optString("body",""),15,Color.rgb(30,50,75),true));if(!mediaId.isEmpty()){Button play=actionButton("▶ Play Reel",Color.rgb(20,157,148),Color.WHITE);play.setOnClickListener(v->playReel(mediaId));list.addView(play);}list.addView(label(p.optString("likeCount","0")+" likes · "+p.optString("commentCount","0")+" comments",11,Color.GRAY,false));}
           ScrollView sc=new ScrollView(MainActivity.this);sc.addView(list);new AlertDialog.Builder(MainActivity.this).setTitle("RAVIKO Reels").setView(sc).setPositiveButton("Close",null).show();
         }
         public void onError(String e){info("Could not load Reels: "+e);}
       });
     }
+    private void playReel(String mediaId){
+      ApiClient.downloadMedia(this,mediaId,new ApiClient.MediaFileCallback(){
+        public void onSuccess(File file){
+          ExoPlayer player=new ExoPlayer.Builder(MainActivity.this).build();
+          activePlayers.add(player);
+          PlayerView view=new PlayerView(MainActivity.this);
+          view.setPlayer(player);
+          view.setUseController(true);
+          view.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(320)));
+          player.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)));
+          player.prepare();player.play();
+          new AlertDialog.Builder(MainActivity.this).setTitle("RAVIKO Reel").setView(view).setOnDismissListener(d->{player.release();activePlayers.remove(player);file.delete();}).setPositiveButton("Close",(d,w)->{}).show();
+        }
+        public void onError(String error){info("Reel could not play: "+error);}
+      });
+    }
+    private void respondToEvent(long eventId,String response){
+      try{JSONObject body=new JSONObject();body.put("response",response);ApiClient.request(this,"PUT","/api/events/"+eventId+"/response",body,true,new ApiClient.Callback(){public void onSuccess(JSONObject r){info("Event response saved: "+response);loadEvents();}public void onError(String e){info("Could not save response: "+e);}});}catch(Exception e){info("Could not prepare response.");}
+    }
+
     private void loadMarketplace(){
       if(!requireOnline())return;
       ApiClient.request(this,"GET","/api/marketplace/listings?page=0&size=30",null,true,new ApiClient.Callback(){
@@ -1655,7 +1675,7 @@ public class MainActivity extends Activity {
       ApiClient.request(this,"GET","/api/events?page=0&size=30",null,true,new ApiClient.Callback(){
         public void onSuccess(JSONObject result){JSONArray rows=result.optJSONArray("items");LinearLayout list=column();list.setPadding(12,10,12,10);Button add=actionButton("＋ Create Event",Color.rgb(20,157,148),Color.WHITE);add.setOnClickListener(v->createEvent());list.addView(add);
           if(rows==null||rows.length()==0)list.addView(label("No upcoming events.",14,Color.GRAY,false));
-          else for(int i=0;i<rows.length();i++){JSONObject e=rows.optJSONObject(i);if(e==null)continue;list.addView(label(e.optString("title","Event"),16,Color.rgb(30,50,75),true));list.addView(label(e.optString("location","")+" · "+e.optString("startsAt",""),12,Color.GRAY,false));}
+          else for(int i=0;i<rows.length();i++){JSONObject e=rows.optJSONObject(i);if(e==null)continue;long eventId=e.optLong("id");list.addView(label(e.optString("title","Event"),16,Color.rgb(30,50,75),true));list.addView(label(e.optString("location","")+" · "+e.optString("startsAt",""),12,Color.GRAY,false));list.addView(label(e.optString("goingCount","0")+" going · Your response: "+e.optString("myResponse","none"),11,Color.GRAY,false));LinearLayout responses=new LinearLayout(MainActivity.this);for(String choice:new String[]{"going","interested","not_going"}){Button answer=actionButton(choice.equals("not_going")?"Can't go":choice.equals("going")?"Going":"Interested",Color.rgb(224,246,243),Color.rgb(20,125,118));answer.setOnClickListener(v->respondToEvent(eventId,choice));responses.addView(answer,new LinearLayout.LayoutParams(0,dp(44),1));}list.addView(responses);}
           ScrollView sc=new ScrollView(MainActivity.this);sc.addView(list);new AlertDialog.Builder(MainActivity.this).setTitle("Events").setView(sc).setPositiveButton("Close",null).show();}
         public void onError(String e){info("Could not load Events: "+e);}
       });
