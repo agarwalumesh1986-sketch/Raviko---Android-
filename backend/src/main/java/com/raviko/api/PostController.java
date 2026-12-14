@@ -10,6 +10,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.LinkedHashMap;
 
 @RestController
 @RequestMapping("/api/posts")
@@ -85,7 +86,7 @@ public class PostController {
   if(term.length()<2) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Search needs at least 2 characters");
   int safeLimit=Math.max(1,Math.min(limit,50));
   String pattern="%"+term+"%";
-  return db.queryForList("""
+  List<Map<String,Object>> rows=db.queryForList("""
    SELECT p.id,p.user_id AS userId,u.name,p.body,p.created_at AS createdAt,
     (SELECT COUNT(*) FROM post_reactions r WHERE r.post_id=p.id) AS likeCount,
     (SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id) AS commentCount,
@@ -98,6 +99,21 @@ public class PostController {
     AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=? AND b.blocked_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_id=?))
    ORDER BY p.created_at DESC,p.id DESC LIMIT ?
    """,pattern,viewer,viewer,viewer,viewer,safeLimit);
+  List<Map<String,Object>> result=new java.util.ArrayList<>();
+  for(Map<String,Object> row:rows){
+   Map<String,Object> item=new LinkedHashMap<>();
+   row.forEach((key,value)->{
+    String normalized=switch(key.toUpperCase(java.util.Locale.ROOT)){
+     case "USERID" -> "userId"; case "CREATEDAT" -> "createdAt";
+     case "LIKECOUNT" -> "likeCount"; case "COMMENTCOUNT" -> "commentCount";
+     case "MEDIAID" -> "mediaId"; case "MEDIATYPE" -> "mediaType";
+     default -> key.toLowerCase(java.util.Locale.ROOT);
+    };
+    item.put(normalized,value);
+   });
+   result.add(item);
+  }
+  return result;
  }
  public record UpdatePost(@jakarta.validation.constraints.NotBlank @Size(max=5000) String body) {}
  @PatchMapping("/{postId}")
