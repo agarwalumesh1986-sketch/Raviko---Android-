@@ -120,13 +120,13 @@ public class DiscoveryCommunityController {
     }
 
     @GetMapping("/communities/{id}/posts")
-    public List<Map<String,Object>> communityPosts(@PathVariable long id,HttpServletRequest req) {
+    public Map<String,Object> communityPosts(@PathVariable long id,HttpServletRequest req) {
         long uid=me(req);
         Integer member=db.queryForObject("SELECT COUNT(*) FROM community_members WHERE community_id=? AND user_id=?",Integer.class,id,uid);
         String visibility=db.query("SELECT visibility FROM communities WHERE id=?",(rs,n)->rs.getString(1),id)
                 .stream().findFirst().orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND));
         if("private".equals(visibility)&&(member==null||member==0)) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        return db.queryForList("SELECT p.id,p.user_id AS userId,u.name,p.body,p.created_at AS createdAt FROM community_posts p JOIN users u ON u.id=p.user_id WHERE p.community_id=? ORDER BY p.created_at DESC LIMIT 100",id);
+        return Map.of("items",db.queryForList("SELECT p.id,p.user_id AS userId,u.name,p.body,p.created_at AS createdAt FROM community_posts p JOIN users u ON u.id=p.user_id WHERE p.community_id=? ORDER BY p.created_at DESC LIMIT 100",id));
     }
 
     public record CommunityPost(@NotBlank @Size(max=2000) String body) {}
