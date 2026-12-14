@@ -879,15 +879,20 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams moreParams = new LinearLayout.LayoutParams(dp(42), dp(42));
             moreParams.gravity = android.view.Gravity.CENTER_VERTICAL;
             moreParams.leftMargin = dp(6);
-            more.setOnClickListener(v -> showPostOptions(post, more));
+            more.setOnClickListener(v -> showPostOptions(post, more, postBodyView));
             author.addView(more, moreParams);
             card.addView(author);
             String facebookUrl = extractFacebookUrl(post.body);
             String displayBody = post.body == null ? "" : post.body;
             if (!facebookUrl.isEmpty()) displayBody = displayBody.replace(facebookUrl, "").trim();
+            TextView postBodyView = null;
             if (!displayBody.isEmpty()) {
-                TextView body=label(displayBody,16,Color.rgb(35,45,58),false);
-                body.setPadding(3,12,3,12); card.addView(body);
+                postBodyView=label(displayBody,16,Color.rgb(35,45,58),false);
+                postBodyView.setPadding(3,12,3,12);
+                postBodyView.setMaxLines(3);
+                postBodyView.setOnClickListener(v -> postBodyView.setMaxLines(
+                        postBodyView.getMaxLines() == 3 ? Integer.MAX_VALUE : 3));
+                card.addView(postBodyView);
             }
             if (facebookUrl.isEmpty() && post.media != null && !post.media.isEmpty()) {
                 Uri mediaUri = Uri.parse(post.media);
@@ -942,7 +947,7 @@ public class MainActivity extends Activity {
             card.addView(actions); feed.addView(card,cp);
         }
     }
-    private void showPostOptions(Post post, View anchorView) {
+    private void showPostOptions(Post post, View anchorView, TextView postBodyView) {
         String[] options = {
                 "Show more / Show less",
                 post.saved ? "Remove from saved collection" : "Save to my collection",
@@ -953,7 +958,12 @@ public class MainActivity extends Activity {
                 .setTitle("RAVIKO post tools")
                 .setItems(options, (dialog, which) -> {
                     if (which == 0) {
-                        info("Tap the post text to open the full post. Long text is available in the post details.");
+                        if (postBodyView != null) {
+                            postBodyView.setMaxLines(postBodyView.getMaxLines() == 3
+                                    ? Integer.MAX_VALUE : 3);
+                        } else {
+                            info("This post has no long text to expand.");
+                        }
                     } else if (which == 1) {
                         post.saved = !post.saved;
                         savePosts();
