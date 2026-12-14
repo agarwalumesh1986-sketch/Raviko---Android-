@@ -349,7 +349,7 @@ public class MainActivity extends Activity {
                 if(index==0) showHome();
                 else if(index==1) showVideos();
                 else if(index==2) searchPeople();
-                else if(index==3) showProfile();
+                else if(index==3) loadNotifications();
                 else showProfile();
             });
             tabs.addView(tab,new LinearLayout.LayoutParams(0,dp(58),1));
