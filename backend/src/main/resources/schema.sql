@@ -223,3 +223,19 @@ CREATE TABLE IF NOT EXISTS post_daily_qualified_views (
  CONSTRAINT fk_qualified_view_user FOREIGN KEY(viewer_id) REFERENCES users(id)
 );
 CREATE INDEX IF NOT EXISTS idx_qualified_views_post_date ON post_daily_qualified_views(post_id,view_date);
+
+
+CREATE TABLE IF NOT EXISTS stories (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ user_id BIGINT NOT NULL,
+ media_id VARCHAR(36),
+ caption VARCHAR(500) NOT NULL DEFAULT '',
+ visibility VARCHAR(20) NOT NULL DEFAULT 'public',
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ expires_at TIMESTAMP,
+ CONSTRAINT fk_story_user FOREIGN KEY(user_id) REFERENCES users(id),
+ CONSTRAINT fk_story_media FOREIGN KEY(media_id) REFERENCES media_assets(id),
+ CONSTRAINT chk_story_visibility CHECK (visibility IN ('public','followers','private'))
+);
+CREATE INDEX IF NOT EXISTS idx_stories_feed ON stories(visibility,created_at);
+CREATE INDEX IF NOT EXISTS idx_stories_user ON stories(user_id,created_at);
