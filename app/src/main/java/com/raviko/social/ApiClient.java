@@ -206,6 +206,29 @@ public final class ApiClient {
         });
     }
 
+
+    public static void createStory(Context context, String caption, String mediaId, String visibility, Callback callback) {
+        JSONObject body = new JSONObject();
+        try {
+            body.put("caption", caption == null ? "" : caption);
+            if (mediaId != null && !mediaId.isEmpty()) body.put("mediaId", mediaId);
+            if (visibility != null && !visibility.isEmpty()) body.put("visibility", visibility);
+        } catch (Exception e) { deliverError(callback, "Could not prepare story."); return; }
+        request(context, "POST", "/api/stories", body, true, callback);
+    }
+
+    public static void loadStories(Context context, Callback callback) {
+        request(context, "GET", "/api/stories", null, true, callback);
+    }
+
+    public static void loadMyStories(Context context, Callback callback) {
+        request(context, "GET", "/api/stories/mine", null, true, callback);
+    }
+
+    public static void deleteStory(Context context, long storyId, Callback callback) {
+        request(context, "DELETE", "/api/stories/" + storyId, null, true, callback);
+    }
+
     public static void request(Context context, String method, String path, JSONObject body,
                                boolean authenticated, Callback callback) {
         String base = getBaseUrl(context);
