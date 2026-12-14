@@ -21,6 +21,11 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.view.View;
 import android.widget.*;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.CookieManager;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.Player;
 import androidx.media3.exoplayer.ExoPlayer;
@@ -55,11 +60,81 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         prefs = getSharedPreferences("raviko_local", MODE_PRIVATE);
         loadPosts();
+        handleIncomingShare(getIntent());
         if (posts.isEmpty()) {
             posts.add(new Post("Welcome to RAVIKO! Share your first post.", "", "", false));
             savePosts();
         }
         showHome();
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (handleIncomingShare(intent)) showHome();
+    }
+
+    private boolean handleIncomingShare(Intent intent) {
+        if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) return false;
+        String shared = intent.getStringExtra(Intent.EXTRA_TEXT);
+        if (shared == null || shared.trim().isEmpty()) return false;
+        shared = shared.trim();
+        if (extractFacebookUrl(shared).isEmpty()) {
+            posts.add(0, new Post(shared, "", "", false));
+        } else {
+            boolean duplicate = false;
+            for (Post post : posts) if (shared.equals(post.body)) { duplicate = true; break; }
+            if (!duplicate) posts.add(0, new Post(shared, "", "", false));
+        }
+        savePosts();
+        return true;
+    }
+
+    private String extractFacebookUrl(String text) {
+        if (text == null) return "";
+        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile(
+                "https?://(?:www\\.|m\\.)?facebook\\.com/[^\\s<>]+",
+                java.util.regex.Pattern.CASE_INSENSITIVE).matcher(text);
+        if (!matcher.find()) return "";
+        String url = matcher.group();
+        while (url.endsWith(".") || url.endsWith(",") || url.endsWith(")") || url.endsWith("]"))
+            url = url.substring(0, url.length() - 1);
+        return url;
+    }
+
+    private void addFacebookVideoPreview(LinearLayout card, String facebookUrl) {
+        TextView heading = label("Facebook video preview", 13, Color.rgb(70, 85, 105), true);
+        heading.setPadding(3, 8, 3, 4);
+        card.addView(heading);
+        WebView web = new WebView(this);
+        web.setBackgroundColor(Color.BLACK);
+        web.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        WebSettings settings = web.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setMediaPlaybackRequiresUserGesture(true);
+        settings.setLoadWithOverviewMode(true);
+        settings.setUseWideViewPort(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
+        web.setWebChromeClient(new WebChromeClient());
+        web.setWebViewClient(new WebViewClient());
+        String embedUrl = "https://www.facebook.com/plugins/video.php?href="
+                + Uri.encode(facebookUrl) + "&show_text=0&width=560";
+        String html = "<!doctype html><html><head><meta name=\\\"viewport\\\" content=\\\"width=device-width,initial-scale=1\\\"></head>"
+                + "<body style=\\\"margin:0;background:#000;display:flex;justify-content:center;align-items:center;min-height:100vh\\\">"
+                + "<iframe src=\\\"" + embedUrl + "\\\" width=\\\"100%\\\" height=\\\"240\\\" style=\\\"border:0;overflow:hidden\\\" "
+                + "scrolling=\\\"no\\\" frameborder=\\\"0\\\" allow=\\\"autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share\\\" allowfullscreen=\\\"true\\\"></iframe>"
+                + "</body></html>";
+        web.loadDataWithBaseURL("https://www.facebook.com/", html, "text/html", "UTF-8", null);
+        card.addView(web, new LinearLayout.LayoutParams(-1, dp(250)));
+        Button open = actionButton("Open video in Facebook", Color.rgb(35, 104, 210), Color.WHITE);
+        open.setOnClickListener(v -> {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(facebookUrl))); }
+            catch (Exception ex) { info("Facebook link could not be opened."); }
+        });
+        card.addView(open, new LinearLayout.LayoutParams(-1, -2));
+        card.addView(label("Note: Facebook only allows previews of public videos. Private or login-required videos open in Facebook.",
+                11, Color.GRAY, false));
     }
 
     private TextView label(String value, int size, int color, boolean bold) {
@@ -658,7 +733,8 @@ public class MainActivity extends Activity {
                 TextView body=label(post.body,16,Color.rgb(35,45,58),false);
                 body.setPadding(3,12,3,12); card.addView(body);
             }
-            if (post.media != null && !post.media.isEmpty()) {
+            String facebookUrl = extractFacebookUrl(post.body);
+            if (facebookUrl.isEmpty() && post.media != null && !post.media.isEmpty()) {
                 Uri mediaUri = Uri.parse(post.media);
                 if ("video".equals(post.type)) {
                     android.widget.FrameLayout videoFrame=new android.widget.FrameLayout(this);
@@ -673,6 +749,8 @@ public class MainActivity extends Activity {
                     image.setScaleType(ImageView.ScaleType.CENTER_CROP);
                     card.addView(image, new LinearLayout.LayoutParams(-1, 420));
                 }
+            } else if (!facebookUrl.isEmpty()) {
+                addFacebookVideoPreview(card, facebookUrl);
             }
             View divider=new View(this); divider.setBackgroundColor(Color.rgb(235,239,244));
             LinearLayout.LayoutParams dp=new LinearLayout.LayoutParams(-1,1); dp.topMargin=8; dp.bottomMargin=5; card.addView(divider,dp);
