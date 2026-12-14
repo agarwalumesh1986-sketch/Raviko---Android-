@@ -1538,7 +1538,7 @@ public class MainActivity extends Activity {
                         public void onError(String message) { loading.setText("Video unavailable: "+message); }
                     });
                     list.addView(card,new LinearLayout.LayoutParams(-1,-2));
-                    View gap=new View(this); list.addView(gap,new LinearLayout.LayoutParams(1,dp(8)));
+                    View gap=new View(MainActivity.this); list.addView(gap,new LinearLayout.LayoutParams(1,dp(8)));
                 }
                 onlineStatus.setText(onlineCount==0?"No online videos yet.":"Showing "+onlineCount+" online videos.");
             }
