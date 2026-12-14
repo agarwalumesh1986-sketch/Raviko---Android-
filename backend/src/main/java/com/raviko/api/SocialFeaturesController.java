@@ -102,7 +102,23 @@ public class SocialFeaturesController {
   if(changed==0) db.update("INSERT INTO event_responses(event_id,user_id,response,updated_at) VALUES(?,?,?,?)",id,uid,response,LocalDateTime.now());
   return Map.of("eventId",id,"response",response);
  }
- private LocalDateTime parse(String value){
+
+ @GetMapping("/reels")
+ public List<Map<String,Object>> reels(@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size,HttpServletRequest http){
+  long uid=me(http); int limit=Math.max(1,Math.min(size,30)),offset=Math.max(0,Math.min(page,10000))*limit;
+  return db.queryForList("SELECT p.id,p.user_id AS userId,u.name,p.body,p.created_at AS createdAt,ma.id AS mediaId,ma.content_type AS mediaType,(SELECT COUNT(*) FROM post_reactions r WHERE r.post_id=p.id) AS likeCount,(SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id) AS commentCount FROM posts p JOIN users u ON u.id=p.user_id JOIN post_media pm ON pm.post_id=p.id JOIN media_assets ma ON ma.id=pm.media_id LEFT JOIN profile_settings ps ON ps.user_id=p.user_id WHERE ma.content_type LIKE 'video/%' AND (p.user_id=? OR COALESCE(ps.visibility,'public')='public' OR (COALESCE(ps.visibility,'public')='followers' AND EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=? AND f.followed_id=p.user_id))) AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=? AND b.blocked_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_id=?)) ORDER BY p.created_at DESC LIMIT ? OFFSET ?",uid,uid,uid,uid,limit,offset);
+ }
+ @GetMapping("/search")
+ public Map<String,Object> searchAll(@RequestParam String q,@RequestParam(defaultValue="10") int limit,HttpServletRequest http){
+  long uid=me(http); String term=q==null?"":q.trim();
+  if(term.length()<2) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Search needs at least 2 characters");
+  int safe=Math.max(1,Math.min(limit,20)); String like="%"+term+"%";
+  List<Map<String,Object>> people=db.queryForList("SELECT id,name FROM users WHERE id<>? AND LOWER(name) LIKE LOWER(?) AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=? AND b.blocked_id=users.id) OR (b.blocker_id=users.id AND b.blocked_id=?)) ORDER BY name LIMIT ?",uid,like,uid,uid,safe);
+  List<Map<String,Object>> posts=db.queryForList("SELECT p.id,p.user_id AS userId,u.name,p.body,p.created_at AS createdAt FROM posts p JOIN users u ON u.id=p.user_id LEFT JOIN profile_settings ps ON ps.user_id=p.user_id WHERE LOWER(p.body) LIKE LOWER(?) AND (p.user_id=? OR COALESCE(ps.visibility,'public')='public') AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=? AND b.blocked_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_id=?)) ORDER BY p.created_at DESC LIMIT ?",like,uid,uid,uid,safe);
+  List<Map<String,Object>> listings=db.queryForList("SELECT id,title,price_minor AS priceMinor,category,city FROM marketplace_listings WHERE status='active' AND (LOWER(title) LIKE LOWER(?) OR LOWER(description) LIKE LOWER(?)) ORDER BY created_at DESC LIMIT ?",like,like,safe);
+  return Map.of("people",people,"posts",posts,"marketplace",listings);
+ }
+\n private LocalDateTime parse(String value){
   try{return LocalDateTime.parse(value);}catch(Exception ex){throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Use ISO local date-time, e.g. 2026-12-20T18:00:00");}
  }
 }
