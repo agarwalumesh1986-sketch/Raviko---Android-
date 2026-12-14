@@ -930,6 +930,7 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) { posts.clear(); }
     }
     private void showVideos() {
+        if(!ApiClient.getToken(this).isEmpty() && !ApiClient.getBaseUrl(this).isEmpty()){ loadReels(); return; }
         base("RAVIKO Videos");
         root.addView(label("Video Feed",20,blue,true));
         Button create=new Button(this); create.setText("＋ Videos Posts Create");
@@ -1655,7 +1656,7 @@ public class MainActivity extends Activity {
         public void onSuccess(JSONObject result){JSONArray rows=result.optJSONArray("items");LinearLayout list=column();list.setPadding(12,10,12,10);Button add=actionButton("＋ Create Event",Color.rgb(20,157,148),Color.WHITE);add.setOnClickListener(v->createEvent());list.addView(add);
           if(rows==null||rows.length()==0)list.addView(label("No upcoming events.",14,Color.GRAY,false));
           else for(int i=0;i<rows.length();i++){JSONObject e=rows.optJSONObject(i);if(e==null)continue;list.addView(label(e.optString("title","Event"),16,Color.rgb(30,50,75),true));list.addView(label(e.optString("location","")+" · "+e.optString("startsAt",""),12,Color.GRAY,false));}
-          ScrollView sc=new ScrollView(MainActivity.this);sc.addView(list);new AlertDialog.Builder(this).setTitle("Events").setView(sc).setPositiveButton("Close",null).show();}
+          ScrollView sc=new ScrollView(MainActivity.this);sc.addView(list);new AlertDialog.Builder(MainActivity.this).setTitle("Events").setView(sc).setPositiveButton("Close",null).show();}
         public void onError(String e){info("Could not load Events: "+e);}
       });
     }
