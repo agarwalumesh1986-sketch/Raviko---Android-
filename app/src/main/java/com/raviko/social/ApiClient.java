@@ -93,17 +93,15 @@ public final class ApiClient {
         request(context, "GET", "/api/health", null, false, callback);
     }
 
-    public static void register(Context context, String name, String email,
+    public static void register(Context context, String firstName, String lastName,
+                                String mobile, String address, String email,
                                 String password, Callback callback) {
         JSONObject body = new JSONObject();
         try {
-            body.put("name", name);
-            body.put("email", email);
-            body.put("password", password);
-        } catch (Exception e) {
-            deliverError(callback, "Could not prepare registration data.");
-            return;
-        }
+            body.put("firstName", firstName); body.put("lastName", lastName);
+            body.put("mobile", mobile); body.put("address", address);
+            body.put("email", email); body.put("password", password);
+        } catch (Exception e) { deliverError(callback, "Could not prepare registration data."); return; }
         request(context, "POST", "/api/auth/register", body, false, callback);
     }
 
