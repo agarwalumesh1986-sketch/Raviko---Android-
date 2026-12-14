@@ -66,7 +66,7 @@ public class PostController {
   long viewer=userId(request);
   int safePage=Math.max(0,Math.min(page,10000)), safeSize=Math.max(1,Math.min(size,50));
   String sql="SELECT p.id,p.user_id AS userId,u.name,p.body,p.created_at AS createdAt,"+
-   "(SELECT COUNT(*) FROM post_reactions r WHERE r.post_id=p.id) AS likeCount,"+
+   "(SELECT COUNT(*) FROM post_reactions r WHERE r.post_id=p.id AND r.reaction='like') AS likeCount,(SELECT COUNT(*) FROM post_reactions r WHERE r.post_id=p.id AND r.reaction='dislike') AS dislikeCount,(SELECT r.reaction FROM post_reactions r WHERE r.post_id=p.id AND r.user_id=?) AS viewerReaction,"+
    "(SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id) AS commentCount,"+
    "(SELECT COUNT(*) FROM post_daily_views v WHERE v.post_id=p.id) AS viewsCount,"+
    "(SELECT pm.media_id FROM post_media pm WHERE pm.post_id=p.id LIMIT 1) AS mediaId,"+
@@ -76,7 +76,7 @@ public class PostController {
    "(COALESCE(ps.visibility,'public')='followers' AND EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=? AND f.followed_id=p.user_id))) "+
    "AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=? AND b.blocked_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_id=?)) "+
    "ORDER BY p.created_at DESC,p.id DESC LIMIT ? OFFSET ?";
-  return db.queryForList(sql,viewer,viewer,viewer,viewer,safeSize,safePage*safeSize);
+  return db.queryForList(sql,viewer,viewer,viewer,viewer,viewer,safeSize,safePage*safeSize);
  }
  public record UpdatePost(@jakarta.validation.constraints.NotBlank @Size(max=5000) String body) {}
  @PatchMapping("/{postId}")
@@ -125,6 +125,29 @@ public class PostController {
   if(counted) db.update("INSERT INTO post_daily_views(post_id,viewer_id,view_date) VALUES(?,?,?)",postId,viewer,today);
   Integer total=db.queryForObject("SELECT COUNT(*) FROM post_daily_views WHERE post_id=?",Integer.class,postId);
   return Map.of("postId",postId,"counted",counted,"viewsCount",total==null?0:total,"viewType","unique_viewer_per_day");
+ }
+ public record ReactionRequest(@NotBlank String reaction) {}
+ @PostMapping("/{postId}/reaction")
+ public Map<String,Object> setReaction(@PathVariable long postId,@Valid @RequestBody ReactionRequest body,HttpServletRequest request) {
+  long uid=userId(request); ensurePost(postId);
+  Long owner=db.queryForObject("SELECT user_id FROM posts WHERE id=?",Long.class,postId);
+  ensureCanViewPosts(owner,request);
+  String reaction=body.reaction().trim().toLowerCase(java.util.Locale.ROOT);
+  if(!"like".equals(reaction) && !"dislike".equals(reaction))
+   throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Reaction must be like or dislike");
+  String current=db.query("SELECT reaction FROM post_reactions WHERE post_id=? AND user_id=?",(rs,n)->rs.getString(1),postId,uid)
+      .stream().findFirst().orElse("");
+  if(reaction.equals(current)) db.update("DELETE FROM post_reactions WHERE post_id=? AND user_id=?",postId,uid);
+  else {
+   db.update("DELETE FROM post_reactions WHERE post_id=? AND user_id=?",postId,uid);
+   db.update("INSERT INTO post_reactions(post_id,user_id,reaction) VALUES(?,?,?)",postId,uid,reaction);
+  }
+  String selected=db.query("SELECT reaction FROM post_reactions WHERE post_id=? AND user_id=?",(rs,n)->rs.getString(1),postId,uid)
+      .stream().findFirst().orElse("");
+  Integer likes=db.queryForObject("SELECT COUNT(*) FROM post_reactions WHERE post_id=? AND reaction='like'",Integer.class,postId);
+  Integer dislikes=db.queryForObject("SELECT COUNT(*) FROM post_reactions WHERE post_id=? AND reaction='dislike'",Integer.class,postId);
+  return Map.of("postId",postId,"viewerReaction",selected,"liked","like".equals(selected),
+      "disliked","dislike".equals(selected),"likeCount",likes==null?0:likes,"dislikeCount",dislikes==null?0:dislikes);
  }
  @PostMapping("/{postId}/like")
  public Map<String,Object> toggleLike(@PathVariable long postId,HttpServletRequest request) {
