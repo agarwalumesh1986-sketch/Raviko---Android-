@@ -48,6 +48,13 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private final ArrayList<ExoPlayer> activePlayers = new ArrayList<>();
 
+    private static class Story {
+        String text;
+        long createdAt;
+        Story(String text, long createdAt) { this.text = text; this.createdAt = createdAt; }
+    }
+    private final ArrayList<Story> localStories = new ArrayList<>();
+
     private static class Post {
         String body, media, type;
         boolean liked, saved;
@@ -64,6 +71,7 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         prefs = getSharedPreferences("raviko_local", MODE_PRIVATE);
         loadPosts();
+        loadStories();
         handleIncomingShare(getIntent());
         if (posts.isEmpty()) {
             posts.add(new Post("Welcome to RAVIKO! Share your first post.", "", "", false));
@@ -361,7 +369,7 @@ public class MainActivity extends Activity {
         View separator=new View(this);separator.setBackgroundColor(Color.rgb(226,228,232));
         content.addView(separator,new LinearLayout.LayoutParams(-1,dp(7)));
 
-        // Stories strip (story publishing is not yet enabled)
+        // RAVIKO Stories: lightweight text stories with 24-hour expiry.
         LinearLayout storySection=column();
         storySection.setPadding(0,dp(10),0,dp(10));
         storySection.setBackgroundColor(Color.WHITE);
@@ -384,14 +392,26 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams storyGap=new LinearLayout.LayoutParams(dp(112),dp(170));
         storyGap.setMargins(0,0,dp(8),0);
         ownStory.setLayoutParams(storyGap);
-        ownStory.setOnClickListener(v->info("Story publishing is coming soon. You can create a post now."));
-        LinearLayout emptyStory=column();
-        emptyStory.setGravity(android.view.Gravity.CENTER);
-        emptyStory.setBackground(panelShape(Color.rgb(239,242,246),14));
-        emptyStory.addView(centeredLabel("Stories from friends",12,Color.rgb(105,113,125),true));
-        LinearLayout.LayoutParams es=new LinearLayout.LayoutParams(dp(145),dp(170));
-        es.setMargins(0,0,dp(8),0);
-        storyRow.addView(emptyStory,es);
+        ownStory.setOnClickListener(v->createTextStory());
+        for (Story story : localStories) {
+            LinearLayout storyTile=column();
+            storyTile.setGravity(android.view.Gravity.CENTER);
+            storyTile.setPadding(dp(8),dp(8),dp(8),dp(8));
+            storyTile.setBackground(panelShape(Color.rgb(30,82,145),14));
+            TextView preview=centeredLabel(story.text,14,Color.WHITE,true);
+            preview.setMaxLines(5);
+            storyTile.addView(preview,new LinearLayout.LayoutParams(dp(125),0,1));
+            storyTile.addView(centeredLabel("Your story",11,Color.WHITE,true));
+            LinearLayout.LayoutParams storyParams=new LinearLayout.LayoutParams(dp(145),dp(170));
+            storyParams.setMargins(0,0,dp(8),0);
+            storyRow.addView(storyTile,storyParams);
+            storyTile.setOnClickListener(v->new AlertDialog.Builder(this)
+                    .setTitle("Your RAVIKO Story")
+                    .setMessage(story.text)
+                    .setPositiveButton("Close",null)
+                    .setNegativeButton("Delete",(d,w)->{ localStories.remove(story); saveStories(); showHome(); })
+                    .show());
+        }
         storyScroll.addView(storyRow);
         storySection.addView(storyScroll);
         content.addView(storySection);
@@ -965,6 +985,51 @@ public class MainActivity extends Activity {
                     reactionButton.setTextColor(post.liked ? Color.rgb(205,55,85) : Color.rgb(70,85,105));
                     savePosts();
                 }).show();
+    }
+
+    private void createTextStory() {
+        EditText input = new EditText(this);
+        input.setHint("Share a quick update with your community");
+        input.setMinLines(3);
+        new AlertDialog.Builder(this).setTitle("Create RAVIKO Story").setView(input)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Publish", (d,w) -> {
+                    String value=input.getText().toString().trim();
+                    if(value.isEmpty()){ info("Write something before publishing your story."); return; }
+                    localStories.add(0,new Story(value,System.currentTimeMillis()));
+                    saveStories();
+                    showHome();
+                    info("Your story is live on this device for 24 hours.");
+                }).show();
+    }
+
+    private void saveStories() {
+        JSONArray array=new JSONArray();
+        try {
+            for(Story story:localStories) {
+                JSONObject item=new JSONObject();
+                item.put("text",story.text);
+                item.put("createdAt",story.createdAt);
+                array.put(item);
+            }
+            prefs.edit().putString("stories",array.toString()).apply();
+        } catch(Exception ignored) { }
+    }
+
+    private void loadStories() {
+        localStories.clear();
+        try {
+            JSONArray array=new JSONArray(prefs.getString("stories","[]"));
+            long now=System.currentTimeMillis();
+            for(int i=0;i<array.length();i++) {
+                JSONObject item=array.optJSONObject(i);
+                if(item==null) continue;
+                long created=item.optLong("createdAt",0);
+                if(created>0 && now-created<24L*60L*60L*1000L)
+                    localStories.add(new Story(item.optString("text",""),created));
+            }
+            saveStories();
+        } catch(Exception ignored) { }
     }
 
     private void showSavedPosts() {
