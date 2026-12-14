@@ -146,7 +146,12 @@ public class MainActivity extends Activity {
     }
 
     private void addFacebookVideoPreview(LinearLayout card, String facebookUrl) {
-        TextView heading = label("Facebook video", 13, Color.rgb(70, 85, 105), true);
+        String lowerUrl = facebookUrl == null ? "" : facebookUrl.toLowerCase(java.util.Locale.US);
+        boolean videoLink = lowerUrl.contains("fb.watch/")
+                || lowerUrl.contains("/videos/") || lowerUrl.contains("/watch/")
+                || lowerUrl.contains("/reel/");
+        String contentHeading = videoLink ? "Facebook video" : "Facebook photo / post";
+        TextView heading = label(contentHeading, 13, Color.rgb(70, 85, 105), true);
         heading.setPadding(3, 8, 3, 4);
         card.addView(heading);
 
@@ -166,7 +171,10 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient());
 
-        String embedUrl = "https://www.facebook.com/plugins/video.php?href="
+        // Use the video plugin only for identifiable video/reel links. Other
+        // Facebook share links use the post plugin, which can show public photo posts.
+        String plugin = videoLink ? "video.php" : "post.php";
+        String embedUrl = "https://www.facebook.com/plugins/" + plugin + "?href="
                 + Uri.encode(facebookUrl) + "&show_text=0&width=560";
         String html = "<!doctype html><html><head>"
                 + "<meta name='viewport' content='width=device-width,initial-scale=1,maximum-scale=1'>"
@@ -192,7 +200,7 @@ public class MainActivity extends Activity {
             catch (Exception ex) { info("Facebook link could not be opened."); }
         });
         card.addView(open, new LinearLayout.LayoutParams(-1, -2));
-        card.addView(label("Public videos may play inside RAVIKO. Private or restricted videos may need Facebook.",
+        card.addView(label("Only public Facebook posts can be embedded here. Private, removed or restricted content must be opened on Facebook.",
                 11, Color.GRAY, false));
     }
     private TextView label(String value, int size, int color, boolean bold) {
