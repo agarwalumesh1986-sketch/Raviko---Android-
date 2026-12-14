@@ -221,6 +221,10 @@ public final class ApiClient {
         request(context, "GET", "/api/stories", null, true, callback);
     }
 
+    public static void loadMyStories(Context context, Callback callback) {
+        request(context, "GET", "/api/stories/mine", null, true, callback);
+    }
+
     public static void deleteStory(Context context, long storyId, Callback callback) {
         request(context, "DELETE", "/api/stories/" + storyId, null, true, callback);
     }
