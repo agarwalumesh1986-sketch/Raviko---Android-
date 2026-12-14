@@ -515,18 +515,20 @@ public class MainActivity extends Activity {
                     LinearLayout secondaryActions=new LinearLayout(MainActivity.this);
                     Button report=actionButton("Report",Color.rgb(247,247,247),Color.DKGRAY);
                     Button block=actionButton("Block Author",Color.rgb(255,239,239),Color.rgb(150,55,55));
-                    Button edit=actionButton("Edit",Color.rgb(247,247,247),Color.DKGRAY);
-                    Button delete=actionButton("Delete",Color.rgb(255,239,239),Color.rgb(160,45,45));
                     long postOwnerId=post.optLong("userId");
                     String postOwnerName=post.optString("name","RAVIKO Member");
-                    edit.setOnClickListener(v->editOnlinePost(post.optLong("id"),post.optString("body","")));
-                    delete.setOnClickListener(v->deleteOnlinePost(post.optLong("id")));
                     report.setOnClickListener(v->reportOnlinePost(post.optLong("id")));
                     block.setOnClickListener(v->blockPerson(postOwnerId,postOwnerName));
                     secondaryActions.addView(report,new LinearLayout.LayoutParams(0,-2,1));
                     secondaryActions.addView(block,new LinearLayout.LayoutParams(0,-2,1));
-                    secondaryActions.addView(edit,new LinearLayout.LayoutParams(0,-2,1));
-                    secondaryActions.addView(delete,new LinearLayout.LayoutParams(0,-2,1));
+                    if(post.optBoolean("isOwner",false)){
+                        Button edit=actionButton("Edit",Color.rgb(247,247,247),Color.DKGRAY);
+                        Button delete=actionButton("Delete",Color.rgb(255,239,239),Color.rgb(160,45,45));
+                        edit.setOnClickListener(v->editOnlinePost(post.optLong("id"),post.optString("body","")));
+                        delete.setOnClickListener(v->deleteOnlinePost(post.optLong("id")));
+                        secondaryActions.addView(edit,new LinearLayout.LayoutParams(0,-2,1));
+                        secondaryActions.addView(delete,new LinearLayout.LayoutParams(0,-2,1));
+                    }
                     card.addView(secondaryActions);
                     LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);
                     cp.setMargins(10,6,10,6); list.addView(card,cp);
