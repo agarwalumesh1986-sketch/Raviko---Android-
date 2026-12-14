@@ -28,6 +28,26 @@ public class SocialController {
   Integer n=db.queryForObject("SELECT COUNT(*) FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)",Integer.class,a,b,b,a);
   if(n!=null && n>0) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"User relationship unavailable");
  }
+ @GetMapping("/suggestions")
+ public List<Map<String,Object>> suggestions(@RequestParam(defaultValue="10") int limit,HttpServletRequest req) {
+  long uid=me(req);
+  int safe=Math.max(1,Math.min(limit,20));
+  return db.queryForList(
+   "SELECT u.id,u.name FROM users u WHERE u.id<>? " +
+   "AND NOT EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=? AND f.followed_id=u.id) " +
+   "AND NOT EXISTS (SELECT 1 FROM friend_requests r WHERE ((r.sender_id=? AND r.receiver_id=u.id) OR (r.sender_id=u.id AND r.receiver_id=?)) AND r.status IN ('pending','accepted')) " +
+   "AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id=? AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=?)) " +
+   "AND NOT EXISTS (SELECT 1 FROM dismissed_suggestions d WHERE d.user_id=? AND d.dismissed_user_id=u.id) " +
+   "ORDER BY u.created_at DESC LIMIT ?",uid,uid,uid,uid,uid,uid,uid,safe);
+ }
+ @DeleteMapping("/suggestions/{id}")
+ public Map<String,Object> dismissSuggestion(@PathVariable long id,HttpServletRequest req) {
+  long uid=me(req);
+  if(uid==id) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Cannot dismiss yourself");
+  exists(id);
+  db.update("INSERT INTO dismissed_suggestions(user_id,dismissed_user_id) VALUES(?,?)",uid,id);
+  return Map.of("dismissed",true,"userId",id);
+ }
  @GetMapping("/search")
  public List<Map<String,Object>> search(@RequestParam String q,@RequestParam(defaultValue="20") int limit,HttpServletRequest req) {
   long uid=me(req); String term=q==null?"":q.trim();

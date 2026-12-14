@@ -5,6 +5,16 @@ CREATE TABLE IF NOT EXISTS users (
  password_hash VARCHAR(100) NOT NULL,
  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS user_contact_details (
+ user_id BIGINT PRIMARY KEY,
+ first_name VARCHAR(60) NOT NULL,
+ last_name VARCHAR(60) NOT NULL,
+ mobile VARCHAR(10) NOT NULL UNIQUE,
+ address VARCHAR(500) NOT NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ CONSTRAINT fk_contact_user FOREIGN KEY (user_id) REFERENCES users(id)
+);
 CREATE TABLE IF NOT EXISTS sessions (
  token_hash CHAR(64) PRIMARY KEY,
  user_id BIGINT NOT NULL,
@@ -223,3 +233,84 @@ CREATE TABLE IF NOT EXISTS post_daily_qualified_views (
  CONSTRAINT fk_qualified_view_user FOREIGN KEY(viewer_id) REFERENCES users(id)
 );
 CREATE INDEX IF NOT EXISTS idx_qualified_views_post_date ON post_daily_qualified_views(post_id,view_date);
+
+
+CREATE TABLE IF NOT EXISTS dismissed_suggestions (
+ user_id BIGINT NOT NULL,
+ dismissed_user_id BIGINT NOT NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(user_id,dismissed_user_id),
+ CONSTRAINT fk_dismissed_user FOREIGN KEY(user_id) REFERENCES users(id),
+ CONSTRAINT fk_dismissed_target FOREIGN KEY(dismissed_user_id) REFERENCES users(id)
+);
+
+-- RAVIKO social features: expiring stories, marketplace listings and events
+CREATE TABLE IF NOT EXISTS stories (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ user_id BIGINT NOT NULL,
+ media_id VARCHAR(36) NOT NULL,
+ caption VARCHAR(500) NOT NULL DEFAULT '',
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ expires_at TIMESTAMP NOT NULL,
+ CONSTRAINT fk_story_user FOREIGN KEY(user_id) REFERENCES users(id),
+ CONSTRAINT fk_story_media FOREIGN KEY(media_id) REFERENCES media_assets(id)
+);
+CREATE INDEX IF NOT EXISTS idx_stories_expiry ON stories(expires_at,user_id);
+CREATE TABLE IF NOT EXISTS marketplace_listings (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ seller_id BIGINT NOT NULL,
+ title VARCHAR(120) NOT NULL,
+ description VARCHAR(2000) NOT NULL DEFAULT '',
+ price_minor BIGINT NOT NULL,
+ currency CHAR(3) NOT NULL DEFAULT 'INR',
+ category VARCHAR(60) NOT NULL,
+ city VARCHAR(80) NOT NULL,
+ media_id VARCHAR(36),
+ status VARCHAR(16) NOT NULL DEFAULT 'active',
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ CONSTRAINT fk_listing_seller FOREIGN KEY(seller_id) REFERENCES users(id),
+ CONSTRAINT fk_listing_media FOREIGN KEY(media_id) REFERENCES media_assets(id),
+ CONSTRAINT chk_listing_price CHECK(price_minor>=0),
+ CONSTRAINT chk_listing_status CHECK(status IN ('active','sold','removed'))
+);
+CREATE INDEX IF NOT EXISTS idx_marketplace_browse ON marketplace_listings(status,category,city,created_at);
+CREATE TABLE IF NOT EXISTS events (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ host_id BIGINT NOT NULL,
+ title VARCHAR(120) NOT NULL,
+ description VARCHAR(2000) NOT NULL DEFAULT '',
+ location VARCHAR(200) NOT NULL,
+ starts_at TIMESTAMP NOT NULL,
+ ends_at TIMESTAMP,
+ visibility VARCHAR(16) NOT NULL DEFAULT 'public',
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ CONSTRAINT fk_event_host FOREIGN KEY(host_id) REFERENCES users(id),
+ CONSTRAINT chk_event_visibility CHECK(visibility IN ('public','followers','private'))
+);
+CREATE INDEX IF NOT EXISTS idx_events_start ON events(starts_at,visibility);
+CREATE TABLE IF NOT EXISTS event_responses (
+ event_id BIGINT NOT NULL,
+ user_id BIGINT NOT NULL,
+ response VARCHAR(12) NOT NULL,
+ updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(event_id,user_id),
+ CONSTRAINT fk_event_response_event FOREIGN KEY(event_id) REFERENCES events(id),
+ CONSTRAINT fk_event_response_user FOREIGN KEY(user_id) REFERENCES users(id),
+ CONSTRAINT chk_event_response CHECK(response IN ('interested','going','not_going'))
+);
+
+
+CREATE TABLE IF NOT EXISTS ad_campaigns (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ name VARCHAR(120) NOT NULL,
+ advertiser VARCHAR(190) NOT NULL,
+ placement VARCHAR(20) NOT NULL,
+ budget_minor BIGINT NOT NULL,
+ status VARCHAR(20) NOT NULL DEFAULT 'draft',
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ CONSTRAINT chk_ad_campaign_placement CHECK (placement IN ('feed','video','reels','story')),
+ CONSTRAINT chk_ad_campaign_budget CHECK (budget_minor>0),
+ CONSTRAINT chk_ad_campaign_status CHECK (status IN ('draft','pending_review','active','paused','completed','rejected'))
+);
+CREATE INDEX IF NOT EXISTS idx_ad_campaign_status ON ad_campaigns(status,created_at);

@@ -1,0 +1,28 @@
+# Render Blueprint for the RAVIKO API.
+# This uses a persistent disk-backed H2 database for a single-instance launch.
+# For multi-instance/production scale, migrate to managed MySQL and object storage.
+services:
+  - type: web
+    name: raviko-api
+    runtime: docker
+    plan: starter
+    region: singapore
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeploy: true
+    disk:
+      name: raviko-persistent-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: DATABASE_URL
+        value: "jdbc:h2:file:/var/data/raviko;MODE=MySQL;DB_CLOSE_ON_EXIT=FALSE"
+      - key: DATABASE_USER
+        value: "sa"
+      - key: DATABASE_PASSWORD
+        value: ""
+      - key: RAVIKO_MEDIA_DIR
+        value: "/var/data/media"

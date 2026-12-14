@@ -38,8 +38,11 @@ public class MainActivity extends Activity {
     private final ArrayList<Post> posts = new ArrayList<>();
     private Uri pendingMedia;
     private String pendingType = "";
+    private boolean pendingStory = false;
     private static final int PICK_MEDIA = 701;
     private static final int RECORD_VIDEO = 702;
+    private static final int PICK_PROFILE_AVATAR = 703;
+    private static final int PICK_PROFILE_COVER = 704;
     private SharedPreferences prefs;
     private final ArrayList<ExoPlayer> activePlayers = new ArrayList<>();
 
@@ -60,6 +63,56 @@ public class MainActivity extends Activity {
             savePosts();
         }
         showHome();
+        handleIncomingShare(getIntent());
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIncomingShare(intent);
+    }
+
+    private void handleIncomingShare(Intent intent) {
+        if (intent == null) return;
+        String action = intent.getAction();
+        if (!Intent.ACTION_SEND.equals(action) && !Intent.ACTION_SEND_MULTIPLE.equals(action)) return;
+        Uri shared = null;
+        try {
+            if (Intent.ACTION_SEND_MULTIPLE.equals(action)) {
+                ArrayList<Uri> streams = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+                if (streams != null && !streams.isEmpty()) shared = streams.get(0);
+            } else {
+                shared = (Uri) intent.getParcelableExtra(Intent.EXTRA_STREAM);
+            }
+        } catch (Exception ignored) { }
+        if (shared == null && intent.getClipData() != null && intent.getClipData().getItemCount() > 0) {
+            shared = intent.getClipData().getItemAt(0).getUri();
+        }
+        String sharedText = intent.getStringExtra(Intent.EXTRA_TEXT);
+        String mime = intent.getType();
+        if (shared != null) {
+            String resolvedMime = getContentResolver().getType(shared);
+            if (resolvedMime != null && !resolvedMime.trim().isEmpty()) mime = resolvedMime;
+            try {
+                if (mime == null || (!mime.startsWith("video/") && !mime.startsWith("image/"))) {
+                    String name = shared.getLastPathSegment();
+                    mime = name != null && name.toLowerCase(java.util.Locale.ROOT).matches(".*\\.(mp4|m4v|mov|webm|3gp)$")
+                            ? "video/mp4" : "image/jpeg";
+                }
+                pendingType = mime.startsWith("video/") ? "video" : "image";
+                pendingMedia = copyMediaIntoAppStorage(shared, mime);
+                composePost(sharedText == null ? "" : sharedText, pendingMedia, pendingType);
+                if (Intent.ACTION_SEND_MULTIPLE.equals(action)) info("Multiple items received; the first media item was added. You can add the others separately.");
+            } catch (Exception ex) {
+                pendingMedia = null; pendingType = "";
+                info("RAVIKO could not import this shared media: " + ex.getMessage());
+                if (sharedText != null && !sharedText.trim().isEmpty()) composePost(sharedText, null, "");
+            }
+        } else if (sharedText != null && !sharedText.trim().isEmpty()) {
+            composePost(sharedText, null, "");
+        } else {
+            info("Facebook did not provide a video file to RAVIKO. Try sharing the video file from your phone gallery.");
+        }
     }
 
     private TextView label(String value, int size, int color, boolean bold) {
@@ -105,7 +158,7 @@ public class MainActivity extends Activity {
             final int index=i;
             LinearLayout item=column();
             item.setGravity(android.view.Gravity.CENTER);
-            TextView icon=centeredLabel(items[i][0],22,index==0?Color.rgb(24,119,242):Color.rgb(75,85,98),true);
+            TextView icon=centeredLabel(items[i][0],22,index==0?Color.rgb(20,157,148):Color.rgb(91,108,119),true);
             TextView text=centeredLabel(items[i][1],10,index==0?Color.rgb(24,119,242):Color.rgb(75,85,98),true);
             item.addView(icon);item.addView(text);
             item.setOnClickListener(v->{
@@ -134,51 +187,62 @@ public class MainActivity extends Activity {
         root.setBackgroundColor(Color.rgb(255,255,255));
         setContentView(root);
 
-        // Facebook-inspired top app bar
+        // RAVIKO signature header: deep ocean blue with a teal identity
         LinearLayout top=new LinearLayout(this);
         top.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        top.setPadding(dp(14),dp(7),dp(12),dp(5));
-        top.setBackgroundColor(Color.WHITE);
-        TextView brand=label("RAVIKO",27,Color.rgb(24,119,242),true);
-        brand.setSingleLine(true);
-        brand.setMaxLines(1);
-        brand.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        brand.setIncludeFontPadding(false);
-        brand.setPadding(0,0,dp(8),0);
-        top.addView(brand,new LinearLayout.LayoutParams(0,dp(48),1));
-        Button create=actionButton("＋",Color.WHITE,Color.rgb(25,35,50));
-        create.setTextSize(27);
-        create.setMinWidth(dp(42)); create.setPadding(0,0,0,0);
+        top.setPadding(dp(14),dp(9),dp(12),dp(9));
+        top.setBackgroundColor(Color.rgb(13,38,58));
+        TextView monogram=centeredLabel("R",19,Color.WHITE,true);
+        monogram.setBackground(panelShape(Color.rgb(22,177,164),13));
+        top.addView(monogram,new LinearLayout.LayoutParams(dp(42),dp(42)));
+        LinearLayout brandBlock=column();
+        brandBlock.setPadding(dp(9),0,0,0);
+        TextView brand=label("RAVIKO",22,Color.WHITE,true);
+        brand.setIncludeFontPadding(false); brand.setPadding(0,0,0,0);
+        TextView tagline=label("YOUR CIRCLE • YOUR SPACE",9,Color.rgb(164,220,216),true);
+        tagline.setPadding(0,dp(3),0,0);
+        brandBlock.addView(brand); brandBlock.addView(tagline);
+        top.addView(brandBlock,new LinearLayout.LayoutParams(0,-2,1));
+        Button create=actionButton("＋",Color.rgb(28,64,83),Color.WHITE);
+        create.setTextSize(25); create.setMinWidth(dp(42)); create.setPadding(0,0,0,0);
         create.setOnClickListener(v->composePost());
-        Button search=actionButton("⌕",Color.WHITE,Color.rgb(25,35,50));
-        search.setTextSize(28);
-        search.setMinWidth(dp(42)); search.setPadding(0,0,0,0);
+        Button search=actionButton("⌕",Color.rgb(28,64,83),Color.WHITE);
+        search.setTextSize(27); search.setMinWidth(dp(42)); search.setPadding(0,0,0,0);
         search.setOnClickListener(v->searchPeople());
-        Button messages=actionButton("●",Color.WHITE,Color.rgb(25,35,50));
-        messages.setTextSize(18);
-        messages.setMinWidth(dp(38)); messages.setPadding(0,0,0,0);
-        messages.setOnClickListener(v->showProfile());
-        top.addView(create,new LinearLayout.LayoutParams(dp(42),dp(44))); top.addView(search,new LinearLayout.LayoutParams(dp(42),dp(44))); top.addView(messages,new LinearLayout.LayoutParams(dp(38),dp(44)));
+        Button messages=actionButton("✉",Color.rgb(28,64,83),Color.WHITE);
+        messages.setTextSize(19); messages.setMinWidth(dp(40)); messages.setPadding(0,0,0,0);
+        messages.setOnClickListener(v->loadChats());
+        LinearLayout.LayoutParams actionSpace=new LinearLayout.LayoutParams(dp(42),dp(42)); actionSpace.setMargins(dp(5),0,0,0);
+        top.addView(create,actionSpace);
+        LinearLayout.LayoutParams searchSpace=new LinearLayout.LayoutParams(dp(42),dp(42)); searchSpace.setMargins(dp(5),0,0,0);
+        top.addView(search,searchSpace);
+        LinearLayout.LayoutParams messageSpace=new LinearLayout.LayoutParams(dp(40),dp(42)); messageSpace.setMargins(dp(5),0,0,0);
+        top.addView(messages,messageSpace);
+        Button alerts=actionButton("♧",Color.rgb(28,64,83),Color.WHITE);
+        alerts.setTextSize(19); alerts.setMinWidth(dp(40)); alerts.setPadding(0,0,0,0);
+        alerts.setOnClickListener(v->loadNotifications());
+        LinearLayout.LayoutParams alertSpace=new LinearLayout.LayoutParams(dp(40),dp(42)); alertSpace.setMargins(dp(5),0,0,0);
+        top.addView(alerts,alertSpace);
         root.addView(top);
 
         // Main section navigation
         LinearLayout tabs=new LinearLayout(this);
         tabs.setGravity(android.view.Gravity.CENTER);
         tabs.setBackgroundColor(Color.WHITE);
-        String[][] tabData={{"⌂","Home"},{"▣","Videos"},{"♧","Friends"},{"♧","Alerts"},{"☺","Profile"}};
+        String[][] tabData={{"⌂","Home"},{"▷","Reels"},{"♧","People"},{"◉","More"},{"☺","Me"}};
         for(int i=0;i<tabData.length;i++){
             final int index=i;
             LinearLayout tab=column();
             tab.setGravity(android.view.Gravity.CENTER);
             TextView icon=centeredLabel(tabData[i][0],25,i==0?Color.rgb(24,119,242):Color.rgb(75,85,98),true);
-            TextView caption=centeredLabel(tabData[i][1],10,i==0?Color.rgb(24,119,242):Color.rgb(90,98,108),false);
+            TextView caption=centeredLabel(tabData[i][1],10,i==0?Color.rgb(20,157,148):Color.rgb(91,108,119),false);
             tab.addView(icon); tab.addView(caption);
-            if(i==0){ View line=new View(this);line.setBackgroundColor(Color.rgb(24,119,242));tab.addView(line,new LinearLayout.LayoutParams(-1,dp(3))); }
+            if(i==0){ View line=new View(this);line.setBackgroundColor(Color.rgb(20,177,164));tab.addView(line,new LinearLayout.LayoutParams(-1,dp(3))); }
             tab.setOnClickListener(v->{
                 if(index==0) showHome();
                 else if(index==1) showVideos();
                 else if(index==2) searchPeople();
-                else if(index==3) showProfile();
+                else if(index==3) loadNotifications();
                 else showProfile();
             });
             tabs.addView(tab,new LinearLayout.LayoutParams(0,dp(58),1));
@@ -198,16 +262,16 @@ public class MainActivity extends Activity {
         composer.setPadding(dp(13),dp(12),dp(13),dp(12));
         composer.setBackgroundColor(Color.WHITE);
         TextView avatar=centeredLabel("R",18,Color.WHITE,true);
-        avatar.setBackground(panelShape(Color.rgb(24,119,242),30));
+        avatar.setBackground(panelShape(Color.rgb(20,157,148),30));
         composer.addView(avatar,new LinearLayout.LayoutParams(dp(42),dp(42)));
-        TextView prompt=label("What's on your mind?",16,Color.rgb(45,52,60),false);
+        TextView prompt=label("Share something with your circle…",14,Color.rgb(66,82,94),false);
         prompt.setGravity(android.view.Gravity.CENTER_VERTICAL);
         prompt.setBackground(panelShape(Color.rgb(246,247,249),24));
         LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(0,dp(44),1);
         pp.setMargins(dp(10),0,dp(8),0);
         composer.addView(prompt,pp);
         prompt.setOnClickListener(v->composePost());
-        Button photo=actionButton("▧",Color.WHITE,Color.rgb(45,160,95));
+        Button photo=actionButton("▧",Color.WHITE,Color.rgb(20,157,148));
         photo.setTextSize(23); photo.setMinWidth(dp(42));
         photo.setOnClickListener(v->pickMedia("image/*"));
         composer.addView(photo);
@@ -216,11 +280,11 @@ public class MainActivity extends Activity {
         View separator=new View(this);separator.setBackgroundColor(Color.rgb(226,228,232));
         content.addView(separator,new LinearLayout.LayoutParams(-1,dp(7)));
 
-        // Stories strip (story publishing is not yet enabled)
+        // Stories strip (publish a photo or video moment)
         LinearLayout storySection=column();
         storySection.setPadding(0,dp(10),0,dp(10));
         storySection.setBackgroundColor(Color.WHITE);
-        TextView storyTitle=label("Stories",17,Color.rgb(28,35,45),true);
+        TextView storyTitle=label("Your Moments · 24 hours",17,Color.rgb(20,43,59),true);
         storyTitle.setPadding(dp(14),dp(2),dp(14),dp(8));
         storySection.addView(storyTitle);
         HorizontalScrollView storyScroll=new HorizontalScrollView(this);
@@ -228,28 +292,31 @@ public class MainActivity extends Activity {
         LinearLayout storyRow=new LinearLayout(this);
         storyRow.setPadding(dp(10),0,dp(10),0);
         LinearLayout ownStory=column();
-        ownStory.setBackground(panelShape(Color.rgb(231,239,250),14));
+        ownStory.setBackground(panelShape(Color.rgb(224,246,243),14));
         ownStory.setClipToOutline(true);
-        TextView ownArt=centeredLabel("＋",38,Color.rgb(24,119,242),true);
-        ownArt.setBackground(panelShape(Color.rgb(218,232,250),14));
+        TextView ownArt=centeredLabel("✦",34,Color.rgb(20,157,148),true);
+        ownArt.setBackground(panelShape(Color.rgb(205,239,233),14));
         ownStory.addView(ownArt,new LinearLayout.LayoutParams(dp(112),dp(132)));
-        TextView ownText=centeredLabel("Create story",12,Color.rgb(35,42,52),true);
+        TextView ownText=centeredLabel("Add a moment",12,Color.rgb(35,57,65),true);
         ownStory.addView(ownText,new LinearLayout.LayoutParams(dp(112),dp(38)));
         storyRow.addView(ownStory);
         LinearLayout.LayoutParams storyGap=new LinearLayout.LayoutParams(dp(112),dp(170));
         storyGap.setMargins(0,0,dp(8),0);
         ownStory.setLayoutParams(storyGap);
-        ownStory.setOnClickListener(v->info("Story publishing is coming soon. You can create a post now."));
+        ownStory.setOnClickListener(v->createStory());
         LinearLayout emptyStory=column();
         emptyStory.setGravity(android.view.Gravity.CENTER);
         emptyStory.setBackground(panelShape(Color.rgb(239,242,246),14));
-        emptyStory.addView(centeredLabel("Stories from friends",12,Color.rgb(105,113,125),true));
+        emptyStory.addView(centeredLabel("Moments from your circle",12,Color.rgb(92,112,121),true));
         LinearLayout.LayoutParams es=new LinearLayout.LayoutParams(dp(145),dp(170));
         es.setMargins(0,0,dp(8),0);
         storyRow.addView(emptyStory,es);
         storyScroll.addView(storyRow);
         storySection.addView(storyScroll);
         content.addView(storySection);
+
+        // Real member suggestions are loaded from the RAVIKO server.
+        loadPeopleSuggestions(content);
 
         View storyDivider=new View(this);storyDivider.setBackgroundColor(Color.rgb(225,228,232));
         LinearLayout.LayoutParams sd=new LinearLayout.LayoutParams(-1,dp(8));sd.topMargin=dp(5);
@@ -259,9 +326,9 @@ public class MainActivity extends Activity {
         LinearLayout feedHeader=new LinearLayout(this);
         feedHeader.setGravity(android.view.Gravity.CENTER_VERTICAL);
         feedHeader.setPadding(dp(12),dp(8),dp(12),dp(4));
-        TextView heading=label("News Feed",18,Color.rgb(28,35,45),true);
+        TextView heading=label("Your Circle",18,Color.rgb(20,43,59),true);
         feedHeader.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
-        Button refresh=actionButton("↻ Refresh",Color.WHITE,Color.rgb(24,119,242));
+        Button refresh=actionButton("↻ Refresh",Color.rgb(224,246,243),Color.rgb(20,125,118));
         refresh.setTextSize(12);
         refresh.setOnClickListener(v->loadOnlineFeed());
         feedHeader.addView(refresh);
@@ -274,6 +341,74 @@ public class MainActivity extends Activity {
         scroll.addView(content);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
     }
+    private void loadPeopleSuggestions(LinearLayout content) {
+        LinearLayout section=column();
+        section.setBackgroundColor(Color.WHITE);
+        section.setPadding(0,dp(8),0,dp(10));
+        LinearLayout headingRow=new LinearLayout(this);
+        headingRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        TextView title=label("People you may know",17,Color.rgb(20,43,59),true);
+        headingRow.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        TextView seeAll=label("Find people",12,Color.rgb(20,157,148),true);
+        seeAll.setOnClickListener(v->searchPeople());
+        headingRow.addView(seeAll);
+        section.addView(headingRow);
+        HorizontalScrollView horizontal=new HorizontalScrollView(this);
+        horizontal.setHorizontalScrollBarEnabled(false);
+        LinearLayout cards=new LinearLayout(this);
+        cards.setPadding(dp(12),dp(4),dp(12),dp(4));
+        horizontal.addView(cards);
+        section.addView(horizontal);
+        content.addView(section);
+        if(ApiClient.getToken(this).isEmpty()) {
+            cards.addView(label("Sign in to discover RAVIKO members.",13,Color.GRAY,false));
+            return;
+        }
+        ApiClient.request(this,"GET","/api/users/suggestions?limit=10",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject result) {
+                JSONArray rows=result.optJSONArray("items");
+                if(rows==null || rows.length()==0) {
+                    cards.addView(label("No new suggestions right now. Search for people to connect.",13,Color.GRAY,false));
+                    return;
+                }
+                for(int i=0;i<rows.length();i++) {
+                    JSONObject person=rows.optJSONObject(i);
+                    if(person==null) continue;
+                    long userId=person.optLong("id");
+                    String name=person.optString("name","RAVIKO Member");
+                    LinearLayout card=column();
+                    card.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+                    card.setPadding(dp(10),dp(12),dp(10),dp(10));
+                    card.setBackground(panelShape(Color.rgb(247,250,251),16));
+                    TextView avatar=centeredLabel(name.isEmpty()?"R":name.substring(0,1).toUpperCase(),24,Color.WHITE,true);
+                    avatar.setBackground(panelShape(Color.rgb(20,157,148),40));
+                    card.addView(avatar,new LinearLayout.LayoutParams(dp(58),dp(58)));
+                    TextView memberName=centeredLabel(name,14,Color.rgb(25,43,55),true);
+                    memberName.setMaxWidth(dp(145));
+                    memberName.setMaxLines(2);
+                    card.addView(memberName);
+                    Button add=actionButton("＋ Add Friend",Color.rgb(20,157,148),Color.WHITE);
+                    add.setOnClickListener(v->sendFriendRequest(userId));
+                    card.addView(add,new LinearLayout.LayoutParams(dp(145),dp(42)));
+                    TextView remove=centeredLabel("Remove",12,Color.rgb(100,112,122),false);
+                    remove.setOnClickListener(v->{
+                        ApiClient.request(MainActivity.this,"DELETE","/api/users/suggestions/"+userId,null,true,new ApiClient.Callback(){
+                            public void onSuccess(JSONObject result){ cards.removeView(card); }
+                            public void onError(String error){ info("Could not remove this suggestion: "+error); }
+                        });
+                    });
+                    card.addView(remove,new LinearLayout.LayoutParams(dp(145),dp(34)));
+                    LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(dp(165),-2);
+                    cp.setMargins(0,0,dp(9),0);
+                    cards.addView(card,cp);
+                }
+            }
+            public void onError(String error) {
+                cards.addView(label("Suggestions are temporarily unavailable. Use Find people.",13,Color.GRAY,false));
+            }
+        });
+    }
+
     private void loadOnlineFeed() {
         ApiClient.loadFeed(this,0,20,new ApiClient.Callback(){
             public void onSuccess(JSONObject response) {
@@ -298,13 +433,13 @@ public class MainActivity extends Activity {
                                     android.widget.FrameLayout videoContainer=new android.widget.FrameLayout(MainActivity.this);
                                     videoContainer.setBackgroundColor(Color.BLACK);
                                     ImageView poster=new ImageView(MainActivity.this);
-                                    poster.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                                    poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
                                     Bitmap preview=extractVideoFrame(file);
                                     if(preview!=null) poster.setImageBitmap(preview);
                                     VideoView video=new VideoView(MainActivity.this);
                                     video.setVideoPath(file.getAbsolutePath());
                                     video.setBackgroundColor(Color.BLACK);
-                                    video.setOnPreparedListener(mp->{ mp.setLooping(false); sizeVideoToAspect(video,videoContainer,mp); });
+                                    video.setOnPreparedListener(mp->{ mp.setLooping(false); mp.setVideoScalingMode(android.media.MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING); sizeVideoToAspect(video,videoContainer,mp); });
                                     videoContainer.addView(video,new android.widget.FrameLayout.LayoutParams(-1,-1,android.view.Gravity.CENTER));
                                     videoContainer.addView(poster,new android.widget.FrameLayout.LayoutParams(-1,-1));
                                     TextView play=centeredLabel("▶",34,Color.WHITE,true);
@@ -377,28 +512,49 @@ public class MainActivity extends Activity {
                     TextView counts=label("♥ "+post.optInt("likeCount",0)+"   ·   Comments "+post.optInt("commentCount",0)+"   ·   Views "+post.optInt("viewsCount",0),13,Color.DKGRAY,false);
                     card.addView(counts);
                     LinearLayout primaryActions=new LinearLayout(MainActivity.this);
-                    Button like=actionButton("♥ Like",Color.rgb(232,241,251),Color.rgb(25,83,145));
+                    Button like=actionButton("♥ Like",Color.rgb(224,246,243),Color.rgb(20,125,118));
                     like.setOnClickListener(v->onlineLike(post.optLong("id"),counts));
-                    Button comment=actionButton("Comment",Color.rgb(232,241,251),Color.rgb(25,83,145));
+                    Button comment=actionButton("Comment",Color.rgb(224,246,243),Color.rgb(20,125,118));
                     comment.setOnClickListener(v->onlineComments(post.optLong("id")));
+                    Button share=actionButton("Share",Color.rgb(224,246,243),Color.rgb(20,125,118));
+                    share.setOnClickListener(v->{
+                        String shareText=post.optString("body","")+"\n\nShared from RAVIKO";
+                        Intent send=new Intent(Intent.ACTION_SEND); send.setType("text/plain"); send.putExtra(Intent.EXTRA_TEXT,shareText);
+                        startActivity(Intent.createChooser(send,"Share post"));
+                    });
+                    Button save=actionButton("☆ Save",Color.rgb(224,246,243),Color.rgb(20,125,118));
+                    save.setOnClickListener(v->{
+                        SharedPreferences saved=getSharedPreferences("raviko_saved_posts",MODE_PRIVATE);
+                        java.util.Set<String> ids=new java.util.HashSet<>(saved.getStringSet("ids",new java.util.HashSet<>()));
+                        String key=String.valueOf(post.optLong("id"));
+                        boolean wasSaved=ids.contains(key);
+                        if(wasSaved) ids.remove(key); else ids.add(key);
+                        saved.edit().putStringSet("ids",ids).apply();
+                        save.setText(wasSaved?"☆ Save":"★ Saved");
+                        info(wasSaved?"Post removed from your saved list.":"Post saved on this device.");
+                    });
                     primaryActions.addView(like,new LinearLayout.LayoutParams(0,-2,1));
                     primaryActions.addView(comment,new LinearLayout.LayoutParams(0,-2,1));
+                    primaryActions.addView(share,new LinearLayout.LayoutParams(0,-2,1));
+                    primaryActions.addView(save,new LinearLayout.LayoutParams(0,-2,1));
                     card.addView(primaryActions);
                     LinearLayout secondaryActions=new LinearLayout(MainActivity.this);
                     Button report=actionButton("Report",Color.rgb(247,247,247),Color.DKGRAY);
                     Button block=actionButton("Block Author",Color.rgb(255,239,239),Color.rgb(150,55,55));
-                    Button edit=actionButton("Edit",Color.rgb(247,247,247),Color.DKGRAY);
-                    Button delete=actionButton("Delete",Color.rgb(255,239,239),Color.rgb(160,45,45));
                     long postOwnerId=post.optLong("userId");
                     String postOwnerName=post.optString("name","RAVIKO Member");
-                    edit.setOnClickListener(v->editOnlinePost(post.optLong("id"),post.optString("body","")));
-                    delete.setOnClickListener(v->deleteOnlinePost(post.optLong("id")));
                     report.setOnClickListener(v->reportOnlinePost(post.optLong("id")));
                     block.setOnClickListener(v->blockPerson(postOwnerId,postOwnerName));
                     secondaryActions.addView(report,new LinearLayout.LayoutParams(0,-2,1));
                     secondaryActions.addView(block,new LinearLayout.LayoutParams(0,-2,1));
-                    secondaryActions.addView(edit,new LinearLayout.LayoutParams(0,-2,1));
-                    secondaryActions.addView(delete,new LinearLayout.LayoutParams(0,-2,1));
+                    if(post.optBoolean("isOwner",false)){
+                        Button edit=actionButton("Edit",Color.rgb(247,247,247),Color.DKGRAY);
+                        Button delete=actionButton("Delete",Color.rgb(255,239,239),Color.rgb(160,45,45));
+                        edit.setOnClickListener(v->editOnlinePost(post.optLong("id"),post.optString("body","")));
+                        delete.setOnClickListener(v->deleteOnlinePost(post.optLong("id")));
+                        secondaryActions.addView(edit,new LinearLayout.LayoutParams(0,-2,1));
+                        secondaryActions.addView(delete,new LinearLayout.LayoutParams(0,-2,1));
+                    }
                     card.addView(secondaryActions);
                     LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);
                     cp.setMargins(10,6,10,6); list.addView(card,cp);
@@ -558,7 +714,7 @@ public class MainActivity extends Activity {
             playerView.setUseController(true);
             playerView.setControllerAutoShow(true);
             playerView.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING);
-            playerView.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
+            playerView.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
             parent.addView(playerView, new android.widget.FrameLayout.LayoutParams(-1, -1));
 
             player = new ExoPlayer.Builder(this).build();
@@ -698,10 +854,15 @@ public class MainActivity extends Activity {
             card.addView(actions); feed.addView(card,cp);
         }
     }
-    private void composePost() {
-        pendingMedia = null; pendingType = "";
+    private void composePost() { composePost("", null, ""); }
+
+    private void composePost(String initialText, Uri initialMedia, String initialType) {
+        pendingMedia = initialMedia;
+        pendingType = initialType == null ? "" : initialType;
         EditText input = new EditText(this); input.setHint("What would you like to share?");
+        input.setText(initialText == null ? "" : initialText);
         input.setMinLines(2);
+        if (initialMedia != null) info("Shared " + pendingType + " received. Add a caption and publish.");
         LinearLayout panel = column(); panel.addView(input);
         Button photo = new Button(this); photo.setText("Choose Photo from Gallery");
         photo.setOnClickListener(v -> pickMedia("image/*"));
@@ -757,14 +918,36 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
         super.onActivityResult(requestCode,resultCode,data);
+        if (requestCode == PICK_MEDIA && (resultCode != RESULT_OK || data == null)) { if(pendingStory) pendingStory=false; return; }
         if (resultCode != RESULT_OK || data == null) return;
+        if (requestCode == PICK_PROFILE_AVATAR || requestCode == PICK_PROFILE_COVER) {
+            Uri chosen=data.getData();
+            if(chosen==null){info("Could not read selected profile photo.");return;}
+            final boolean avatar=requestCode==PICK_PROFILE_AVATAR;
+            ApiClient.uploadMedia(this,chosen,new ApiClient.Callback(){
+                public void onSuccess(JSONObject uploaded){
+                    String path=uploaded.optString("url","");
+                    String full=ApiClient.getBaseUrl(MainActivity.this)+path;
+                    JSONObject patch=new JSONObject();
+                    try{patch.put(avatar?"avatarUrl":"coverUrl",full);}catch(Exception ignored){}
+                    ApiClient.request(MainActivity.this,"PATCH","/api/profile",patch,true,new ApiClient.Callback(){
+                        public void onSuccess(JSONObject result){info(avatar?"Profile photo updated.":"Cover photo updated.");loadOnlineProfile();}
+                        public void onError(String error){info("Photo uploaded, but profile update failed: "+error);}
+                    });
+                }
+                public void onError(String error){info("Could not upload profile photo: "+error);}
+            });
+            return;
+        }
         if (requestCode == PICK_MEDIA || requestCode == RECORD_VIDEO) {
             Uri selected=data.getData();
             if(selected==null) { info("The selected media could not be opened."); return; }
             String mime=requestCode==RECORD_VIDEO?"video/mp4":getContentResolver().getType(selected);
+            if(pendingStory && (mime==null||(!mime.startsWith("image/")&&!mime.startsWith("video/")))){pendingStory=false;info("Choose an image or video file for your Story.");return;}
             pendingType=(mime!=null&&mime.startsWith("video/"))?"video":"image";
             try {
                 pendingMedia=copyMediaIntoAppStorage(selected,mime);
+                if(pendingStory){pendingStory=false;publishStory(pendingMedia);return;}
                 info(pendingType.equals("video") ? "Video copied safely into RAVIKO. You can now publish it." : "Photo copied safely into RAVIKO. You can now publish it.");
             } catch(Exception ex) {
                 pendingMedia=null;
@@ -794,6 +977,7 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) { posts.clear(); }
     }
     private void showVideos() {
+        if(!ApiClient.getToken(this).isEmpty() && !ApiClient.getBaseUrl(this).isEmpty()){ loadReels(); return; }
         base("RAVIKO Videos");
         root.addView(label("Video Feed",20,blue,true));
         Button create=new Button(this); create.setText("＋ Videos Posts Create");
@@ -868,6 +1052,7 @@ public class MainActivity extends Activity {
         addProfileAction(actions,"Blocked Members","View or unblock blocked members",()->loadBlockedMembers());
         addProfileAction(actions,"Notifications","See updates about new activity",()->loadNotifications());
         addProfileAction(actions,"Creator Professional Dashboard","View followers, posts, and monetization status",()->creatorDashboard());
+        addProfileAction(actions,"Admin Monetization Panel","View creator eligibility, payout totals, and campaign drafts",()->adminMonetizationPanel());
         addProfileAction(actions,"Server Settings","Configure and test your online connection",()->serverSettings());
         addProfileAction(actions,"Clear Demo Posts","Delete only local posts saved on this device",()->new AlertDialog.Builder(this)
             .setMessage("Do you want to delete all local demo posts?")
@@ -877,6 +1062,188 @@ public class MainActivity extends Activity {
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         addNav();
     }
+
+    private void adminMonetizationPanel() {
+        if(ApiClient.getToken(this).isEmpty()){ info("Please log in with the configured administrator account."); return; }
+        ApiClient.request(this,"GET","/api/admin/monetization/overview",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject overview){
+                LinearLayout panel=column(); panel.setPadding(14,12,14,12);
+                panel.addView(label("RAVIKO Admin • Monetization",19,Color.rgb(20,55,98),true));
+                panel.addView(label("Creators: "+overview.optInt("creators",0)+"  |  Eligible: "+overview.optInt("eligibleCreators",0),15,Color.DKGRAY,true));
+                panel.addView(label("Pending creator payouts: ₹"+(overview.optLong("pendingCreatorPayoutMinor",0)/100.0),14,Color.DKGRAY,false));
+                panel.addView(label("Paid creator payouts: ₹"+(overview.optLong("paidCreatorPayoutMinor",0)/100.0),14,Color.DKGRAY,false));
+                panel.addView(label("Campaign drafts: "+overview.optInt("campaigns",0),14,Color.DKGRAY,false));
+                panel.addView(label("Draft campaign budgets: ₹"+(overview.optLong("campaignBudgetMinor",0)/100.0),14,Color.DKGRAY,false));
+                panel.addView(label(overview.optString("note","Campaign budgets are not revenue."),12,Color.rgb(130,80,30),false));
+                Button creators=actionButton("View Creator Accounts",Color.rgb(25,91,155),Color.WHITE);
+                creators.setOnClickListener(v->loadAdminCreators());
+                panel.addView(creators);
+                Button campaign=actionButton("Create Advertiser Campaign Draft",Color.rgb(25,91,155),Color.WHITE);
+                campaign.setOnClickListener(v->createAdminCampaignDialog());
+                panel.addView(campaign);
+                Button campaignList=actionButton("View Campaign Drafts",Color.rgb(235,241,248),Color.rgb(25,65,105));
+                campaignList.setOnClickListener(v->loadAdminCampaigns());
+                panel.addView(campaignList);
+                Button payouts=actionButton("Review Approved Payout Queue",Color.rgb(25,91,155),Color.WHITE);
+                payouts.setOnClickListener(v->loadAdminPayoutQueue());
+                panel.addView(payouts);
+                ScrollView scroll=new ScrollView(MainActivity.this); scroll.addView(panel);
+                new AlertDialog.Builder(MainActivity.this).setTitle("Admin Monetization").setView(scroll).setPositiveButton("Close",null).show();
+            }
+            public void onError(String error){ info("Admin panel unavailable: "+error+" (server admin email must be configured)."); }
+        });
+    }
+
+    private void loadAdminCreators() {
+        ApiClient.request(this,"GET","/api/admin/monetization/creators",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject data){
+                org.json.JSONArray items=data.optJSONArray("items");
+                if(items==null || items.length()==0){ info("No creator accounts found."); return; }
+                LinearLayout panel=column(); panel.setPadding(14,10,14,10);
+                for(int i=0;i<items.length();i++){
+                    JSONObject creator=items.optJSONObject(i); if(creator==null) continue;
+                    String name=creator.optString("name","Creator");
+                    String status=creator.optString("monetizationStatus","under_review");
+                    panel.addView(label(name+"  •  ID "+creator.optLong("creatorId"),15,Color.rgb(25,48,76),true));
+                    panel.addView(label(creator.optString("email",""),12,Color.DKGRAY,false));
+                    panel.addView(label("Status: "+status.replace('_',' ')+" | Pending ₹"+(creator.optLong("pendingMinor",0)/100.0)+" | Paid ₹"+(creator.optLong("paidMinor",0)/100.0),13,Color.DKGRAY,false));
+                    Button change=actionButton("Change Monetization Status",Color.rgb(235,241,248),Color.rgb(25,65,105));
+                    long creatorId=creator.optLong("creatorId",0);
+                    change.setOnClickListener(v->{
+                        String[] choices={"under_review","eligible","restricted","not_eligible"};
+                        new AlertDialog.Builder(MainActivity.this).setTitle("Set creator status")
+                            .setItems(choices,(dialog,which)->{
+                                try {
+                                    JSONObject body=new JSONObject(); body.put("status",choices[which]);
+                                    ApiClient.request(MainActivity.this,"PATCH","/api/admin/monetization/creators/"+creatorId+"/status",body,true,new ApiClient.Callback(){
+                                        public void onSuccess(JSONObject result){ info("Creator status updated."); loadAdminCreators(); }
+                                        public void onError(String error){ info("Status update failed: "+error); }
+                                    });
+                                } catch(Exception e){ info("Could not prepare status update."); }
+                            }).show();
+                    });
+                    panel.addView(change);
+                    Button earning=actionButton("Record Approved Creator Earning",Color.rgb(235,241,248),Color.rgb(25,65,105));
+                    earning.setOnClickListener(v->recordAdminEarningDialog(creatorId));
+                    panel.addView(earning);
+                    panel.addView(new android.view.View(MainActivity.this){{
+                        setBackgroundColor(Color.rgb(225,230,236));
+                    }},new LinearLayout.LayoutParams(-1,1));
+                }
+                ScrollView scroll=new ScrollView(MainActivity.this); scroll.addView(panel);
+                new AlertDialog.Builder(MainActivity.this).setTitle("Creator Accounts").setView(scroll).setPositiveButton("Close",null).show();
+            }
+            public void onError(String error){ info("Could not load creators: "+error); }
+        });
+    }
+
+
+
+
+    private void loadAdminCampaigns() {
+        ApiClient.request(this,"GET","/api/admin/monetization/campaigns",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject data){
+                JSONArray items=data.optJSONArray("items");
+                if(items==null || items.length()==0){ info("No advertiser campaign drafts saved."); return; }
+                LinearLayout panel=column(); panel.setPadding(14,10,14,10);
+                for(int i=0;i<items.length();i++){
+                    JSONObject item=items.optJSONObject(i); if(item==null) continue;
+                    panel.addView(label(item.optString("name","Campaign"),15,Color.rgb(25,48,76),true));
+                    panel.addView(label(item.optString("advertiser","")+" • "+item.optString("placement","")+" • "+item.optString("status","draft"),13,Color.DKGRAY,false));
+                    panel.addView(label("Draft budget: ₹"+(item.optLong("budgetMinor",0)/100.0),13,Color.DKGRAY,false));
+                }
+                ScrollView scroll=new ScrollView(MainActivity.this); scroll.addView(panel);
+                new AlertDialog.Builder(MainActivity.this).setTitle("Advertiser Campaign Drafts").setView(scroll).setPositiveButton("Close",null).show();
+            }
+            public void onError(String error){ info("Could not load campaign drafts: "+error); }
+        });
+    }
+
+    private void loadAdminPayoutQueue() {
+        ApiClient.request(this,"GET","/api/admin/monetization/payouts",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject data){
+                JSONArray items=data.optJSONArray("items");
+                if(items==null || items.length()==0){ info("No approved payouts are waiting."); return; }
+                LinearLayout panel=column(); panel.setPadding(14,10,14,10);
+                for(int i=0;i<items.length();i++){
+                    JSONObject item=items.optJSONObject(i); if(item==null) continue;
+                    long ledgerId=item.optLong("ledgerId",0);
+                    panel.addView(label(item.optString("creatorName","Creator")+" • Ledger #"+ledgerId,15,Color.rgb(25,48,76),true));
+                    panel.addView(label("₹"+(item.optLong("amountMinor",0)/100.0)+" • "+item.optString("sourceType","")+" • "+item.optString("status",""),13,Color.DKGRAY,false));
+                    Button paid=actionButton("Mark Paid After Bank Transfer",Color.rgb(235,241,248),Color.rgb(25,65,105));
+                    paid.setOnClickListener(v->{
+                        EditText ref=new EditText(MainActivity.this); ref.setHint("Bank transfer / payout reference");
+                        new AlertDialog.Builder(MainActivity.this).setTitle("Confirm External Payment").setMessage("Only continue after the money has actually been transferred.")
+                            .setView(ref).setNegativeButton("Cancel",null).setPositiveButton("Confirm",(d,w)->{
+                                try {
+                                    JSONObject body=new JSONObject(); body.put("payoutReference",ref.getText().toString().trim());
+                                    ApiClient.request(MainActivity.this,"POST","/api/admin/monetization/payouts/"+ledgerId+"/mark-paid",body,true,new ApiClient.Callback(){
+                                        public void onSuccess(JSONObject result){ info("Payout marked paid with reference."); loadAdminPayoutQueue(); }
+                                        public void onError(String error){ info("Payout update failed: "+error); }
+                                    });
+                                } catch(Exception e){ info("Could not prepare payout reference."); }
+                            }).show();
+                    });
+                    panel.addView(paid);
+                }
+                ScrollView scroll=new ScrollView(MainActivity.this); scroll.addView(panel);
+                new AlertDialog.Builder(MainActivity.this).setTitle("Approved Payout Queue").setView(scroll).setPositiveButton("Close",null).show();
+            }
+            public void onError(String error){ info("Could not load payout queue: "+error); }
+        });
+    }
+
+    private void createAdminCampaignDialog() {
+        LinearLayout form=column(); form.setPadding(12,8,12,8);
+        EditText name=new EditText(this); name.setHint("Campaign name");
+        EditText advertiser=new EditText(this); advertiser.setHint("Advertiser / business");
+        EditText placement=new EditText(this); placement.setHint("Placement: feed, video, reels, story");
+        EditText budget=new EditText(this); budget.setHint("Budget in INR (e.g. 5000)"); budget.setInputType(8194);
+        form.addView(name); form.addView(advertiser); form.addView(placement); form.addView(budget);
+        new AlertDialog.Builder(this).setTitle("New Campaign Draft").setView(form)
+            .setNegativeButton("Cancel",null).setPositiveButton("Save Draft",(d,w)->{
+                try {
+                    double rupees=Double.parseDouble(budget.getText().toString().trim());
+                    if(rupees<=0) throw new IllegalArgumentException();
+                    JSONObject body=new JSONObject();
+                    body.put("name",name.getText().toString().trim());
+                    body.put("advertiser",advertiser.getText().toString().trim());
+                    body.put("placement",placement.getText().toString().trim().toLowerCase());
+                    body.put("budgetMinor",Math.round(rupees*100));
+                    ApiClient.request(this,"POST","/api/admin/monetization/campaigns",body,true,new ApiClient.Callback(){
+                        public void onSuccess(JSONObject result){ info("Campaign draft saved. It is not an active advertisement."); adminMonetizationPanel(); }
+                        public void onError(String error){ info("Campaign draft failed: "+error); }
+                    });
+                } catch(Exception e){ info("Enter a valid positive budget and complete campaign details."); }
+            }).show();
+    }
+
+    private void recordAdminEarningDialog(long creatorId) {
+        LinearLayout form=column(); form.setPadding(12,8,12,8);
+        EditText amount=new EditText(this); amount.setHint("Amount in INR");
+        amount.setInputType(8194);
+        EditText source=new EditText(this); source.setHint("Source: content, gift, subscription, brand_deal, adjustment");
+        EditText reference=new EditText(this); reference.setHint("Reference (optional)");
+        form.addView(amount); form.addView(source); form.addView(reference);
+        new AlertDialog.Builder(this).setTitle("Record Creator Earning").setView(form)
+            .setMessage("Only record an amount supported by verified revenue or an approved adjustment.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Save Approved Entry",(d,w)->{
+                try {
+                    double rupees=Double.parseDouble(amount.getText().toString().trim());
+                    if(rupees<=0) throw new IllegalArgumentException();
+                    JSONObject body=new JSONObject();
+                    body.put("creatorId",creatorId);
+                    body.put("amountMinor",Math.round(rupees*100));
+                    body.put("sourceType",source.getText().toString().trim().toLowerCase());
+                    body.put("reference",reference.getText().toString().trim());
+                    ApiClient.request(this,"POST","/api/admin/monetization/earnings",body,true,new ApiClient.Callback(){
+                        public void onSuccess(JSONObject result){ info("Approved earning entry recorded."); loadAdminCreators(); }
+                        public void onError(String error){ info("Earning entry failed: "+error); }
+                    });
+                } catch(Exception e){ info("Enter a valid positive amount and source type."); }
+            }).show();
+    }
+
     private void creatorDashboard() {
         if(ApiClient.getToken(this).isEmpty()){ info("Please log in to view the Creator Dashboard."); return; }
         ApiClient.request(this,"GET","/api/creator/dashboard",null,true,new ApiClient.Callback(){
@@ -983,6 +1350,14 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+    private void pickProfileImage(int requestCode) {
+        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.setType("image/*");
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        startActivityForResult(intent,requestCode);
+    }
+
     private void editOnlineProfile() {
         if(ApiClient.getToken(this).isEmpty()){ info("Please log in to edit your profile."); return; }
         ApiClient.request(this,"GET","/api/profile",null,true,new ApiClient.Callback(){
@@ -993,18 +1368,21 @@ public class MainActivity extends Activity {
                 EditText bio=new EditText(MainActivity.this); bio.setHint("Write about yourself (up to 500 characters)");
                 bio.setMinLines(2); bio.setText(p.optString("bio",""));
                 EditText avatar=new EditText(MainActivity.this); avatar.setSingleLine(true);
-                avatar.setHint("Profile Photo HTTPS URL"); avatar.setText(p.optString("avatarUrl",""));
+                avatar.setHint("Profile Photo URL"); avatar.setText(p.optString("avatarUrl",""));
+                Button chooseAvatar=actionButton("Choose Profile Photo from Phone",Color.rgb(225,238,250),Color.rgb(25,75,130));
+                chooseAvatar.setOnClickListener(v->pickProfileImage(PICK_PROFILE_AVATAR));
                 Spinner visibility=new Spinner(MainActivity.this);
                 String[] visibilityOptions={"Public","Followers Only","Private"};
                 ArrayAdapter<String> visibilityAdapter=new ArrayAdapter<>(MainActivity.this,android.R.layout.simple_spinner_item,visibilityOptions);
                 visibilityAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item); visibility.setAdapter(visibilityAdapter);
                 String currentVisibility=p.optString("visibility","public"); visibility.setSelection("private".equals(currentVisibility)?2:("followers".equals(currentVisibility)?1:0));
                 EditText cover=new EditText(MainActivity.this); cover.setSingleLine(true);
-                cover.setHint("Cover Photo HTTPS URL"); cover.setText(p.optString("coverUrl",""));
-                panel.addView(name); panel.addView(bio); panel.addView(avatar); panel.addView(cover);
+                cover.setHint("Cover Photo URL"); cover.setText(p.optString("coverUrl",""));
+                Button chooseCover=actionButton("Choose Cover Photo from Phone",Color.rgb(225,238,250),Color.rgb(25,75,130));
+                chooseCover.setOnClickListener(v->pickProfileImage(PICK_PROFILE_COVER));
+                panel.addView(name); panel.addView(bio); panel.addView(avatar); panel.addView(chooseAvatar); panel.addView(cover); panel.addView(chooseCover);
                 panel.addView(label("Who can see your profile?",14,Color.DKGRAY,true)); panel.addView(visibility);
                 new AlertDialog.Builder(MainActivity.this).setTitle("Edit Profile")
-                    .setMessage("Photo links are currently saved as URLs. Direct photo uploads will be added later.")
                     .setView(panel).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{
                         JSONObject body=new JSONObject();
                         try{
@@ -1113,27 +1491,54 @@ public class MainActivity extends Activity {
         if(ApiClient.getToken(this).isEmpty()){ info("Please log in to create a group."); return; }
         LinearLayout panel=column();
         EditText title=new EditText(this); title.setHint("Group Name");
-        EditText ids=new EditText(this); ids.setHint("Member IDs, separated by commas (e.g. 12,15)");
-        ids.setInputType(android.text.InputType.TYPE_CLASS_TEXT);
-        panel.addView(title); panel.addView(ids);
+        EditText query=new EditText(this); query.setSingleLine(true); query.setHint("Search members by name");
+        TextView selectedLabel=label("Selected members: none",13,Color.rgb(70,85,100),false);
+        ArrayList<Long> selectedIds=new ArrayList<>();
+        Button find=actionButton("Search & Select Members",Color.rgb(225,238,250),Color.rgb(25,75,130));
+        find.setOnClickListener(v->{
+            String q=query.getText().toString().trim();
+            if(q.length()<2){ info("Enter at least 2 letters to search members."); return; }
+            try{
+                String encoded=java.net.URLEncoder.encode(q,"UTF-8");
+                ApiClient.request(this,"GET","/api/users/search?q="+encoded+"&limit=20",null,true,new ApiClient.Callback(){
+                    public void onSuccess(JSONObject result){
+                        JSONArray rows=result.optJSONArray("items");
+                        if(rows==null||rows.length()==0){ info("No members found."); return; }
+                        ArrayList<JSONObject> people=new ArrayList<>();
+                        ArrayList<String> names=new ArrayList<>();
+                        boolean[] checked=new boolean[rows.length()];
+                        for(int i=0;i<rows.length();i++){
+                            JSONObject person=rows.optJSONObject(i); if(person==null) continue;
+                            people.add(person); long id=person.optLong("id");
+                            names.add(person.optString("name","RAVIKO Member")+"  ·  ID "+id);
+                            checked[i]=selectedIds.contains(id);
+                        }
+                        new AlertDialog.Builder(MainActivity.this).setTitle("Choose group members")
+                            .setMultiChoiceItems(names.toArray(new String[0]),checked,(dlg,which,isChecked)->{
+                                long id=people.get(which).optLong("id");
+                                if(isChecked){ if(!selectedIds.contains(id)) selectedIds.add(id); }
+                                else selectedIds.remove(id);
+                            }).setPositiveButton("Done",(dlg,w)->selectedLabel.setText("Selected members: "+selectedIds.size()))
+                            .setNegativeButton("Cancel",null).show();
+                    }
+                    public void onError(String error){ info("Member search failed: "+error); }
+                });
+            }catch(Exception e){ info("Could not search members."); }
+        });
+        panel.addView(title); panel.addView(query); panel.addView(find); panel.addView(selectedLabel);
         new AlertDialog.Builder(this).setTitle("New Group Chat").setView(panel)
             .setNegativeButton("Cancel",null).setPositiveButton("Create",(d,w)->{
-                try {
-                    JSONArray members=new JSONArray();
-                    for(String part:ids.getText().toString().split(",")){
-                        String value=part.trim(); if(!value.isEmpty()) members.put(Long.parseLong(value));
-                    }
-                    if(members.length()<2){ info("Enter at least two other member IDs for the group."); return; }
-                    JSONObject payload=new JSONObject(); payload.put("memberIds",members);
-                    payload.put("title",title.getText().toString().trim());
+                if(selectedIds.size()<2){ info("Select at least two other members."); return; }
+                try{
+                    JSONArray members=new JSONArray(); for(Long id:selectedIds) members.put(id);
+                    JSONObject payload=new JSONObject(); payload.put("memberIds",members); payload.put("title",title.getText().toString().trim());
                     ApiClient.request(this,"POST","/api/chats",payload,true,new ApiClient.Callback(){
-                        public void onSuccess(JSONObject result){ info("Group chat created."); openChat(result.optLong("id"),result.optString("title","RAVIKO Group")); }
+                        public void onSuccess(JSONObject result){ info("Group chat created."); openChat(result.optLong("id"),result.optString("title","RAVIKO Group"),true); }
                         public void onError(String error){ info("Could not create group: "+error); }
                     });
-                } catch(Exception e){ info("Enter valid member IDs, e.g. 12,15"); }
+                }catch(Exception e){ info("Could not create group."); }
             }).show();
     }
-
     private void loadBlockedMembers() {
         if(ApiClient.getToken(this).isEmpty()){ info("Please log in to view blocked members."); return; }
         ApiClient.request(this,"GET","/api/users/blocked",null,true,new ApiClient.Callback(){
@@ -1214,61 +1619,211 @@ public class MainActivity extends Activity {
                 new AlertDialog.Builder(MainActivity.this).setTitle("Your Chats")
                     .setItems(titles.toArray(new String[0]),(d,index)->{
                         JSONObject selected=chats.get(index);
-                        openChat(selected.optLong("id"),selected.optString("title","RAVIKO Chat"));
+                        openChat(selected.optLong("id"),selected.optString("title","RAVIKO Chat"),"group".equals(selected.optString("type","")));
                     }).setPositiveButton("Refresh", (d,w)->loadChats()).setNegativeButton("Close",null).show();
             }
             public void onError(String error){ info("Could not load chats: "+error); }
         });
     }
 
-    private void openChat(long chatId,String title) {
+    private void openChat(long chatId,String title) { openChat(chatId,title,false); }
+    private void openChat(long chatId,String title,boolean group) {
         ApiClient.request(this,"GET","/api/chats/"+chatId+"/messages?limit=50",null,true,new ApiClient.Callback(){
             public void onSuccess(JSONObject result){
                 JSONArray rows=result.optJSONArray("items");
-                StringBuilder history=new StringBuilder();
-                if(rows!=null) for(int i=rows.length()-1;i>=0;i--){
-                    JSONObject m=rows.optJSONObject(i);
-                    if(m!=null) history.append(m.optString("senderName","Member")).append(": ")
-                        .append(m.optString("body","")).append("\n\n");
-                }
-                showChatComposer(chatId,title,history.toString());
+                showChatComposer(chatId,title,rows==null?new JSONArray():rows,group);
             }
             public void onError(String error){ info("Could not load messages: "+error); }
         });
     }
 
-    private void showChatComposer(long chatId,String title,String history) {
-        LinearLayout panel=column(); panel.setPadding(12,10,12,10);
-        LinearLayout heading=column(); heading.setPadding(14,12,14,12);
+    private void showChatComposer(long chatId,String title,JSONArray rows) { showChatComposer(chatId,title,rows,false); }
+    private void showChatComposer(long chatId,String title,JSONArray rows,boolean group) {
+        final JSONArray[] currentRows={rows};
+        LinearLayout panel=column();
+        panel.setPadding(dp(12),dp(10),dp(12),dp(10));
+        panel.setBackgroundColor(Color.rgb(241,245,249));
+        LinearLayout heading=column();
+        heading.setPadding(dp(14),dp(12),dp(14),dp(12));
         heading.setBackground(panelShape(Color.rgb(20,55,98),16));
-        heading.addView(label(title,17,Color.WHITE,true));
-        heading.addView(label("RAVIKO Private Chat",12,Color.rgb(220,233,248),false));
+        TextView headingTitle=label(title,17,Color.WHITE,true);
+        heading.addView(headingTitle);
+        TextView countLabel=label(currentRows[0].length()+" messages · Auto refresh on",12,Color.rgb(220,233,248),false);
+        heading.addView(countLabel);
         panel.addView(heading);
-        TextView messages=label(history.isEmpty()?"Start this conversation.\nSend your first message.":history,14,Color.rgb(45,58,75),false);
-        messages.setPadding(12,12,12,12);
-        ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true); scroll.addView(messages);
+        if(group){
+            Button manage=actionButton("Group Members & Settings",Color.rgb(225,238,250),Color.rgb(25,75,130));
+            manage.setOnClickListener(v->manageGroup(chatId,title));
+            panel.addView(manage);
+        }
+        ScrollView scroll=new ScrollView(this);
+        scroll.setFillViewport(true);
+        LinearLayout messageList=column();
+        messageList.setPadding(dp(4),dp(8),dp(4),dp(8));
+        scroll.addView(messageList);
         LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,0,1);
-        sp.topMargin=8; sp.bottomMargin=8; panel.addView(scroll,sp);
-        LinearLayout composer=new LinearLayout(this); composer.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        EditText input=new EditText(this); input.setHint("Write a message…"); input.setMinLines(1); input.setMaxLines(4);
+        sp.topMargin=dp(8); sp.bottomMargin=dp(8);
+        panel.addView(scroll,sp);
+        Runnable renderMessages = () -> {
+            messageList.removeAllViews();
+            JSONArray visibleRows=currentRows[0];
+            if(visibleRows==null || visibleRows.length()==0){
+                TextView empty=label("Start this conversation.\nSend your first message.",14,Color.rgb(90,105,120),false);
+                empty.setGravity(android.view.Gravity.CENTER);
+                empty.setPadding(dp(16),dp(30),dp(16),dp(30));
+                messageList.addView(empty);
+            } else {
+                for(int i=visibleRows.length()-1;i>=0;i--){
+                    JSONObject message=visibleRows.optJSONObject(i); if(message==null) continue;
+                    LinearLayout bubble=column();
+                    bubble.setPadding(dp(12),dp(9),dp(12),dp(9));
+                    bubble.setBackground(panelShape(i%2==0?Color.WHITE:Color.rgb(229,241,250),14));
+                    TextView sender=label(message.optString("senderName","RAVIKO Member"),12,Color.rgb(20,105,145),true);
+                    sender.setPadding(0,0,0,dp(3));
+                    TextView body=label(message.optString("body",""),15,Color.rgb(35,48,62),false);
+                    body.setPadding(0,0,0,dp(3));
+                    bubble.addView(sender); bubble.addView(body);
+                    if(!message.optString("createdAt","").isEmpty()) bubble.addView(label(message.optString("createdAt",""),10,Color.rgb(115,128,140),false));
+                    LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2);
+                    bp.setMargins(dp(3),dp(4),dp(28),dp(4));
+                    messageList.addView(bubble,bp);
+                }
+            }
+            countLabel.setText((currentRows[0]==null?0:currentRows[0].length())+" messages · Auto refresh on");
+        };
+        renderMessages.run();
+        LinearLayout composer=new LinearLayout(this);
+        composer.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        composer.setPadding(dp(5),dp(5),dp(5),dp(5));
+        composer.setBackground(panelShape(Color.WHITE,24));
+        EditText input=new EditText(this);
+        input.setHint("Write a message…"); input.setMinLines(1); input.setMaxLines(4); input.setTextSize(15);
         composer.addView(input,new LinearLayout.LayoutParams(0,-2,1));
         Button send=actionButton("Send  ➤",Color.rgb(25,91,155),Color.WHITE);
         composer.addView(send); panel.addView(composer);
         final AlertDialog dialog=new AlertDialog.Builder(this).setTitle("RAVIKO Chat")
             .setView(panel).setNegativeButton("Close",null)
             .setNeutralButton("↻ Refresh",(d,w)->openChat(chatId,title)).create();
+        final Handler refreshHandler=new Handler(Looper.getMainLooper());
+        final Runnable[] refreshTask=new Runnable[1];
+        refreshTask[0]=()->{
+            if(!dialog.isShowing()) return;
+            ApiClient.request(MainActivity.this,"GET","/api/chats/"+chatId+"/messages?limit=50",null,true,new ApiClient.Callback(){
+                public void onSuccess(JSONObject result){
+                    JSONArray latest=result.optJSONArray("items");
+                    if(latest!=null && latest.length()>0){
+                        long oldNewest=rows.length()==0?0:rows.optJSONObject(0).optLong("id",0);
+                        long newNewest=latest.optJSONObject(0)==null?oldNewest:latest.optJSONObject(0).optLong("id",oldNewest);
+                        if(newNewest>oldNewest){
+                            currentRows[0]=latest;
+                            renderMessages.run();
+                            scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+                        }
+                    }
+                }
+                public void onError(String error) { /* Keep the chat open; next cycle retries. */ }
+            });
+            refreshHandler.postDelayed(refreshTask[0],5000);
+        };
+        dialog.setOnDismissListener(d->refreshHandler.removeCallbacks(refreshTask[0]));
         send.setOnClickListener(v->{
-            String body=input.getText().toString().trim();
-            if(body.isEmpty()) return;
+            String body=input.getText().toString().trim(); if(body.isEmpty()) return;
             send.setEnabled(false);
-            JSONObject payload=new JSONObject();
-            try{payload.put("body",body);}catch(Exception ignored){}
+            JSONObject payload=new JSONObject(); try{payload.put("body",body);}catch(Exception ignored){}
             ApiClient.request(this,"POST","/api/chats/"+chatId+"/messages",payload,true,new ApiClient.Callback(){
-                public void onSuccess(JSONObject result){ dialog.dismiss(); info("Message sent."); openChat(chatId,title); }
+                public void onSuccess(JSONObject result){ dialog.dismiss(); openChat(chatId,title,group); }
                 public void onError(String error){ send.setEnabled(true); info("Could not send message: "+error); }
             });
         });
         dialog.show();
+        refreshHandler.postDelayed(refreshTask[0],5000);
+    }
+
+    private void manageGroup(long chatId,String currentTitle) {
+        ApiClient.request(this,"GET","/api/chats/"+chatId+"/members",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject result){
+                JSONArray members=result.optJSONArray("items");
+                boolean isCreator=false;
+                if(members!=null) for(int i=0;i<members.length();i++){
+                    JSONObject member=members.optJSONObject(i);
+                    if(member!=null && member.optBoolean("isMe",false)){ isCreator=member.optBoolean("isCreator",false); break; }
+                }
+                final boolean creator=isCreator;
+                ArrayList<String> options=new ArrayList<>();
+                options.add("View members"); options.add("Add members"); options.add("Rename group");
+                if(!creator) options.add("Leave group");
+                new AlertDialog.Builder(MainActivity.this).setTitle("Group settings")
+                    .setItems(options.toArray(new String[0]),(d,which)->{
+                        if(which==0) showGroupMembers(chatId,currentTitle);
+                        else if(which==1) addGroupMembers(chatId,currentTitle);
+                        else if(which==2) renameGroup(chatId,currentTitle);
+                        else new AlertDialog.Builder(MainActivity.this).setMessage("Do you want to leave this group?")
+                            .setNegativeButton("Cancel",null).setPositiveButton("Leave",(x,w)->
+                                ApiClient.request(MainActivity.this,"DELETE","/api/chats/"+chatId+"/members/me",null,true,new ApiClient.Callback(){
+                                    public void onSuccess(JSONObject r){info("You left the group.");loadChats();}
+                                    public void onError(String e){info("Could not leave group: "+e);}
+                                })).show();
+                    }).show();
+            }
+            public void onError(String error){info("Could not load group settings: "+error);}
+        });
+    }
+    private void showGroupMembers(long chatId,String title) {
+        ApiClient.request(this,"GET","/api/chats/"+chatId+"/members",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject result){
+                JSONArray rows=result.optJSONArray("items");
+                StringBuilder text=new StringBuilder();
+                if(rows!=null) for(int i=0;i<rows.length();i++){
+                    JSONObject m=rows.optJSONObject(i); if(m!=null) text.append(m.optString("name","Member"))
+                        .append(m.optBoolean("isCreator",false)?" (Creator)":"").append("\n");
+                }
+                info(text.length()==0?"Member list unavailable.":text.toString());
+            }
+            public void onError(String error){info("Could not load group members: "+error);}
+        });
+    }
+    private void addGroupMembers(long chatId,String title) {
+        EditText query=new EditText(this); query.setHint("Search by member name");
+        new AlertDialog.Builder(this).setTitle("Add group members").setView(query)
+            .setNegativeButton("Close",null).setPositiveButton("Search",(d,w)->{
+                String q=query.getText().toString().trim();
+                if(q.length()<2){info("Enter at least two letters.");return;}
+                try{
+                    String encoded=java.net.URLEncoder.encode(q,"UTF-8");
+                    ApiClient.request(this,"GET","/api/users/search?q="+encoded+"&limit=30",null,true,new ApiClient.Callback(){
+                        public void onSuccess(JSONObject result){
+                            JSONArray rows=result.optJSONArray("items");
+                            if(rows==null||rows.length()==0){info("No members found.");return;}
+                            ArrayList<JSONObject> people=new ArrayList<>();ArrayList<String> names=new ArrayList<>();
+                            for(int i=0;i<rows.length();i++){JSONObject p=rows.optJSONObject(i);if(p!=null){people.add(p);names.add(p.optString("name","Member")+" · ID "+p.optLong("id"));}}
+                            boolean[] checked=new boolean[names.size()];
+                            new AlertDialog.Builder(MainActivity.this).setTitle("Select members")
+                                .setMultiChoiceItems(names.toArray(new String[0]),checked,(dlg,index,on)->checked[index]=on)
+                                .setNegativeButton("Cancel",null).setPositiveButton("Add",(dlg,which)->{
+                                    JSONArray ids=new JSONArray();for(int i=0;i<checked.length;i++)if(checked[i])ids.put(people.get(i).optLong("id"));
+                                    if(ids.length()==0){info("Select at least one member.");return;}
+                                    JSONObject body=new JSONObject();try{body.put("memberIds",ids);}catch(Exception ignored){}
+                                    ApiClient.request(MainActivity.this,"POST","/api/chats/"+chatId+"/members",body,true,new ApiClient.Callback(){
+                                        public void onSuccess(JSONObject r){info("Group members added: "+r.optInt("added",0));}
+                                        public void onError(String e){info("Could not add members: "+e);}
+                                    });
+                                }).show();
+                        }
+                        public void onError(String error){info("Member search failed: "+error);}
+                    });
+                }catch(Exception e){info("Could not search members.");}
+            }).show();
+    }
+    private void renameGroup(long chatId,String oldTitle) {
+        EditText title=new EditText(this);title.setSingleLine(true);title.setText(oldTitle);
+        new AlertDialog.Builder(this).setTitle("Rename group").setView(title)
+            .setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{
+                JSONObject body=new JSONObject();try{body.put("title",title.getText().toString().trim());}catch(Exception ignored){}
+                ApiClient.request(this,"PATCH","/api/chats/"+chatId+"/title",body,true,new ApiClient.Callback(){
+                    public void onSuccess(JSONObject r){info("Group name updated.");openChat(chatId,r.optString("title",oldTitle),true);}
+                    public void onError(String e){info("Could not rename group: "+e);}
+                });
+            }).show();
     }
 
     private void loadNotifications() {
@@ -1385,20 +1940,22 @@ public class MainActivity extends Activity {
     }
 
     private void registerDialog() {
-        LinearLayout panel=column();
-        EditText name=new EditText(this); name.setHint("Your Name"); name.setSingleLine(true);
-        EditText email=new EditText(this); email.setHint("Email"); email.setSingleLine(true);
-        email.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
-        EditText password=new EditText(this); password.setHint("Password (at least 8 characters)"); password.setSingleLine(true);
-        password.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        panel.addView(name); panel.addView(email); panel.addView(password);
-        new AlertDialog.Builder(this).setTitle("Create RAVIKO Account").setView(panel)
+        LinearLayout panel=column(); panel.setPadding(dp(12),dp(8),dp(12),dp(8));
+        EditText firstName=new EditText(this); firstName.setHint("First name"); firstName.setSingleLine(true);
+        EditText lastName=new EditText(this); lastName.setHint("Surname / Last name"); lastName.setSingleLine(true);
+        EditText mobile=new EditText(this); mobile.setHint("Mobile number (10 digits)"); mobile.setSingleLine(true); mobile.setInputType(android.text.InputType.TYPE_CLASS_PHONE);
+        EditText email=new EditText(this); email.setHint("Email address"); email.setSingleLine(true); email.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        EditText address=new EditText(this); address.setHint("Address (house, street, city, state, PIN)"); address.setMinLines(2); address.setMaxLines(3);
+        EditText password=new EditText(this); password.setHint("Password (at least 8 characters)"); password.setSingleLine(true); password.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        panel.addView(firstName); panel.addView(lastName); panel.addView(mobile); panel.addView(email); panel.addView(address); panel.addView(password);
+        ScrollView scroll=new ScrollView(this); scroll.addView(panel);
+        new AlertDialog.Builder(this).setTitle("Create Your RAVIKO Account").setView(scroll)
             .setNegativeButton("Cancel",null).setPositiveButton("Register",(d,w)->{
-                ApiClient.register(this,name.getText().toString().trim(),email.getText().toString().trim(),password.getText().toString(),new ApiClient.Callback(){
-                    public void onSuccess(JSONObject result){
-                        ApiClient.saveToken(MainActivity.this,result.optString("token",""));
-                        info("Account created and logged in."); showProfile();
-                    }
+                String phone=mobile.getText().toString().trim();
+                if(!phone.matches("[6-9][0-9]{9}")){ info("Enter a valid 10-digit Indian mobile number."); return; }
+                if(firstName.getText().toString().trim().isEmpty() || lastName.getText().toString().trim().isEmpty() || address.getText().toString().trim().isEmpty() || email.getText().toString().trim().isEmpty() || password.getText().toString().length()<8){ info("Please fill every field. Password must be at least 8 characters."); return; }
+                ApiClient.register(this,firstName.getText().toString().trim(),lastName.getText().toString().trim(),phone,address.getText().toString().trim(),email.getText().toString().trim(),password.getText().toString(),new ApiClient.Callback(){
+                    public void onSuccess(JSONObject result){ ApiClient.saveToken(MainActivity.this,result.optString("token","")); info("Account created and logged in."); showProfile(); }
                     public void onError(String message){ info("Registration failed: "+message); }
                 });
             }).show();
@@ -1427,6 +1984,151 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             info("Could not share video: " + e.getMessage());
         }
+    }
+
+
+    private boolean requireOnline(){ if(ApiClient.getToken(this).isEmpty()){info("Please log in to use this feature.");return false;} if(ApiClient.getBaseUrl(this).isEmpty()){info("Connect the RAVIKO server in Profile > Server Settings first.");return false;} return true; }
+
+    private void showSocialHub(){
+        base("Explore RAVIKO");
+        LinearLayout panel=column(); panel.setPadding(dp(12),dp(10),dp(12),dp(18));
+        panel.addView(label("Explore your community",20,Color.rgb(20,45,82),true));
+        String[][] items={{"Stories","Share a photo or video for 24 hours"},{"Reels","Watch video posts"},{"Marketplace","Buy and sell with members"},{"Events","Create and discover events"},{"Groups & Chats","Open your conversations"},{"Search","Find people, posts and listings"},{"Notifications","See recent activity"}};
+        Runnable[] actions={()->loadStories(),()->loadReels(),()->loadMarketplace(),()->loadEvents(),()->loadChats(),()->searchPeople(),()->loadNotifications()};
+        for(int i=0;i<items.length;i++){final int n=i;addProfileAction(panel,items[i][0],items[i][1],actions[i]);}
+        ScrollView sc=new ScrollView(this);sc.addView(panel);root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));addNav();
+    }
+
+    private void createStory(){
+        if(!requireOnline())return;
+        pendingStory=true;
+        pickMedia("*/*");
+    }
+    private void publishStory(Uri media){
+        if(media==null){info("Select a photo or video for your Story.");return;}
+        EditText caption=new EditText(this);caption.setHint("Write a Story caption (optional)");
+        new AlertDialog.Builder(this).setTitle("New 24-hour Story").setView(caption)
+          .setNegativeButton("Cancel",(d,w)->{pendingStory=false;})
+          .setPositiveButton("Share Story",(d,w)->{
+            String text=caption.getText().toString().trim();
+            ApiClient.uploadMedia(this,media,new ApiClient.Callback(){
+              public void onSuccess(JSONObject uploaded){
+                JSONObject body=new JSONObject();try{body.put("mediaId",uploaded.optString("id"));body.put("caption",text);}catch(Exception ignored){}
+                ApiClient.request(MainActivity.this,"POST","/api/stories",body,true,new ApiClient.Callback(){
+                  public void onSuccess(JSONObject result){info("Your Story is live for 24 hours.");showHome();}
+                  public void onError(String e){info("Story could not be published: "+e);}
+                });
+              }
+              public void onError(String e){info("Story upload failed: "+e);}
+            });
+          }).show();
+    }
+    private void loadStories(){
+      if(!requireOnline())return;
+      ApiClient.request(this,"GET","/api/stories",null,true,new ApiClient.Callback(){
+        public void onSuccess(JSONObject result){
+          JSONArray rows=result.optJSONArray("items");LinearLayout list=column();list.setPadding(14,10,14,10);
+          Button add=actionButton("＋ Add a Story",Color.rgb(20,157,148),Color.WHITE);add.setOnClickListener(v->createStory());list.addView(add);
+          if(rows==null||rows.length()==0)list.addView(label("No active Stories. Share one that disappears after 24 hours.",14,Color.GRAY,false));
+          else for(int i=0;i<rows.length();i++){JSONObject item=rows.optJSONObject(i);if(item==null)continue;String mediaId=item.optString("mediaId",""),mediaType=item.optString("mediaType","");list.addView(label(item.optString("name","Member")+" · "+item.optString("caption",""),15,Color.rgb(35,55,80),true));Button open=actionButton(mediaType.startsWith("video/")?"▶ Watch Story":"▧ View Story",Color.rgb(20,157,148),Color.WHITE);open.setOnClickListener(v->viewStoryMedia(mediaId,mediaType));list.addView(open);if(item.optBoolean("isOwner",false)){Button remove=actionButton("Delete My Story",Color.rgb(255,238,238),Color.rgb(150,55,55));remove.setOnClickListener(v->new AlertDialog.Builder(MainActivity.this).setMessage("Delete this Story?").setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,w)->deleteStory(item.optLong("id"))).show());list.addView(remove);}list.addView(label("Story expires: "+item.optString("expiresAt","after 24 hours"),11,Color.GRAY,false));}
+          ScrollView sc=new ScrollView(MainActivity.this);sc.addView(list);new AlertDialog.Builder(MainActivity.this).setTitle("Stories").setView(sc).setPositiveButton("Close",null).show();
+        }
+        public void onError(String e){info("Could not load Stories: "+e);}
+      });
+    }
+    private void deleteStory(long storyId){
+      ApiClient.request(this,"DELETE","/api/stories/"+storyId,null,true,new ApiClient.Callback(){
+        public void onSuccess(JSONObject result){info("Your Story was deleted.");loadStories();}
+        public void onError(String error){info("Could not delete Story: "+error);}
+      });
+    }
+
+    private void viewStoryMedia(String mediaId,String mediaType){
+      if(mediaId==null||mediaId.isEmpty()){info("Story media is unavailable.");return;}
+      if(mediaType!=null&&mediaType.startsWith("video/")){playReel(mediaId);return;}
+      ApiClient.downloadMedia(this,mediaId,new ApiClient.MediaFileCallback(){
+        public void onSuccess(File file){
+          Bitmap bitmap=BitmapFactory.decodeFile(file.getAbsolutePath());
+          if(bitmap==null){file.delete();info("Could not display this Story image.");return;}
+          ImageView image=new ImageView(MainActivity.this);
+          image.setImageBitmap(bitmap);image.setAdjustViewBounds(true);image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+          new AlertDialog.Builder(MainActivity.this).setTitle("RAVIKO Story").setView(image).setPositiveButton("Close",(d,w)->{bitmap.recycle();file.delete();}).setOnCancelListener(d->{bitmap.recycle();file.delete();}).show();
+        }
+        public void onError(String error){info("Story could not load: "+error);}
+      });
+    }
+
+    private void loadReels(){
+      if(!requireOnline())return;
+      ApiClient.request(this,"GET","/api/reels?page=0&size=30",null,true,new ApiClient.Callback(){
+        public void onSuccess(JSONObject result){
+          JSONArray rows=result.optJSONArray("items");LinearLayout list=column();list.setPadding(12,10,12,10);
+          if(rows==null||rows.length()==0)list.addView(label("No Reels yet. Publish a video post to see it here.",14,Color.GRAY,false));
+          else for(int i=0;i<rows.length();i++){JSONObject p=rows.optJSONObject(i);if(p==null)continue;String mediaId=p.optString("mediaId","");list.addView(label(p.optString("name","RAVIKO Member")+" · "+p.optString("body",""),15,Color.rgb(30,50,75),true));if(!mediaId.isEmpty()){Button play=actionButton("▶ Play Reel",Color.rgb(20,157,148),Color.WHITE);play.setOnClickListener(v->playReel(mediaId));list.addView(play);}list.addView(label(p.optString("likeCount","0")+" likes · "+p.optString("commentCount","0")+" comments",11,Color.GRAY,false));}
+          ScrollView sc=new ScrollView(MainActivity.this);sc.addView(list);new AlertDialog.Builder(MainActivity.this).setTitle("RAVIKO Reels").setView(sc).setPositiveButton("Close",null).show();
+        }
+        public void onError(String e){info("Could not load Reels: "+e);}
+      });
+    }
+    private void playReel(String mediaId){
+      ApiClient.downloadMedia(this,mediaId,new ApiClient.MediaFileCallback(){
+        public void onSuccess(File file){
+          ExoPlayer player=new ExoPlayer.Builder(MainActivity.this).build();
+          activePlayers.add(player);
+          PlayerView view=new PlayerView(MainActivity.this);
+          view.setPlayer(player);
+          view.setUseController(true);
+          view.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(320)));
+          player.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)));
+          player.prepare();player.play();
+          new AlertDialog.Builder(MainActivity.this).setTitle("RAVIKO Reel").setView(view).setOnDismissListener(d->{player.release();activePlayers.remove(player);file.delete();}).setPositiveButton("Close",(d,w)->{}).show();
+        }
+        public void onError(String error){info("Reel could not play: "+error);}
+      });
+    }
+    private void respondToEvent(long eventId,String response){
+      try{JSONObject body=new JSONObject();body.put("response",response);ApiClient.request(this,"PUT","/api/events/"+eventId+"/response",body,true,new ApiClient.Callback(){public void onSuccess(JSONObject r){info("Event response saved: "+response);loadEvents();}public void onError(String e){info("Could not save response: "+e);}});}catch(Exception e){info("Could not prepare response.");}
+    }
+
+    private void loadMarketplace(){
+      if(!requireOnline())return;
+      ApiClient.request(this,"GET","/api/marketplace/listings?page=0&size=30",null,true,new ApiClient.Callback(){
+        public void onSuccess(JSONObject result){
+          JSONArray rows=result.optJSONArray("items");LinearLayout list=column();list.setPadding(12,10,12,10);
+          Button sell=actionButton("＋ Create Listing",Color.rgb(20,157,148),Color.WHITE);sell.setOnClickListener(v->createListing());list.addView(sell);
+          if(rows==null||rows.length()==0)list.addView(label("No active listings yet.",14,Color.GRAY,false));
+          else for(int i=0;i<rows.length();i++){JSONObject x=rows.optJSONObject(i);if(x==null)continue;long listingId=x.optLong("id");list.addView(label(x.optString("title","Item")+" · ₹"+(x.optLong("priceMinor")/100),16,Color.rgb(30,50,75),true));list.addView(label(x.optString("description","")+"\n"+x.optString("city","")+" · "+x.optString("sellerName","Seller"),12,Color.GRAY,false));if(x.optBoolean("isOwner",false)){LinearLayout manage=new LinearLayout(MainActivity.this);Button sold=actionButton("Mark Sold",Color.rgb(224,246,243),Color.rgb(20,125,118));sold.setOnClickListener(v->updateListingStatus(listingId,"sold"));Button remove=actionButton("Remove Listing",Color.rgb(255,238,238),Color.rgb(150,55,55));remove.setOnClickListener(v->new AlertDialog.Builder(MainActivity.this).setMessage("Remove this listing from Marketplace?").setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,w)->updateListingStatus(listingId,"removed")).show());manage.addView(sold,new LinearLayout.LayoutParams(0,dp(44),1));manage.addView(remove,new LinearLayout.LayoutParams(0,dp(44),1));list.addView(manage);}else{long sellerId=x.optLong("sellerId");String sellerName=x.optString("sellerName","Seller");if(sellerId>0){Button contact=actionButton("✉ Contact Seller",Color.rgb(25,91,155),Color.WHITE);contact.setOnClickListener(v->startDirectChat(sellerId,sellerName));list.addView(contact);}}}
+          ScrollView sc=new ScrollView(MainActivity.this);sc.addView(list);new AlertDialog.Builder(MainActivity.this).setTitle("Marketplace").setView(sc).setPositiveButton("Close",null).show();
+        }
+        public void onError(String e){info("Could not load Marketplace: "+e);}
+      });
+    }
+    private void updateListingStatus(long listingId,String status){
+      try{JSONObject body=new JSONObject();body.put("status",status);ApiClient.request(this,"PATCH","/api/marketplace/listings/"+listingId+"/status",body,true,new ApiClient.Callback(){
+        public void onSuccess(JSONObject result){info(status.equals("sold")?"Listing marked as sold.":"Listing removed.");loadMarketplace();}
+        public void onError(String error){info("Only the seller can change this listing. "+error);}
+      });}catch(Exception e){info("Could not update listing status.");}
+    }
+    private void createListing(){
+      LinearLayout p=column();EditText title=new EditText(this);title.setHint("Product title");EditText desc=new EditText(this);desc.setHint("Description");EditText price=new EditText(this);price.setHint("Price in rupees");price.setInputType(2);EditText category=new EditText(this);category.setHint("Category");EditText city=new EditText(this);city.setHint("City");
+      p.addView(title);p.addView(desc);p.addView(price);p.addView(category);p.addView(city);
+      new AlertDialog.Builder(this).setTitle("Sell an item").setView(p).setNegativeButton("Cancel",null).setPositiveButton("Publish",(d,w)->{
+        try{String itemTitle=title.getText().toString().trim(),itemCategory=category.getText().toString().trim(),itemCity=city.getText().toString().trim();if(itemTitle.isEmpty()||itemCategory.isEmpty()||itemCity.isEmpty())throw new IllegalArgumentException("Enter product title, category and city.");long rupees=Long.parseLong(price.getText().toString().trim());if(rupees<0)throw new IllegalArgumentException("Price cannot be negative.");JSONObject b=new JSONObject();b.put("title",itemTitle);b.put("description",desc.getText().toString().trim());b.put("priceMinor",rupees*100);b.put("category",itemCategory);b.put("city",itemCity);ApiClient.request(this,"POST","/api/marketplace/listings",b,true,new ApiClient.Callback(){public void onSuccess(JSONObject r){info("Listing published.");loadMarketplace();}public void onError(String e){info("Listing failed: "+e);}});}catch(Exception ex){info("Enter a valid rupee price.");}
+      }).show();
+    }
+    private void loadEvents(){
+      if(!requireOnline())return;
+      ApiClient.request(this,"GET","/api/events?page=0&size=30",null,true,new ApiClient.Callback(){
+        public void onSuccess(JSONObject result){JSONArray rows=result.optJSONArray("items");LinearLayout list=column();list.setPadding(12,10,12,10);Button add=actionButton("＋ Create Event",Color.rgb(20,157,148),Color.WHITE);add.setOnClickListener(v->createEvent());list.addView(add);
+          if(rows==null||rows.length()==0)list.addView(label("No upcoming events.",14,Color.GRAY,false));
+          else for(int i=0;i<rows.length();i++){JSONObject e=rows.optJSONObject(i);if(e==null)continue;long eventId=e.optLong("id");list.addView(label(e.optString("title","Event"),16,Color.rgb(30,50,75),true));list.addView(label(e.optString("location","")+" · "+e.optString("startsAt",""),12,Color.GRAY,false));list.addView(label(e.optString("goingCount","0")+" going · Your response: "+e.optString("myResponse","none"),11,Color.GRAY,false));LinearLayout responses=new LinearLayout(MainActivity.this);for(String choice:new String[]{"going","interested","not_going"}){Button answer=actionButton(choice.equals("not_going")?"Can't go":choice.equals("going")?"Going":"Interested",Color.rgb(224,246,243),Color.rgb(20,125,118));answer.setOnClickListener(v->respondToEvent(eventId,choice));responses.addView(answer,new LinearLayout.LayoutParams(0,dp(44),1));}list.addView(responses);}
+          ScrollView sc=new ScrollView(MainActivity.this);sc.addView(list);new AlertDialog.Builder(MainActivity.this).setTitle("Events").setView(sc).setPositiveButton("Close",null).show();}
+        public void onError(String e){info("Could not load Events: "+e);}
+      });
+    }
+    private void createEvent(){
+      LinearLayout p=column();EditText title=new EditText(this);title.setHint("Event title");EditText desc=new EditText(this);desc.setHint("Description");EditText location=new EditText(this);location.setHint("Location");EditText start=new EditText(this);start.setHint("Start: 2026-12-20T18:00:00");EditText end=new EditText(this);end.setHint("End (optional): 2026-12-20T20:00:00");p.addView(title);p.addView(desc);p.addView(location);p.addView(start);p.addView(end);
+      new AlertDialog.Builder(this).setTitle("Create Event").setView(p).setNegativeButton("Cancel",null).setPositiveButton("Publish",(d,w)->{try{JSONObject b=new JSONObject();b.put("title",title.getText().toString().trim());b.put("description",desc.getText().toString().trim());b.put("location",location.getText().toString().trim());b.put("startsAt",start.getText().toString().trim());b.put("endsAt",end.getText().toString().trim());b.put("visibility","public");ApiClient.request(this,"POST","/api/events",b,true,new ApiClient.Callback(){public void onSuccess(JSONObject r){info("Event created.");loadEvents();}public void onError(String e){info("Event creation failed: "+e);}});}catch(Exception ex){info("Could not prepare Event.");}}).show();
     }
 
     private void info(String message) {
