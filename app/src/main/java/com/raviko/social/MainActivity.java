@@ -872,6 +872,18 @@ public class MainActivity extends Activity {
             followParams.gravity = android.view.Gravity.CENTER_VERTICAL;
             followParams.leftMargin = dp(8);
             author.addView(follow, followParams);
+            card.addView(author);
+            String facebookUrl = extractFacebookUrl(post.body);
+            String displayBody = post.body == null ? "" : post.body;
+            if (!facebookUrl.isEmpty()) displayBody = displayBody.replace(facebookUrl, "").trim();
+            final TextView postBodyView = displayBody.isEmpty() ? null : label(displayBody,16,Color.rgb(35,45,58),false);
+            if (postBodyView != null) {
+                postBodyView.setPadding(3,12,3,12);
+                postBodyView.setMaxLines(3);
+                postBodyView.setOnClickListener(v -> postBodyView.setMaxLines(
+                        postBodyView.getMaxLines() == 3 ? Integer.MAX_VALUE : 3));
+                card.addView(postBodyView);
+            }
             // RAVIKO post tools: a compact overflow menu, using our own visual language.
             TextView more = label("⋯", 23, Color.rgb(70,85,105), true);
             more.setGravity(android.view.Gravity.CENTER);
@@ -881,19 +893,6 @@ public class MainActivity extends Activity {
             moreParams.leftMargin = dp(6);
             more.setOnClickListener(v -> showPostOptions(post, more, postBodyView));
             author.addView(more, moreParams);
-            card.addView(author);
-            String facebookUrl = extractFacebookUrl(post.body);
-            String displayBody = post.body == null ? "" : post.body;
-            if (!facebookUrl.isEmpty()) displayBody = displayBody.replace(facebookUrl, "").trim();
-            TextView postBodyView = null;
-            if (!displayBody.isEmpty()) {
-                postBodyView=label(displayBody,16,Color.rgb(35,45,58),false);
-                postBodyView.setPadding(3,12,3,12);
-                postBodyView.setMaxLines(3);
-                postBodyView.setOnClickListener(v -> postBodyView.setMaxLines(
-                        postBodyView.getMaxLines() == 3 ? Integer.MAX_VALUE : 3));
-                card.addView(postBodyView);
-            }
             if (facebookUrl.isEmpty() && post.media != null && !post.media.isEmpty()) {
                 Uri mediaUri = Uri.parse(post.media);
                 if ("video".equals(post.type)) {
