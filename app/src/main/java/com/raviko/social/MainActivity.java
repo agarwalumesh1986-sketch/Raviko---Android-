@@ -140,13 +140,17 @@ public class MainActivity extends Activity {
         int responsiveHeight = Math.round(availableWidth * 9f / 16f);
         card.addView(web, new LinearLayout.LayoutParams(-1, responsiveHeight));
 
-        Button open = actionButton("Open video in Facebook", Color.rgb(35, 104, 210), Color.WHITE);
+        // Keep the fallback link visually secondary so the Facebook preview remains
+        // the focus of the post instead of a large blue call-to-action block.
+        TextView open = label("Open on Facebook  ↗", 12, Color.rgb(35, 104, 210), true);
+        open.setGravity(android.view.Gravity.END | android.view.Gravity.CENTER_VERTICAL);
+        open.setPadding(8, 8, 4, 8);
         open.setOnClickListener(v -> {
             try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(facebookUrl))); }
             catch (Exception ex) { info("Facebook link could not be opened."); }
         });
         card.addView(open, new LinearLayout.LayoutParams(-1, -2));
-        card.addView(label("Only public Facebook videos can play inside RAVIKO. Private or login-required videos must be opened in Facebook.",
+        card.addView(label("Public videos may play inside RAVIKO. Private or restricted videos may need Facebook.",
                 11, Color.GRAY, false));
     }
     private TextView label(String value, int size, int color, boolean bold) {
