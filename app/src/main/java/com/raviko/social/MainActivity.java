@@ -449,14 +449,18 @@ public class MainActivity extends Activity {
                             public void onError(String error){if(!isFinishing()&&!isDestroyed()) loading.setText("Media unavailable: "+error);}
                         });
                     }
-                    TextView counts=label("♥ "+post.optInt("likeCount",0)+"   ·   Comments "+post.optInt("commentCount",0)+"   ·   Views "+post.optInt("viewsCount",0),13,Color.DKGRAY,false);
+                    TextView counts=label("♥ "+post.optInt("likeCount",0)+"   ·   👎 "+post.optInt("dislikeCount",0)+"   ·   Comments "+post.optInt("commentCount",0)+"   ·   Views "+post.optInt("viewsCount",0),13,Color.DKGRAY,false);
                     card.addView(counts);
                     LinearLayout primaryActions=new LinearLayout(MainActivity.this);
-                    Button like=actionButton("♥ Like",Color.rgb(232,241,251),Color.rgb(25,83,145));
-                    like.setOnClickListener(v->onlineLike(post.optLong("id"),counts));
+                    String viewerReaction=post.optString("viewerReaction","");
+                    Button like=actionButton("♥ "+("like".equals(viewerReaction)?"Liked":"Like"),Color.rgb(232,241,251),Color.rgb(25,83,145));
+                    Button dislike=actionButton("👎 "+("dislike".equals(viewerReaction)?"Disliked":"Dislike"),Color.rgb(247,239,239),Color.rgb(145,65,65));
+                    like.setOnClickListener(v->onlineReaction(post.optLong("id"),"like",counts,like,dislike));
+                    dislike.setOnClickListener(v->onlineReaction(post.optLong("id"),"dislike",counts,like,dislike));
                     Button comment=actionButton("Comment",Color.rgb(232,241,251),Color.rgb(25,83,145));
                     comment.setOnClickListener(v->onlineComments(post.optLong("id")));
                     primaryActions.addView(like,new LinearLayout.LayoutParams(0,-2,1));
+                    primaryActions.addView(dislike,new LinearLayout.LayoutParams(0,-2,1));
                     primaryActions.addView(comment,new LinearLayout.LayoutParams(0,-2,1));
                     card.addView(primaryActions);
                     LinearLayout secondaryActions=new LinearLayout(MainActivity.this);
@@ -527,6 +531,20 @@ public class MainActivity extends Activity {
                     public void onError(String error){ info("Could not submit report: "+error); }
                 });
             }).show();
+    }
+
+    private void onlineReaction(long postId,String reaction,TextView counts,Button like,Button dislike) {
+        if(ApiClient.getToken(this).isEmpty()){ info("Please log in to react to posts."); return; }
+        JSONObject body=new JSONObject();
+        try{body.put("reaction",reaction);}catch(Exception ignored){}
+        ApiClient.request(this,"POST","/api/posts/"+postId+"/reaction",body,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject result){
+                counts.setText("♥ "+result.optInt("likeCount",0)+"   ·   👎 "+result.optInt("dislikeCount",0)+"   ·   Reaction saved");
+                like.setText("♥ "+(result.optBoolean("liked")?"Liked":"Like"));
+                dislike.setText("👎 "+(result.optBoolean("disliked")?"Disliked":"Dislike"));
+            }
+            public void onError(String message){ info("Could not update reaction: "+message); }
+        });
     }
 
     private void onlineLike(long postId, TextView counts) {
