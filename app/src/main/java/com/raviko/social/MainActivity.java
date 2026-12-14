@@ -1063,6 +1063,9 @@ public class MainActivity extends Activity {
                 Button campaign=actionButton("Create Advertiser Campaign Draft",Color.rgb(25,91,155),Color.WHITE);
                 campaign.setOnClickListener(v->createAdminCampaignDialog());
                 panel.addView(campaign);
+                Button campaignList=actionButton("View Campaign Drafts",Color.rgb(235,241,248),Color.rgb(25,65,105));
+                campaignList.setOnClickListener(v->loadAdminCampaigns());
+                panel.addView(campaignList);
                 Button payouts=actionButton("Review Approved Payout Queue",Color.rgb(25,91,155),Color.WHITE);
                 payouts.setOnClickListener(v->loadAdminPayoutQueue());
                 panel.addView(payouts);
@@ -1117,6 +1120,26 @@ public class MainActivity extends Activity {
     }
 
 
+
+
+    private void loadAdminCampaigns() {
+        ApiClient.request(this,"GET","/api/admin/monetization/campaigns",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject data){
+                JSONArray items=data.optJSONArray("items");
+                if(items==null || items.length()==0){ info("No advertiser campaign drafts saved."); return; }
+                LinearLayout panel=column(); panel.setPadding(14,10,14,10);
+                for(int i=0;i<items.length();i++){
+                    JSONObject item=items.optJSONObject(i); if(item==null) continue;
+                    panel.addView(label(item.optString("name","Campaign"),15,Color.rgb(25,48,76),true));
+                    panel.addView(label(item.optString("advertiser","")+" • "+item.optString("placement","")+" • "+item.optString("status","draft"),13,Color.DKGRAY,false));
+                    panel.addView(label("Draft budget: ₹"+(item.optLong("budgetMinor",0)/100.0),13,Color.DKGRAY,false));
+                }
+                ScrollView scroll=new ScrollView(MainActivity.this); scroll.addView(panel);
+                new AlertDialog.Builder(MainActivity.this).setTitle("Advertiser Campaign Drafts").setView(scroll).setPositiveButton("Close",null).show();
+            }
+            public void onError(String error){ info("Could not load campaign drafts: "+error); }
+        });
+    }
 
     private void loadAdminPayoutQueue() {
         ApiClient.request(this,"GET","/api/admin/monetization/payouts",null,true,new ApiClient.Callback(){
