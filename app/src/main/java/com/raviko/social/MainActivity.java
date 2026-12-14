@@ -641,6 +641,25 @@ public class MainActivity extends Activity {
             playerView.setPlayer(player);
             player.setMediaItem(MediaItem.fromUri(uri));
             player.addListener(new Player.Listener() {
+                @Override public void onVideoSizeChanged(androidx.media3.common.VideoSize videoSize) {
+                    if (videoSize.width <= 0 || videoSize.height <= 0) return;
+                    // Match the feed frame to the source video's aspect ratio. This removes
+                    // the black side bars on portrait clips without stretching or cropping them.
+                    parent.post(() -> {
+                        int frameWidth = parent.getWidth();
+                        if (frameWidth <= 0) return;
+                        float videoAspect = (videoSize.width * videoSize.pixelWidthHeightRatio)
+                                / (float) videoSize.height;
+                        if (videoAspect <= 0f) return;
+                        int targetHeight = Math.max(dp(160),
+                                Math.round(frameWidth / videoAspect));
+                        android.view.ViewGroup.LayoutParams frameParams = parent.getLayoutParams();
+                        if (frameParams != null && frameParams.height != targetHeight) {
+                            frameParams.height = targetHeight;
+                            parent.setLayoutParams(frameParams);
+                        }
+                    });
+                }
                 @Override public void onPlayerError(androidx.media3.common.PlaybackException error) {
                     android.util.Log.e("RAVIKO", "Media3 playback error: " + uri, error);
                     Toast.makeText(MainActivity.this,
