@@ -25,7 +25,9 @@ public class ProfileController {
  @GetMapping
  public Map<String,Object> get(HttpServletRequest req){
   long uid=me(req);
-  return getProfileFor(uid,uid);
+  Map<String,Object> profile=getProfileFor(uid,uid);
+  db.query("SELECT first_name AS firstName,last_name AS lastName,mobile,address FROM user_contact_details WHERE user_id=?", rs->{ if(rs.next()){ profile.put("firstName",rs.getString("firstName")); profile.put("lastName",rs.getString("lastName")); profile.put("mobile",rs.getString("mobile")); profile.put("address",rs.getString("address")); } return null; },uid);
+  return profile;
  }
  @GetMapping("/{userId}")
  public Map<String,Object> getMemberProfile(@PathVariable long userId,HttpServletRequest req){
