@@ -1025,10 +1025,9 @@ public class MainActivity extends Activity {
                 JSONObject item=array.optJSONObject(i);
                 if(item==null) continue;
                 long created=item.optLong("createdAt",0);
-                if(created>0 && now-created<24L*60L*60L*1000L)
-                    localStories.add(new Story(item.optString("text",""),created));
+                // RAVIKO stories stay saved until the owner explicitly deletes them.
+                localStories.add(new Story(item.optString("text",""),created>0?created:now));
             }
-            saveStories();
         } catch(Exception ignored) { }
     }
 
