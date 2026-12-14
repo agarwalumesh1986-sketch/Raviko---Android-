@@ -763,6 +763,7 @@ public class MainActivity extends Activity {
                     int videoHeight=dp(260);
                     videoFrame.setLayoutParams(new LinearLayout.LayoutParams(-1,videoHeight));
                     createVideoPlayer(mediaUri,videoFrame,false);
+                    videoFrame.setOnClickListener(v -> openFullscreenVideo(post));
                     card.addView(videoFrame);
                 } else {
                     ImageView image = new ImageView(this);
@@ -797,6 +798,190 @@ public class MainActivity extends Activity {
             card.addView(actions); feed.addView(card,cp);
         }
     }
+
+    // Facebook/Reels-inspired full-screen viewer for a locally saved video post.
+    private void openFullscreenVideo(Post post) {
+        if (post == null || post.media == null || post.media.trim().isEmpty()) {
+            info("Video is not available.");
+            return;
+        }
+        final Uri mediaUri = Uri.parse(post.media);
+        final android.app.Dialog dialog = new android.app.Dialog(
+                this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+        final android.widget.FrameLayout stage = new android.widget.FrameLayout(this);
+        stage.setBackgroundColor(Color.BLACK);
+
+        final ExoPlayer player = createVideoPlayer(mediaUri, stage, true);
+        if (stage.getChildCount() > 0 && stage.getChildAt(0) instanceof PlayerView) {
+            ((PlayerView) stage.getChildAt(0)).setResizeMode(
+                    androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
+        }
+
+        // Top navigation: back, search and overflow.
+        android.widget.LinearLayout top = new android.widget.LinearLayout(this);
+        top.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        top.setPadding(dp(8), dp(6), dp(8), dp(6));
+        top.setBackgroundColor(0x55000000);
+        android.widget.TextView back = label("‹", 34, Color.WHITE, true);
+        android.widget.TextView search = label("⌕", 27, Color.WHITE, true);
+        android.widget.TextView more = label("⋯", 30, Color.WHITE, true);
+        top.addView(back, new android.widget.LinearLayout.LayoutParams(0, dp(48), 1));
+        top.addView(search, new android.widget.LinearLayout.LayoutParams(dp(48), dp(48)));
+        top.addView(more, new android.widget.LinearLayout.LayoutParams(dp(48), dp(48)));
+        android.widget.FrameLayout.LayoutParams topParams = new android.widget.FrameLayout.LayoutParams(
+                -1, -2, android.view.Gravity.TOP);
+        stage.addView(top, topParams);
+        back.setOnClickListener(v -> dialog.dismiss());
+        search.setOnClickListener(v -> { dialog.dismiss(); searchPeople(); });
+        more.setOnClickListener(v -> new AlertDialog.Builder(this)
+                .setItems(new String[]{"Share video", "Save video", "Report"}, (d, which) -> {
+                    if (which == 0) shareVideo(mediaUri, post.body);
+                    else if (which == 1) toggleVideoSaved(post);
+                    else info("Report will be available with server moderation.");
+                }).show());
+
+        // Right-side interaction rail.
+        android.widget.LinearLayout rail = new android.widget.LinearLayout(this);
+        rail.setOrientation(android.widget.LinearLayout.VERTICAL);
+        rail.setGravity(android.view.Gravity.CENTER);
+        rail.setPadding(dp(3), dp(8), dp(3), dp(8));
+        rail.setBackgroundColor(0x33000000);
+        android.widget.TextView like = label(post.liked ? "♥\nLiked" : "♡\nLike", 13, Color.WHITE, true);
+        android.widget.TextView comment = label("◯\nComment", 13, Color.WHITE, true);
+        android.widget.TextView share = label("➦\nShare", 13, Color.WHITE, true);
+        android.widget.TextView save = label(isVideoSaved(post) ? "▣\nSaved" : "▢\nSave", 13, Color.WHITE, true);
+        for (android.widget.TextView item : new android.widget.TextView[]{like, comment, share, save}) {
+            item.setGravity(android.view.Gravity.CENTER);
+            rail.addView(item, new android.widget.LinearLayout.LayoutParams(dp(68), dp(66)));
+        }
+        android.widget.FrameLayout.LayoutParams railParams = new android.widget.FrameLayout.LayoutParams(
+                dp(72), -2, android.view.Gravity.RIGHT | android.view.Gravity.CENTER_VERTICAL);
+        stage.addView(rail, railParams);
+        like.setOnClickListener(v -> {
+            post.liked = !post.liked;
+            like.setText(post.liked ? "♥\nLiked" : "♡\nLike");
+            savePosts();
+        });
+        comment.setOnClickListener(v -> showLocalVideoCommentDialog(post));
+        share.setOnClickListener(v -> shareVideo(mediaUri, post.body));
+        save.setOnClickListener(v -> {
+            toggleVideoSaved(post);
+            save.setText(isVideoSaved(post) ? "▣\nSaved" : "▢\nSave");
+        });
+
+        // Creator, caption and comment composer at the bottom.
+        android.widget.LinearLayout bottom = new android.widget.LinearLayout(this);
+        bottom.setOrientation(android.widget.LinearLayout.VERTICAL);
+        bottom.setPadding(dp(12), dp(30), dp(84), dp(12));
+        bottom.setBackgroundColor(0x99000000);
+        android.widget.TextView creator = label("●  RAVIKO Member   ·   Follow", 15, Color.WHITE, true);
+        creator.setOnClickListener(v -> toggleLocalFollow());
+        android.widget.TextView caption = label(
+                post.body == null || post.body.trim().isEmpty() ? "RAVIKO video" : post.body,
+                14, Color.WHITE, false);
+        bottom.addView(creator);
+        bottom.addView(caption);
+        android.widget.LinearLayout composer = new android.widget.LinearLayout(this);
+        composer.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        android.widget.EditText input = new android.widget.EditText(this);
+        input.setSingleLine(true);
+        input.setTextColor(Color.WHITE);
+        input.setHintTextColor(0xFFDDDDDD);
+        input.setHint("Add a comment…");
+        input.setBackground(panelShape(0x55333333, 22));
+        composer.addView(input, new android.widget.LinearLayout.LayoutParams(0, dp(44), 1));
+        android.widget.TextView send = label("➤", 20, Color.WHITE, true);
+        send.setGravity(android.view.Gravity.CENTER);
+        composer.addView(send, new android.widget.LinearLayout.LayoutParams(dp(44), dp(44)));
+        send.setOnClickListener(v -> {
+            String value = input.getText().toString().trim();
+            if (!value.isEmpty()) {
+                saveLocalVideoComment(post, value);
+                input.setText("");
+                info("Comment saved on this device.");
+            }
+        });
+        bottom.addView(composer);
+        android.widget.FrameLayout.LayoutParams bottomParams = new android.widget.FrameLayout.LayoutParams(
+                -1, -2, android.view.Gravity.BOTTOM);
+        stage.addView(bottom, bottomParams);
+
+        dialog.setContentView(stage);
+        dialog.setOnDismissListener(d -> {
+            if (player != null) {
+                activePlayers.remove(player);
+                try { player.stop(); } catch (Exception ignored) {}
+                try { player.release(); } catch (Exception ignored) {}
+            }
+        });
+        dialog.show();
+        android.view.Window window = dialog.getWindow();
+        if (window != null) {
+            window.setLayout(-1, -1);
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            window.getDecorView().setSystemUiVisibility(
+                    android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
+                    | android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    | android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                    | android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    | android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    | android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        }
+    }
+
+    private String videoLocalKey(Post post) {
+        return Integer.toHexString((post.media + "|" + post.body).hashCode());
+    }
+
+    private boolean isVideoSaved(Post post) {
+        return prefs.getStringSet("raviko_saved_video_keys", new java.util.HashSet<String>())
+                .contains(videoLocalKey(post));
+    }
+
+    private void toggleVideoSaved(Post post) {
+        java.util.Set<String> saved = new java.util.HashSet<>(
+                prefs.getStringSet("raviko_saved_video_keys", new java.util.HashSet<String>()));
+        String key = videoLocalKey(post);
+        if (saved.contains(key)) saved.remove(key); else saved.add(key);
+        prefs.edit().putStringSet("raviko_saved_video_keys", saved).apply();
+        info(saved.contains(key) ? "Video saved on this device." : "Video removed from Saved.");
+    }
+
+    private void toggleLocalFollow() {
+        boolean followed = prefs.getBoolean("raviko_local_creator_followed", false);
+        prefs.edit().putBoolean("raviko_local_creator_followed", !followed).apply();
+        info(!followed ? "Following RAVIKO Member on this device." : "Unfollowed on this device.");
+    }
+
+    private void saveLocalVideoComment(Post post, String comment) {
+        try {
+            String key = "raviko_video_comments_" + videoLocalKey(post);
+            JSONArray comments = new JSONArray(prefs.getString(key, "[]"));
+            JSONObject item = new JSONObject();
+            item.put("text", comment);
+            item.put("createdAt", System.currentTimeMillis());
+            comments.put(item);
+            prefs.edit().putString(key, comments.toString()).apply();
+        } catch (Exception ex) {
+            info("Could not save comment.");
+        }
+    }
+
+    private void showLocalVideoCommentDialog(Post post) {
+        EditText input = new EditText(this);
+        input.setHint("Write a comment");
+        new AlertDialog.Builder(this).setTitle("Comment")
+                .setView(input)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Send", (d, which) -> {
+                    String value = input.getText().toString().trim();
+                    if (!value.isEmpty()) {
+                        saveLocalVideoComment(post, value);
+                        info("Comment saved on this device.");
+                    }
+                }).show();
+    }
+
     private void composePost() {
         pendingMedia = null; pendingType = "";
         EditText input = new EditText(this); input.setHint("What would you like to share?");
