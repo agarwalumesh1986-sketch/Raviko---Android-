@@ -38,9 +38,9 @@ class PostModerationFlowTest {
     void postSearchReturnsMatchingVisiblePosts() throws Exception {
         String owner = register("search-owner");
         String viewer = register("search-viewer");
-        createPost(owner);
         Long ownerId = db.queryForObject("SELECT user_id FROM sessions WHERE token_hash=?",
             Long.class, AuthController.hash(owner));
+        db.update("INSERT INTO posts(user_id,body) VALUES(?,?)", ownerId, "Moderation test post");
         db.update("MERGE INTO profile_settings(user_id,visibility) KEY(user_id) VALUES(?,'public')", ownerId);
         mvc.perform(get("/api/posts/search").param("q", "Moderation test")
                 .header("Authorization", "Bearer " + viewer))
