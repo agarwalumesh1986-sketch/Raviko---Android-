@@ -78,17 +78,59 @@ public class MainActivity extends Activity {
         if (intent == null) return false;
         String action = intent.getAction();
         if (!Intent.ACTION_SEND.equals(action) && !Intent.ACTION_SEND_MULTIPLE.equals(action)) return false;
+
         CharSequence sharedText = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
         String shared = sharedText == null ? "" : sharedText.toString().trim();
-        if (shared.isEmpty()) return false;
-        String facebookUrl = extractFacebookUrl(shared);
-        boolean duplicate = false;
-        for (Post post : posts) {
-            if (shared.equals(post.body)) { duplicate = true; break; }
+        ArrayList<Uri> sharedUris = new ArrayList<>();
+
+        // Facebook and other apps may share the actual photo/video as EXTRA_STREAM
+        // or place it in ClipData, with no EXTRA_TEXT at all.
+        try {
+            if (Intent.ACTION_SEND.equals(action)) {
+                Uri stream = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+                if (stream != null) sharedUris.add(stream);
+            } else {
+                ArrayList<Uri> streams = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+                if (streams != null) sharedUris.addAll(streams);
+            }
+        } catch (Exception ignored) { }
+        ClipData clip = intent.getClipData();
+        if (clip != null) {
+            for (int i = 0; i < clip.getItemCount(); i++) {
+                Uri uri = clip.getItemAt(i).getUri();
+                if (uri != null && !sharedUris.contains(uri)) sharedUris.add(uri);
+            }
         }
-        if (!duplicate) posts.add(0, new Post(shared, "", "", false));
-        savePosts();
-        return true;
+
+        boolean added = false;
+        String mime = intent.getType();
+        for (Uri source : sharedUris) {
+            try {
+                String actualMime = getContentResolver().getType(source);
+                if (actualMime == null || actualMime.trim().isEmpty()) actualMime = mime;
+                if (actualMime == null || !actualMime.startsWith("image/") && !actualMime.startsWith("video/")) continue;
+                String mediaType = actualMime.startsWith("video/") ? "video" : "image";
+                Uri localCopy = copyMediaIntoAppStorage(source, actualMime);
+                String caption = shared;
+                posts.add(0, new Post(caption, localCopy.toString(), mediaType, false));
+                added = true;
+            } catch (Exception ex) {
+                android.util.Log.e("RAVIKO", "Could not import shared Facebook media", ex);
+                Toast.makeText(this, "Facebook media could not be imported. Please share the original photo/video file.", Toast.LENGTH_LONG).show();
+            }
+        }
+
+        // Link-only shares remain link posts. They are not treated as media files.
+        if (!added && !shared.isEmpty()) {
+            boolean duplicate = false;
+            for (Post post : posts) {
+                if (shared.equals(post.body)) { duplicate = true; break; }
+            }
+            if (!duplicate) posts.add(0, new Post(shared, "", "", false));
+            added = true;
+        }
+        if (added) savePosts();
+        return added;
     }
 
     private String extractFacebookUrl(String text) {
