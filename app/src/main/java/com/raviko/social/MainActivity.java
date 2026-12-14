@@ -1060,6 +1060,9 @@ public class MainActivity extends Activity {
                 Button creators=actionButton("View Creator Accounts",Color.rgb(25,91,155),Color.WHITE);
                 creators.setOnClickListener(v->loadAdminCreators());
                 panel.addView(creators);
+                Button campaign=actionButton("Create Advertiser Campaign Draft",Color.rgb(25,91,155),Color.WHITE);
+                campaign.setOnClickListener(v->createAdminCampaignDialog());
+                panel.addView(campaign);
                 ScrollView scroll=new ScrollView(MainActivity.this); scroll.addView(panel);
                 new AlertDialog.Builder(MainActivity.this).setTitle("Admin Monetization").setView(scroll).setPositiveButton("Close",null).show();
             }
@@ -1096,6 +1099,9 @@ public class MainActivity extends Activity {
                             }).show();
                     });
                     panel.addView(change);
+                    Button earning=actionButton("Record Approved Creator Earning",Color.rgb(235,241,248),Color.rgb(25,65,105));
+                    earning.setOnClickListener(v->recordAdminEarningDialog(creatorId));
+                    panel.addView(earning);
                     panel.addView(new android.view.View(MainActivity.this){{
                         setBackgroundColor(Color.rgb(225,230,236));
                     }},new LinearLayout.LayoutParams(-1,1));
@@ -1105,6 +1111,58 @@ public class MainActivity extends Activity {
             }
             public void onError(String error){ info("Could not load creators: "+error); }
         });
+    }
+
+
+    private void createAdminCampaignDialog() {
+        LinearLayout form=column(); form.setPadding(12,8,12,8);
+        EditText name=new EditText(this); name.setHint("Campaign name");
+        EditText advertiser=new EditText(this); advertiser.setHint("Advertiser / business");
+        EditText placement=new EditText(this); placement.setHint("Placement: feed, video, reels, story");
+        EditText budget=new EditText(this); budget.setHint("Budget in INR (e.g. 5000)"); budget.setInputType(8194);
+        form.addView(name); form.addView(advertiser); form.addView(placement); form.addView(budget);
+        new AlertDialog.Builder(this).setTitle("New Campaign Draft").setView(form)
+            .setNegativeButton("Cancel",null).setPositiveButton("Save Draft",(d,w)->{
+                try {
+                    double rupees=Double.parseDouble(budget.getText().toString().trim());
+                    if(rupees<=0) throw new IllegalArgumentException();
+                    JSONObject body=new JSONObject();
+                    body.put("name",name.getText().toString().trim());
+                    body.put("advertiser",advertiser.getText().toString().trim());
+                    body.put("placement",placement.getText().toString().trim().toLowerCase());
+                    body.put("budgetMinor",Math.round(rupees*100));
+                    ApiClient.request(this,"POST","/api/admin/monetization/campaigns",body,true,new ApiClient.Callback(){
+                        public void onSuccess(JSONObject result){ info("Campaign draft saved. It is not an active advertisement."); adminMonetizationPanel(); }
+                        public void onError(String error){ info("Campaign draft failed: "+error); }
+                    });
+                } catch(Exception e){ info("Enter a valid positive budget and complete campaign details."); }
+            }).show();
+    }
+
+    private void recordAdminEarningDialog(long creatorId) {
+        LinearLayout form=column(); form.setPadding(12,8,12,8);
+        EditText amount=new EditText(this); amount.setHint("Amount in INR");
+        amount.setInputType(8194);
+        EditText source=new EditText(this); source.setHint("Source: content, gift, subscription, brand_deal, adjustment");
+        EditText reference=new EditText(this); reference.setHint("Reference (optional)");
+        form.addView(amount); form.addView(source); form.addView(reference);
+        new AlertDialog.Builder(this).setTitle("Record Creator Earning").setView(form)
+            .setMessage("Only record an amount supported by verified revenue or an approved adjustment.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Save Approved Entry",(d,w)->{
+                try {
+                    double rupees=Double.parseDouble(amount.getText().toString().trim());
+                    if(rupees<=0) throw new IllegalArgumentException();
+                    JSONObject body=new JSONObject();
+                    body.put("creatorId",creatorId);
+                    body.put("amountMinor",Math.round(rupees*100));
+                    body.put("sourceType",source.getText().toString().trim().toLowerCase());
+                    body.put("reference",reference.getText().toString().trim());
+                    ApiClient.request(this,"POST","/api/admin/monetization/earnings",body,true,new ApiClient.Callback(){
+                        public void onSuccess(JSONObject result){ info("Approved earning entry recorded."); loadAdminCreators(); }
+                        public void onError(String error){ info("Earning entry failed: "+error); }
+                    });
+                } catch(Exception e){ info("Enter a valid positive amount and source type."); }
+            }).show();
     }
 
     private void creatorDashboard() {
