@@ -1047,6 +1047,10 @@ public class MainActivity extends Activity {
                         .setMessage("This story will be removed from this device.")
                         .setNegativeButton("Cancel",null)
                         .setPositiveButton("Delete",(d,w)->{
+                            if(story.media!=null && !story.media.isEmpty()) {
+                                try { File mediaFile=new File(Uri.parse(story.media).getPath()); if(mediaFile.exists()) mediaFile.delete(); }
+                                catch(Exception ignored) {}
+                            }
                             localStories.remove(story);
                             saveStories();
                             showMyStories();
@@ -1076,7 +1080,12 @@ public class MainActivity extends Activity {
             if("video".equals(story.type)) {
                 try {
                     Intent view=new Intent(Intent.ACTION_VIEW);
-                    view.setDataAndType(uri,"video/*");
+                    Uri shareUri=uri;
+                    if("file".equalsIgnoreCase(uri.getScheme())) {
+                        shareUri=FileProvider.getUriForFile(this,getPackageName()+".fileprovider",
+                                new File(uri.getPath()));
+                    }
+                    view.setDataAndType(shareUri,"video/*");
                     view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                     startActivity(view);
                 } catch(Exception ex) { info("No video player is available."); }
