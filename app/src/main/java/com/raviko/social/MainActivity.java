@@ -306,7 +306,11 @@ public class MainActivity extends Activity {
         Button search=actionButton("⌕",Color.WHITE,Color.rgb(25,35,50));
         search.setTextSize(28);
         search.setMinWidth(dp(42)); search.setPadding(0,0,0,0);
-        search.setOnClickListener(v->searchPeople());
+        search.setOnClickListener(v->new AlertDialog.Builder(this)
+                .setTitle("Search RAVIKO")
+                .setItems(new String[]{"Search posts on this device","Find people online"},(dialog,which)->{
+                    if(which==0) searchRavikoPosts(); else searchPeople();
+                }).show());
         Button messages=actionButton("●",Color.WHITE,Color.rgb(25,35,50));
         messages.setTextSize(18);
         messages.setMinWidth(dp(38)); messages.setPadding(0,0,0,0);
@@ -1507,6 +1511,48 @@ public class MainActivity extends Activity {
             }
             public void onError(String error){ info("Could not open profile: "+error); }
         });
+    }
+
+    private void searchRavikoPosts() {
+        EditText query=new EditText(this);
+        query.setSingleLine(true);
+        query.setHint("Search words in your RAVIKO posts");
+        new AlertDialog.Builder(this).setTitle("Search RAVIKO Posts").setView(query)
+                .setNegativeButton("Cancel",null)
+                .setPositiveButton("Search",(d,w)->{
+                    String term=query.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
+                    if(term.isEmpty()){ info("Enter a word to search."); return; }
+                    base("Search Results");
+                    ScrollView scroll=new ScrollView(this);
+                    LinearLayout list=column();
+                    list.setPadding(dp(12),dp(10),dp(12),dp(10));
+                    int count=0;
+                    for(Post post:posts){
+                        String body=post.body==null?"":post.body;
+                        if(!body.toLowerCase(java.util.Locale.ROOT).contains(term)) continue;
+                        count++;
+                        LinearLayout card=column();
+                        card.setPadding(dp(14),dp(12),dp(14),dp(12));
+                        card.setBackground(panelShape(Color.WHITE,16));
+                        card.addView(label(body,15,Color.rgb(35,45,58),false));
+                        if(post.media!=null&&!post.media.isEmpty())
+                            card.addView(label("Attached "+("video".equals(post.type)?"video":"photo"),12,Color.GRAY,false));
+                        Button save=actionButton(post.saved?"✓ Saved":"☆ Save",Color.rgb(239,246,255),Color.rgb(35,104,210));
+                        save.setOnClickListener(v->{
+                            post.saved=!post.saved;
+                            savePosts();
+                            save.setText(post.saved?"✓ Saved":"☆ Save");
+                        });
+                        card.addView(save);
+                        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);
+                        params.setMargins(0,dp(4),0,dp(8));
+                        list.addView(card,params);
+                    }
+                    if(count==0) list.addView(label("No matching posts found on this device.",14,Color.GRAY,false));
+                    scroll.addView(list);
+                    root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+                    addNav();
+                }).show();
     }
 
     private void searchPeople() {
