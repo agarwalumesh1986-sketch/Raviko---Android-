@@ -1268,11 +1268,72 @@ public class MainActivity extends Activity {
     }
     private void loadCommunities() {
         ApiClient.request(this,"GET","/api/communities",null,true,new ApiClient.Callback(){
-            public void onSuccess(JSONObject r){JSONArray a=r.optJSONArray("items");StringBuilder b=new StringBuilder("Public topic and local communities\\n\\n");
-                if(a!=null)for(int i=0;i<a.length();i++){JSONObject g=a.optJSONObject(i);if(g!=null)b.append(g.optString("name")).append(" · ").append(g.optString("topic")).append(" · ").append(g.optInt("memberCount")).append(" members").append("\\n");}
-                if(a==null||a.length()==0)b.append("No communities created yet. Community discovery is ready on the server; group creation and discussion screens are still being completed.");
-                new AlertDialog.Builder(MainActivity.this).setTitle("Smart Communities").setMessage(b.toString()).setPositiveButton("OK",null).show();}
+            public void onSuccess(JSONObject r){
+                JSONArray a=r.optJSONArray("items");
+                LinearLayout panel=column(); panel.setPadding(12,10,12,10);
+                Button create=actionButton("+ Create Community",Color.rgb(25,91,155),Color.WHITE);
+                create.setOnClickListener(v->createCommunity());
+                panel.addView(create);
+                if(a==null||a.length()==0) panel.addView(label("No public communities yet. Create the first one.",14,Color.DKGRAY,false));
+                else for(int i=0;i<a.length();i++){
+                    JSONObject g=a.optJSONObject(i); if(g==null)continue;
+                    long id=g.optLong("id"); String name=g.optString("name","Community");
+                    LinearLayout item=column(); item.setPadding(12,10,12,10);
+                    item.setBackground(panelShape(Color.rgb(245,248,252),14));
+                    item.addView(label(name,16,Color.rgb(25,48,76),true));
+                    item.addView(label(g.optString("topic")+" · "+g.optInt("memberCount")+" members",12,Color.GRAY,false));
+                    Button action=actionButton(g.optBoolean("joined")?"Open Discussion":"Join Community",Color.rgb(232,241,251),Color.rgb(25,83,145));
+                    action.setOnClickListener(v->{
+                        if(g.optBoolean("joined")) openCommunity(id,name);
+                        else ApiClient.request(MainActivity.this,"POST","/api/communities/"+id+"/join",new JSONObject(),true,new ApiClient.Callback(){
+                            public void onSuccess(JSONObject x){info("Joined community.");openCommunity(id,name);}
+                            public void onError(String e){info("Could not join: "+e);}
+                        });
+                    });
+                    item.addView(action); LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=8;panel.addView(item,lp);
+                }
+                ScrollView scroll=new ScrollView(MainActivity.this);scroll.addView(panel);
+                new AlertDialog.Builder(MainActivity.this).setTitle("Smart Communities").setView(scroll).setNegativeButton("Close",null).show();
+            }
             public void onError(String e){info("Communities: "+e);}
+        });
+    }
+    private void createCommunity(){
+        LinearLayout p=column();
+        EditText name=new EditText(this);name.setHint("Community name");
+        EditText topic=new EditText(this);topic.setHint("Topic (e.g. technology)");
+        EditText description=new EditText(this);description.setHint("Description");
+        EditText city=new EditText(this);city.setHint("City (optional)");
+        p.addView(name);p.addView(topic);p.addView(description);p.addView(city);
+        new AlertDialog.Builder(this).setTitle("Create Community").setView(p).setNegativeButton("Cancel",null)
+          .setPositiveButton("Create",(d,w)->{
+            JSONObject body=new JSONObject();
+            try{body.put("name",name.getText().toString().trim());body.put("topic",topic.getText().toString().trim());body.put("description",description.getText().toString().trim());body.put("city",city.getText().toString().trim());body.put("visibility","public");}catch(Exception ignored){}
+            ApiClient.request(this,"POST","/api/communities",body,true,new ApiClient.Callback(){
+                public void onSuccess(JSONObject r){info("Community created.");loadCommunities();}
+                public void onError(String e){info("Could not create community: "+e);}
+            });
+          }).show();
+    }
+    private void openCommunity(long id,String name){
+        ApiClient.request(this,"GET","/api/communities/"+id+"/posts",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject r){
+                JSONArray a=r.optJSONArray("items");
+                StringBuilder b=new StringBuilder();
+                if(a!=null)for(int i=0;i<a.length();i++){JSONObject x=a.optJSONObject(i);if(x!=null)b.append(x.optString("name","Member")).append(": ").append(x.optString("body")).append("\\n\\n");}
+                if(b.length()==0)b.append("No discussions yet. Start the conversation.");
+                EditText post=new EditText(MainActivity.this);post.setHint("Write to this community");post.setMinLines(2);
+                LinearLayout p=column();p.addView(label(b.toString(),14,Color.DKGRAY,false));p.addView(post);
+                new AlertDialog.Builder(MainActivity.this).setTitle(name).setView(p).setNegativeButton("Close",null)
+                  .setPositiveButton("Post",(d,w)->{
+                    JSONObject body=new JSONObject();try{body.put("body",post.getText().toString().trim());}catch(Exception ignored){}
+                    ApiClient.request(MainActivity.this,"POST","/api/communities/"+id+"/posts",body,true,new ApiClient.Callback(){
+                        public void onSuccess(JSONObject x){info("Your community post was published.");openCommunity(id,name);}
+                        public void onError(String e){info("Could not publish: "+e);}
+                    });
+                  }).show();
+            }
+            public void onError(String e){info("Could not open discussion: "+e);}
         });
     }
     private void loadBadges() {
