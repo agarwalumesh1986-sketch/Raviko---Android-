@@ -105,7 +105,7 @@ public class MainActivity extends Activity {
             final int index=i;
             LinearLayout item=column();
             item.setGravity(android.view.Gravity.CENTER);
-            TextView icon=centeredLabel(items[i][0],22,index==0?Color.rgb(24,119,242):Color.rgb(75,85,98),true);
+            TextView icon=centeredLabel(items[i][0],22,index==0?Color.rgb(20,157,148):Color.rgb(91,108,119),true);
             TextView text=centeredLabel(items[i][1],10,index==0?Color.rgb(24,119,242):Color.rgb(75,85,98),true);
             item.addView(icon);item.addView(text);
             item.setOnClickListener(v->{
@@ -134,46 +134,52 @@ public class MainActivity extends Activity {
         root.setBackgroundColor(Color.rgb(255,255,255));
         setContentView(root);
 
-        // Facebook-inspired top app bar
+        // RAVIKO signature header: deep ocean blue with a teal identity
         LinearLayout top=new LinearLayout(this);
         top.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        top.setPadding(dp(14),dp(7),dp(12),dp(5));
-        top.setBackgroundColor(Color.WHITE);
-        TextView brand=label("RAVIKO",27,Color.rgb(24,119,242),true);
-        brand.setSingleLine(true);
-        brand.setMaxLines(1);
-        brand.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        brand.setIncludeFontPadding(false);
-        brand.setPadding(0,0,dp(8),0);
-        top.addView(brand,new LinearLayout.LayoutParams(0,dp(48),1));
-        Button create=actionButton("＋",Color.WHITE,Color.rgb(25,35,50));
-        create.setTextSize(27);
-        create.setMinWidth(dp(42)); create.setPadding(0,0,0,0);
+        top.setPadding(dp(14),dp(9),dp(12),dp(9));
+        top.setBackgroundColor(Color.rgb(13,38,58));
+        TextView monogram=centeredLabel("R",19,Color.WHITE,true);
+        monogram.setBackground(panelShape(Color.rgb(22,177,164),13));
+        top.addView(monogram,new LinearLayout.LayoutParams(dp(42),dp(42)));
+        LinearLayout brandBlock=column();
+        brandBlock.setPadding(dp(9),0,0,0);
+        TextView brand=label("RAVIKO",22,Color.WHITE,true);
+        brand.setIncludeFontPadding(false); brand.setPadding(0,0,0,0);
+        TextView tagline=label("YOUR CIRCLE • YOUR SPACE",9,Color.rgb(164,220,216),true);
+        tagline.setPadding(0,dp(3),0,0);
+        brandBlock.addView(brand); brandBlock.addView(tagline);
+        top.addView(brandBlock,new LinearLayout.LayoutParams(0,-2,1));
+        Button create=actionButton("＋",Color.rgb(28,64,83),Color.WHITE);
+        create.setTextSize(25); create.setMinWidth(dp(42)); create.setPadding(0,0,0,0);
         create.setOnClickListener(v->composePost());
-        Button search=actionButton("⌕",Color.WHITE,Color.rgb(25,35,50));
-        search.setTextSize(28);
-        search.setMinWidth(dp(42)); search.setPadding(0,0,0,0);
+        Button search=actionButton("⌕",Color.rgb(28,64,83),Color.WHITE);
+        search.setTextSize(27); search.setMinWidth(dp(42)); search.setPadding(0,0,0,0);
         search.setOnClickListener(v->searchPeople());
-        Button messages=actionButton("●",Color.WHITE,Color.rgb(25,35,50));
-        messages.setTextSize(18);
-        messages.setMinWidth(dp(38)); messages.setPadding(0,0,0,0);
+        Button messages=actionButton("✉",Color.rgb(28,64,83),Color.WHITE);
+        messages.setTextSize(19); messages.setMinWidth(dp(40)); messages.setPadding(0,0,0,0);
         messages.setOnClickListener(v->showProfile());
-        top.addView(create,new LinearLayout.LayoutParams(dp(42),dp(44))); top.addView(search,new LinearLayout.LayoutParams(dp(42),dp(44))); top.addView(messages,new LinearLayout.LayoutParams(dp(38),dp(44)));
+        LinearLayout.LayoutParams actionSpace=new LinearLayout.LayoutParams(dp(42),dp(42)); actionSpace.setMargins(dp(5),0,0,0);
+        top.addView(create,actionSpace);
+        LinearLayout.LayoutParams searchSpace=new LinearLayout.LayoutParams(dp(42),dp(42)); searchSpace.setMargins(dp(5),0,0,0);
+        top.addView(search,searchSpace);
+        LinearLayout.LayoutParams messageSpace=new LinearLayout.LayoutParams(dp(40),dp(42)); messageSpace.setMargins(dp(5),0,0,0);
+        top.addView(messages,messageSpace);
         root.addView(top);
 
         // Main section navigation
         LinearLayout tabs=new LinearLayout(this);
         tabs.setGravity(android.view.Gravity.CENTER);
         tabs.setBackgroundColor(Color.WHITE);
-        String[][] tabData={{"⌂","Home"},{"▣","Videos"},{"♧","Friends"},{"♧","Alerts"},{"☺","Profile"}};
+        String[][] tabData={{"⌂","Home"},{"▷","Discover"},{"♧","People"},{"◉","Activity"},{"☺","Me"}};
         for(int i=0;i<tabData.length;i++){
             final int index=i;
             LinearLayout tab=column();
             tab.setGravity(android.view.Gravity.CENTER);
             TextView icon=centeredLabel(tabData[i][0],25,i==0?Color.rgb(24,119,242):Color.rgb(75,85,98),true);
-            TextView caption=centeredLabel(tabData[i][1],10,i==0?Color.rgb(24,119,242):Color.rgb(90,98,108),false);
+            TextView caption=centeredLabel(tabData[i][1],10,i==0?Color.rgb(20,157,148):Color.rgb(91,108,119),false);
             tab.addView(icon); tab.addView(caption);
-            if(i==0){ View line=new View(this);line.setBackgroundColor(Color.rgb(24,119,242));tab.addView(line,new LinearLayout.LayoutParams(-1,dp(3))); }
+            if(i==0){ View line=new View(this);line.setBackgroundColor(Color.rgb(20,177,164));tab.addView(line,new LinearLayout.LayoutParams(-1,dp(3))); }
             tab.setOnClickListener(v->{
                 if(index==0) showHome();
                 else if(index==1) showVideos();
@@ -198,16 +204,16 @@ public class MainActivity extends Activity {
         composer.setPadding(dp(13),dp(12),dp(13),dp(12));
         composer.setBackgroundColor(Color.WHITE);
         TextView avatar=centeredLabel("R",18,Color.WHITE,true);
-        avatar.setBackground(panelShape(Color.rgb(24,119,242),30));
+        avatar.setBackground(panelShape(Color.rgb(20,157,148),30));
         composer.addView(avatar,new LinearLayout.LayoutParams(dp(42),dp(42)));
-        TextView prompt=label("What's on your mind?",16,Color.rgb(45,52,60),false);
+        TextView prompt=label("Share something with your circle…",14,Color.rgb(66,82,94),false);
         prompt.setGravity(android.view.Gravity.CENTER_VERTICAL);
         prompt.setBackground(panelShape(Color.rgb(246,247,249),24));
         LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(0,dp(44),1);
         pp.setMargins(dp(10),0,dp(8),0);
         composer.addView(prompt,pp);
         prompt.setOnClickListener(v->composePost());
-        Button photo=actionButton("▧",Color.WHITE,Color.rgb(45,160,95));
+        Button photo=actionButton("▧",Color.WHITE,Color.rgb(20,157,148));
         photo.setTextSize(23); photo.setMinWidth(dp(42));
         photo.setOnClickListener(v->pickMedia("image/*"));
         composer.addView(photo);
@@ -220,7 +226,7 @@ public class MainActivity extends Activity {
         LinearLayout storySection=column();
         storySection.setPadding(0,dp(10),0,dp(10));
         storySection.setBackgroundColor(Color.WHITE);
-        TextView storyTitle=label("Stories",17,Color.rgb(28,35,45),true);
+        TextView storyTitle=label("Your Moments",17,Color.rgb(20,43,59),true);
         storyTitle.setPadding(dp(14),dp(2),dp(14),dp(8));
         storySection.addView(storyTitle);
         HorizontalScrollView storyScroll=new HorizontalScrollView(this);
@@ -228,12 +234,12 @@ public class MainActivity extends Activity {
         LinearLayout storyRow=new LinearLayout(this);
         storyRow.setPadding(dp(10),0,dp(10),0);
         LinearLayout ownStory=column();
-        ownStory.setBackground(panelShape(Color.rgb(231,239,250),14));
+        ownStory.setBackground(panelShape(Color.rgb(224,246,243),14));
         ownStory.setClipToOutline(true);
-        TextView ownArt=centeredLabel("＋",38,Color.rgb(24,119,242),true);
-        ownArt.setBackground(panelShape(Color.rgb(218,232,250),14));
+        TextView ownArt=centeredLabel("✦",34,Color.rgb(20,157,148),true);
+        ownArt.setBackground(panelShape(Color.rgb(205,239,233),14));
         ownStory.addView(ownArt,new LinearLayout.LayoutParams(dp(112),dp(132)));
-        TextView ownText=centeredLabel("Create story",12,Color.rgb(35,42,52),true);
+        TextView ownText=centeredLabel("Add a moment",12,Color.rgb(35,57,65),true);
         ownStory.addView(ownText,new LinearLayout.LayoutParams(dp(112),dp(38)));
         storyRow.addView(ownStory);
         LinearLayout.LayoutParams storyGap=new LinearLayout.LayoutParams(dp(112),dp(170));
@@ -243,7 +249,7 @@ public class MainActivity extends Activity {
         LinearLayout emptyStory=column();
         emptyStory.setGravity(android.view.Gravity.CENTER);
         emptyStory.setBackground(panelShape(Color.rgb(239,242,246),14));
-        emptyStory.addView(centeredLabel("Stories from friends",12,Color.rgb(105,113,125),true));
+        emptyStory.addView(centeredLabel("Moments from your circle",12,Color.rgb(92,112,121),true));
         LinearLayout.LayoutParams es=new LinearLayout.LayoutParams(dp(145),dp(170));
         es.setMargins(0,0,dp(8),0);
         storyRow.addView(emptyStory,es);
@@ -259,9 +265,9 @@ public class MainActivity extends Activity {
         LinearLayout feedHeader=new LinearLayout(this);
         feedHeader.setGravity(android.view.Gravity.CENTER_VERTICAL);
         feedHeader.setPadding(dp(12),dp(8),dp(12),dp(4));
-        TextView heading=label("News Feed",18,Color.rgb(28,35,45),true);
+        TextView heading=label("Your Circle",18,Color.rgb(20,43,59),true);
         feedHeader.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
-        Button refresh=actionButton("↻ Refresh",Color.WHITE,Color.rgb(24,119,242));
+        Button refresh=actionButton("↻ Refresh",Color.rgb(224,246,243),Color.rgb(20,125,118));
         refresh.setTextSize(12);
         refresh.setOnClickListener(v->loadOnlineFeed());
         feedHeader.addView(refresh);
