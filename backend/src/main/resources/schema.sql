@@ -299,3 +299,18 @@ CREATE TABLE IF NOT EXISTS event_responses (
  CONSTRAINT fk_event_response_user FOREIGN KEY(user_id) REFERENCES users(id),
  CONSTRAINT chk_event_response CHECK(response IN ('interested','going','not_going'))
 );
+
+
+CREATE TABLE IF NOT EXISTS ad_campaigns (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ name VARCHAR(120) NOT NULL,
+ advertiser VARCHAR(190) NOT NULL,
+ placement VARCHAR(20) NOT NULL,
+ budget_minor BIGINT NOT NULL,
+ status VARCHAR(20) NOT NULL DEFAULT 'draft',
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ CONSTRAINT chk_ad_campaign_placement CHECK (placement IN ('feed','video','reels','story')),
+ CONSTRAINT chk_ad_campaign_budget CHECK (budget_minor>0),
+ CONSTRAINT chk_ad_campaign_status CHECK (status IN ('draft','pending_review','active','paused','completed','rejected'))
+);
+CREATE INDEX IF NOT EXISTS idx_ad_campaign_status ON ad_campaigns(status,created_at);
