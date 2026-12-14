@@ -1441,82 +1441,99 @@ public class MainActivity extends Activity {
         LinearLayout panel=column();
         panel.setPadding(dp(12),dp(10),dp(12),dp(10));
         panel.setBackgroundColor(Color.rgb(241,245,249));
-
         LinearLayout heading=column();
         heading.setPadding(dp(14),dp(12),dp(14),dp(12));
         heading.setBackground(panelShape(Color.rgb(20,55,98),16));
-        heading.addView(label(title,17,Color.WHITE,true));
-        heading.addView(label("RAVIKO Private Chat  •  "+rows.length()+" messages",12,Color.rgb(220,233,248),false));
+        TextView headingTitle=label(title,17,Color.WHITE,true);
+        heading.addView(headingTitle);
+        TextView countLabel=label(rows.length()+" messages · Auto refresh on",12,Color.rgb(220,233,248),false);
+        heading.addView(countLabel);
         panel.addView(heading);
         if(group){
             Button manage=actionButton("Group Members & Settings",Color.rgb(225,238,250),Color.rgb(25,75,130));
             manage.setOnClickListener(v->manageGroup(chatId,title));
             panel.addView(manage);
         }
-
         ScrollView scroll=new ScrollView(this);
         scroll.setFillViewport(true);
         LinearLayout messageList=column();
         messageList.setPadding(dp(4),dp(8),dp(4),dp(8));
-        if(rows.length()==0){
-            TextView empty=label("Start this conversation.\nSend your first message.",14,Color.rgb(90,105,120),false);
-            empty.setGravity(android.view.Gravity.CENTER);
-            empty.setPadding(dp(16),dp(30),dp(16),dp(30));
-            messageList.addView(empty);
-        } else {
-            for(int i=rows.length()-1;i>=0;i--){
-                JSONObject message=rows.optJSONObject(i);
-                if(message==null) continue;
-                LinearLayout bubble=column();
-                bubble.setPadding(dp(12),dp(9),dp(12),dp(9));
-                bubble.setBackground(panelShape(i%2==0?Color.WHITE:Color.rgb(229,241,250),14));
-                TextView sender=label(message.optString("senderName","RAVIKO Member"),12,Color.rgb(20,105,145),true);
-                sender.setPadding(0,0,0,dp(3));
-                TextView body=label(message.optString("body",""),15,Color.rgb(35,48,62),false);
-                body.setPadding(0,0,0,dp(3));
-                TextView time=label(message.optString("createdAt",""),10,Color.rgb(115,128,140),false);
-                time.setPadding(0,0,0,0);
-                bubble.addView(sender);
-                bubble.addView(body);
-                if(!message.optString("createdAt","").isEmpty()) bubble.addView(time);
-                LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2);
-                bp.setMargins(dp(3),dp(4),dp(28),dp(4));
-                messageList.addView(bubble,bp);
-            }
-        }
         scroll.addView(messageList);
         LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,0,1);
         sp.topMargin=dp(8); sp.bottomMargin=dp(8);
         panel.addView(scroll,sp);
-
+        Runnable renderMessages = () -> {
+            messageList.removeAllViews();
+            if(rows.length()==0){
+                TextView empty=label("Start this conversation.\nSend your first message.",14,Color.rgb(90,105,120),false);
+                empty.setGravity(android.view.Gravity.CENTER);
+                empty.setPadding(dp(16),dp(30),dp(16),dp(30));
+                messageList.addView(empty);
+            } else {
+                for(int i=rows.length()-1;i>=0;i--){
+                    JSONObject message=rows.optJSONObject(i); if(message==null) continue;
+                    LinearLayout bubble=column();
+                    bubble.setPadding(dp(12),dp(9),dp(12),dp(9));
+                    bubble.setBackground(panelShape(i%2==0?Color.WHITE:Color.rgb(229,241,250),14));
+                    TextView sender=label(message.optString("senderName","RAVIKO Member"),12,Color.rgb(20,105,145),true);
+                    sender.setPadding(0,0,0,dp(3));
+                    TextView body=label(message.optString("body",""),15,Color.rgb(35,48,62),false);
+                    body.setPadding(0,0,0,dp(3));
+                    bubble.addView(sender); bubble.addView(body);
+                    if(!message.optString("createdAt","").isEmpty()) bubble.addView(label(message.optString("createdAt",""),10,Color.rgb(115,128,140),false));
+                    LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2);
+                    bp.setMargins(dp(3),dp(4),dp(28),dp(4));
+                    messageList.addView(bubble,bp);
+                }
+            }
+            countLabel.setText(rows.length()+" messages · Auto refresh on");
+        };
+        renderMessages.run();
         LinearLayout composer=new LinearLayout(this);
         composer.setGravity(android.view.Gravity.CENTER_VERTICAL);
         composer.setPadding(dp(5),dp(5),dp(5),dp(5));
         composer.setBackground(panelShape(Color.WHITE,24));
         EditText input=new EditText(this);
-        input.setHint("Write a message…");
-        input.setMinLines(1); input.setMaxLines(4);
-        input.setTextSize(15);
+        input.setHint("Write a message…"); input.setMinLines(1); input.setMaxLines(4); input.setTextSize(15);
         composer.addView(input,new LinearLayout.LayoutParams(0,-2,1));
         Button send=actionButton("Send  ➤",Color.rgb(25,91,155),Color.WHITE);
-        composer.addView(send);
-        panel.addView(composer);
-
+        composer.addView(send); panel.addView(composer);
         final AlertDialog dialog=new AlertDialog.Builder(this).setTitle("RAVIKO Chat")
             .setView(panel).setNegativeButton("Close",null)
             .setNeutralButton("↻ Refresh",(d,w)->openChat(chatId,title)).create();
+        final Handler refreshHandler=new Handler(Looper.getMainLooper());
+        final Runnable[] refreshTask=new Runnable[1];
+        refreshTask[0]=()->{
+            if(!dialog.isShowing()) return;
+            ApiClient.request(MainActivity.this,"GET","/api/chats/"+chatId+"/messages?limit=50",null,true,new ApiClient.Callback(){
+                public void onSuccess(JSONObject result){
+                    JSONArray latest=result.optJSONArray("items");
+                    if(latest!=null && latest.length()>0){
+                        long oldNewest=rows.length()==0?0:rows.optJSONObject(0).optLong("id",0);
+                        long newNewest=latest.optJSONObject(0)==null?oldNewest:latest.optJSONObject(0).optLong("id",oldNewest);
+                        if(newNewest>oldNewest){
+                            rows=latest;
+                            renderMessages.run();
+                            scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+                        }
+                    }
+                }
+                public void onError(String error) { /* Keep the chat open; next cycle retries. */ }
+            });
+            refreshHandler.postDelayed(refreshTask[0],5000);
+        };
+        dialog.setOnDismissListener(d->refreshHandler.removeCallbacks(refreshTask[0]));
         send.setOnClickListener(v->{
-            String body=input.getText().toString().trim();
-            if(body.isEmpty()) return;
+            String body=input.getText().toString().trim(); if(body.isEmpty()) return;
             send.setEnabled(false);
-            JSONObject payload=new JSONObject();
-            try{payload.put("body",body);}catch(Exception ignored){}
+            JSONObject payload=new JSONObject(); try{payload.put("body",body);}catch(Exception ignored){}
             ApiClient.request(this,"POST","/api/chats/"+chatId+"/messages",payload,true,new ApiClient.Callback(){
-                public void onSuccess(JSONObject result){ dialog.dismiss(); openChat(chatId,title); }
+                public void onSuccess(JSONObject result){ dialog.dismiss(); openChat(chatId,title,group); }
                 public void onError(String error){ send.setEnabled(true); info("Could not send message: "+error); }
             });
         });
         dialog.show();
+        refreshHandler.postDelayed(refreshTask[0],5000);
     }
 
     private void manageGroup(long chatId,String currentTitle) {
