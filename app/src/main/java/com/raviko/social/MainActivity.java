@@ -758,12 +758,24 @@ public class MainActivity extends Activity {
             if (facebookUrl.isEmpty() && post.media != null && !post.media.isEmpty()) {
                 Uri mediaUri = Uri.parse(post.media);
                 if ("video".equals(post.type)) {
+                    // Compact Reels-style preview: show a poster first; open playback on tap.
                     android.widget.FrameLayout videoFrame=new android.widget.FrameLayout(this);
                     videoFrame.setBackgroundColor(Color.BLACK);
-                    int videoHeight=dp(260);
+                    videoFrame.setClipToOutline(true);
+                    int videoHeight=dp(300);
                     videoFrame.setLayoutParams(new LinearLayout.LayoutParams(-1,videoHeight));
-                    createVideoPlayer(mediaUri,videoFrame,false);
+                    ImageView poster=new ImageView(this);
+                    poster.setBackgroundColor(Color.BLACK);
+                    poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                    Bitmap thumbnail=getVideoThumbnail(mediaUri);
+                    if(thumbnail!=null) poster.setImageBitmap(thumbnail);
+                    videoFrame.addView(poster,new android.widget.FrameLayout.LayoutParams(-1,-1));
+                    TextView play=centeredLabel("▶",34,Color.WHITE,true);
+                    play.setBackground(panelShape(0xCC000000,50));
+                    android.widget.FrameLayout.LayoutParams playParams=new android.widget.FrameLayout.LayoutParams(dp(72),dp(72),android.view.Gravity.CENTER);
+                    videoFrame.addView(play,playParams);
                     videoFrame.setOnClickListener(v -> openFullscreenVideo(post));
+                    play.setOnClickListener(v -> openFullscreenVideo(post));
                     card.addView(videoFrame);
                 } else {
                     ImageView image = new ImageView(this);
@@ -846,21 +858,39 @@ public class MainActivity extends Activity {
         rail.setGravity(android.view.Gravity.CENTER);
         rail.setPadding(dp(3), dp(8), dp(3), dp(8));
         rail.setBackgroundColor(0x33000000);
-        android.widget.TextView like = label(post.liked ? "♥\nLiked" : "♡\nLike", 13, Color.WHITE, true);
-        android.widget.TextView comment = label("◯\nComment", 13, Color.WHITE, true);
-        android.widget.TextView share = label("➦\nShare", 13, Color.WHITE, true);
-        android.widget.TextView save = label(isVideoSaved(post) ? "▣\nSaved" : "▢\nSave", 13, Color.WHITE, true);
-        for (android.widget.TextView item : new android.widget.TextView[]{like, comment, share, save}) {
+        android.widget.TextView like = label(post.liked ? "♥\nLiked" : "👍\nLike", 13, Color.WHITE, true);
+        final String dislikeKey = "raviko_disliked_" + videoLocalKey(post);
+        final boolean[] disliked = {prefs.getBoolean(dislikeKey, false)};
+        android.widget.TextView dislike = label(disliked[0] ? "👎\nDisliked" : "👎\nDislike", 12, Color.WHITE, true);
+        android.widget.TextView comment = label("💬\nComment", 12, Color.WHITE, true);
+        android.widget.TextView share = label("➦\nForward", 12, Color.WHITE, true);
+        android.widget.TextView save = label(isVideoSaved(post) ? "▣\nSaved" : "▢\nSave", 12, Color.WHITE, true);
+        for (android.widget.TextView item : new android.widget.TextView[]{like, dislike, comment, share, save}) {
             item.setGravity(android.view.Gravity.CENTER);
-            rail.addView(item, new android.widget.LinearLayout.LayoutParams(dp(68), dp(66)));
+            rail.addView(item, new android.widget.LinearLayout.LayoutParams(dp(68), dp(62)));
         }
         android.widget.FrameLayout.LayoutParams railParams = new android.widget.FrameLayout.LayoutParams(
                 dp(72), -2, android.view.Gravity.RIGHT | android.view.Gravity.CENTER_VERTICAL);
         stage.addView(rail, railParams);
         like.setOnClickListener(v -> {
             post.liked = !post.liked;
-            like.setText(post.liked ? "♥\nLiked" : "♡\nLike");
+            if (post.liked && disliked[0]) {
+                disliked[0] = false;
+                prefs.edit().putBoolean(dislikeKey, false).apply();
+                dislike.setText("👎\nDislike");
+            }
+            like.setText(post.liked ? "♥\nLiked" : "👍\nLike");
             savePosts();
+        });
+        dislike.setOnClickListener(v -> {
+            disliked[0] = !disliked[0];
+            if (disliked[0] && post.liked) {
+                post.liked = false;
+                savePosts();
+                like.setText("👍\nLike");
+            }
+            prefs.edit().putBoolean(dislikeKey, disliked[0]).apply();
+            dislike.setText(disliked[0] ? "👎\nDisliked" : "👎\nDislike");
         });
         comment.setOnClickListener(v -> showLocalVideoCommentDialog(post));
         share.setOnClickListener(v -> shareVideo(mediaUri, post.body));
