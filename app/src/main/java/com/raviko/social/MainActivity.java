@@ -1621,7 +1621,14 @@ public class MainActivity extends Activity {
         public void onError(String e){info("Could not load Stories: "+e);}
       });
     }
-    private void deleteStory(long storyId){\n      ApiClient.request(this,"DELETE","/api/stories/"+storyId,null,true,new ApiClient.Callback(){\n        public void onSuccess(JSONObject result){info("Your Story was deleted.");loadStories();}\n        public void onError(String error){info("Could not delete Story: "+error);}\n      });\n    }\n\n    private void viewStoryMedia(String mediaId,String mediaType){
+    private void deleteStory(long storyId){
+      ApiClient.request(this,"DELETE","/api/stories/"+storyId,null,true,new ApiClient.Callback(){
+        public void onSuccess(JSONObject result){info("Your Story was deleted.");loadStories();}
+        public void onError(String error){info("Could not delete Story: "+error);}
+      });
+    }
+
+    private void viewStoryMedia(String mediaId,String mediaType){
       if(mediaId==null||mediaId.isEmpty()){info("Story media is unavailable.");return;}
       if(mediaType!=null&&mediaType.startsWith("video/")){playReel(mediaId);return;}
       ApiClient.downloadMedia(this,mediaId,new ApiClient.MediaFileCallback(){
