@@ -872,6 +872,15 @@ public class MainActivity extends Activity {
             followParams.gravity = android.view.Gravity.CENTER_VERTICAL;
             followParams.leftMargin = dp(8);
             author.addView(follow, followParams);
+            // RAVIKO post tools: a compact overflow menu, using our own visual language.
+            TextView more = label("⋯", 23, Color.rgb(70,85,105), true);
+            more.setGravity(android.view.Gravity.CENTER);
+            more.setBackground(panelShape(Color.rgb(245,247,250), 22));
+            LinearLayout.LayoutParams moreParams = new LinearLayout.LayoutParams(dp(42), dp(42));
+            moreParams.gravity = android.view.Gravity.CENTER_VERTICAL;
+            moreParams.leftMargin = dp(6);
+            more.setOnClickListener(v -> showPostOptions(post, more));
+            author.addView(more, moreParams);
             card.addView(author);
             String facebookUrl = extractFacebookUrl(post.body);
             String displayBody = post.body == null ? "" : post.body;
@@ -933,6 +942,74 @@ public class MainActivity extends Activity {
             card.addView(actions); feed.addView(card,cp);
         }
     }
+    private void showPostOptions(Post post, View anchorView) {
+        String[] options = {
+                "Show more / Show less",
+                post.saved ? "Remove from saved collection" : "Save to my collection",
+                "Report this post",
+                "More options"
+        };
+        new AlertDialog.Builder(this)
+                .setTitle("RAVIKO post tools")
+                .setItems(options, (dialog, which) -> {
+                    if (which == 0) {
+                        info("Tap the post text to open the full post. Long text is available in the post details.");
+                    } else if (which == 1) {
+                        post.saved = !post.saved;
+                        savePosts();
+                        info(post.saved ? "Saved to your RAVIKO collection." : "Removed from your saved collection.");
+                        showHome();
+                    } else if (which == 2) {
+                        reportLocalPost(post);
+                    } else if (which == 3) {
+                        showMorePostOptions(post);
+                    }
+                }).show();
+    }
+
+    private void showMorePostOptions(Post post) {
+        String[] moreOptions = {"Copy post text", "Share post", "Hide this post"};
+        new AlertDialog.Builder(this).setTitle("More RAVIKO options")
+                .setItems(moreOptions, (dialog, which) -> {
+                    if (which == 0) {
+                        String text = post.body == null ? "" : post.body;
+                        if (post.media != null && !post.media.isEmpty()) text += "\\n" + post.media;
+                        android.content.ClipboardManager clipboard =
+                                (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                        if (clipboard != null) {
+                            clipboard.setPrimaryClip(ClipData.newPlainText("RAVIKO post", text));
+                            info("Post details copied.");
+                        }
+                    } else if (which == 1) {
+                        Intent send = new Intent(Intent.ACTION_SEND);
+                        send.setType("text/plain");
+                        send.putExtra(Intent.EXTRA_TEXT, (post.body == null ? "" : post.body) + "\\nShared from RAVIKO");
+                        startActivity(Intent.createChooser(send, "Share from RAVIKO"));
+                    } else if (which == 2) {
+                        new AlertDialog.Builder(this).setTitle("Hide this post?")
+                                .setMessage("This post will be removed from this device's feed. Other members' feeds are not affected.")
+                                .setNegativeButton("Cancel", null)
+                                .setPositiveButton("Hide", (d, w) -> {
+                                    posts.remove(post);
+                                    savePosts();
+                                    showHome();
+                                }).show();
+                    }
+                }).show();
+    }
+
+    private void reportLocalPost(Post post) {
+        String[] reasons = {"Spam or misleading", "Harassment or abuse", "Inappropriate image or video", "Other"};
+        new AlertDialog.Builder(this).setTitle("Why are you reporting this post?")
+                .setItems(reasons, (dialog, which) -> {
+                    String reason = reasons[which];
+                    String reports = prefs.getString("local_post_reports", "");
+                    String entry = (post.body == null ? "" : post.body) + " | " + reason;
+                    prefs.edit().putString("local_post_reports", reports + "\\n" + entry).apply();
+                    info("Your report has been noted on this device. Online moderation requires a connected RAVIKO server.");
+                }).show();
+    }
+
     private void composePost() {
         pendingMedia = null; pendingType = "";
         EditText input = new EditText(this); input.setHint("What would you like to share?");
