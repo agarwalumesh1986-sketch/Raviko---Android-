@@ -26,6 +26,7 @@ public class ProfileController {
  public Map<String,Object> get(HttpServletRequest req){
   long uid=me(req);
   Map<String,Object> profile=getProfileFor(uid,uid);
+  profile.put("email",db.queryForObject("SELECT email FROM users WHERE id=?",String.class,uid));
   db.query("SELECT first_name AS firstName,last_name AS lastName,mobile,address FROM user_contact_details WHERE user_id=?", rs->{ if(rs.next()){ profile.put("firstName",rs.getString("firstName")); profile.put("lastName",rs.getString("lastName")); profile.put("mobile",rs.getString("mobile")); profile.put("address",rs.getString("address")); } return null; },uid);
   return profile;
  }
@@ -45,7 +46,7 @@ public class ProfileController {
  private Map<String,Object> getProfileFor(long userId,long viewer){
   db.update("INSERT INTO user_profiles(user_id) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM user_profiles WHERE user_id=?)",userId,userId);
   db.update("INSERT INTO profile_settings(user_id) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM profile_settings WHERE user_id=?)",userId,userId);
-  return db.queryForMap("SELECT u.id,u.name,u.email,p.bio,p.avatar_url AS avatarUrl,p.cover_url AS coverUrl,s.visibility,u.created_at AS joinedAt,(SELECT COUNT(*) FROM follows WHERE followed_id=u.id) AS followersCount,(SELECT COUNT(*) FROM follows WHERE follower_id=u.id) AS followingCount,(SELECT COUNT(*) FROM posts WHERE user_id=u.id) AS postsCount FROM users u JOIN user_profiles p ON p.user_id=u.id JOIN profile_settings s ON s.user_id=u.id WHERE u.id=?",userId);
+  return db.queryForMap("SELECT u.id,u.name,p.bio,p.avatar_url AS avatarUrl,p.cover_url AS coverUrl,s.visibility,u.created_at AS joinedAt,(SELECT COUNT(*) FROM follows WHERE followed_id=u.id) AS followersCount,(SELECT COUNT(*) FROM follows WHERE follower_id=u.id) AS followingCount,(SELECT COUNT(*) FROM posts WHERE user_id=u.id) AS postsCount FROM users u JOIN user_profiles p ON p.user_id=u.id JOIN profile_settings s ON s.user_id=u.id WHERE u.id=?",userId);
 
  }
  @PatchMapping
