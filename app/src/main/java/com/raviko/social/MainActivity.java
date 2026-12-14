@@ -383,12 +383,31 @@ public class MainActivity extends Activity {
                     TextView counts=label("♥ "+post.optInt("likeCount",0)+"   ·   Comments "+post.optInt("commentCount",0)+"   ·   Views "+post.optInt("viewsCount",0),13,Color.DKGRAY,false);
                     card.addView(counts);
                     LinearLayout primaryActions=new LinearLayout(MainActivity.this);
-                    Button like=actionButton("♥ Like",Color.rgb(232,241,251),Color.rgb(25,83,145));
+                    Button like=actionButton("♥ Like",Color.rgb(224,246,243),Color.rgb(20,125,118));
                     like.setOnClickListener(v->onlineLike(post.optLong("id"),counts));
-                    Button comment=actionButton("Comment",Color.rgb(232,241,251),Color.rgb(25,83,145));
+                    Button comment=actionButton("Comment",Color.rgb(224,246,243),Color.rgb(20,125,118));
                     comment.setOnClickListener(v->onlineComments(post.optLong("id")));
+                    Button share=actionButton("Share",Color.rgb(224,246,243),Color.rgb(20,125,118));
+                    share.setOnClickListener(v->{
+                        String shareText=post.optString("body","")+"\n\nShared from RAVIKO";
+                        Intent send=new Intent(Intent.ACTION_SEND); send.setType("text/plain"); send.putExtra(Intent.EXTRA_TEXT,shareText);
+                        startActivity(Intent.createChooser(send,"Share post"));
+                    });
+                    Button save=actionButton("☆ Save",Color.rgb(224,246,243),Color.rgb(20,125,118));
+                    save.setOnClickListener(v->{
+                        SharedPreferences saved=getSharedPreferences("raviko_saved_posts",MODE_PRIVATE);
+                        java.util.Set<String> ids=new java.util.HashSet<>(saved.getStringSet("ids",new java.util.HashSet<>()));
+                        String key=String.valueOf(post.optLong("id"));
+                        boolean wasSaved=ids.contains(key);
+                        if(wasSaved) ids.remove(key); else ids.add(key);
+                        saved.edit().putStringSet("ids",ids).apply();
+                        save.setText(wasSaved?"☆ Save":"★ Saved");
+                        info(wasSaved?"Post removed from your saved list.":"Post saved on this device.");
+                    });
                     primaryActions.addView(like,new LinearLayout.LayoutParams(0,-2,1));
                     primaryActions.addView(comment,new LinearLayout.LayoutParams(0,-2,1));
+                    primaryActions.addView(share,new LinearLayout.LayoutParams(0,-2,1));
+                    primaryActions.addView(save,new LinearLayout.LayoutParams(0,-2,1));
                     card.addView(primaryActions);
                     LinearLayout secondaryActions=new LinearLayout(MainActivity.this);
                     Button report=actionButton("Report",Color.rgb(247,247,247),Color.DKGRAY);
