@@ -70,7 +70,7 @@ public class ChatController {
   long uid=me(http); member(chatId,uid);
   Integer isGroup=db.queryForObject("SELECT COUNT(*) FROM conversations WHERE id=? AND type='group'",Integer.class,chatId);
   if(isGroup==null||isGroup==0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"This is not a group chat");
-  return db.queryForList("SELECT u.id,u.name,CASE WHEN c.created_by=u.id THEN true ELSE false END AS isCreator FROM conversation_members cm JOIN users u ON u.id=cm.user_id JOIN conversations c ON c.id=cm.conversation_id WHERE cm.conversation_id=? ORDER BY (c.created_by=u.id) DESC,u.name",chatId);
+  return db.queryForList("SELECT u.id,u.name,CASE WHEN c.created_by=u.id THEN true ELSE false END AS isCreator,CASE WHEN u.id=? THEN true ELSE false END AS isMe FROM conversation_members cm JOIN users u ON u.id=cm.user_id JOIN conversations c ON c.id=cm.conversation_id WHERE cm.conversation_id=? ORDER BY (c.created_by=u.id) DESC,u.name",uid,chatId);
  }
  @PostMapping("/{chatId}/members")
  @ResponseStatus(HttpStatus.CREATED)
