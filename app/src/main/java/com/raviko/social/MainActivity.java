@@ -1615,13 +1615,13 @@ public class MainActivity extends Activity {
           JSONArray rows=result.optJSONArray("items");LinearLayout list=column();list.setPadding(14,10,14,10);
           Button add=actionButton("＋ Add a Story",Color.rgb(20,157,148),Color.WHITE);add.setOnClickListener(v->createStory());list.addView(add);
           if(rows==null||rows.length()==0)list.addView(label("No active Stories. Share one that disappears after 24 hours.",14,Color.GRAY,false));
-          else for(int i=0;i<rows.length();i++){JSONObject item=rows.optJSONObject(i);if(item==null)continue;String mediaId=item.optString("mediaId",""),mediaType=item.optString("mediaType","");list.addView(label(item.optString("name","Member")+" · "+item.optString("caption",""),15,Color.rgb(35,55,80),true));Button open=actionButton(mediaType.startsWith("video/")?"▶ Watch Story":"▧ View Story",Color.rgb(20,157,148),Color.WHITE);open.setOnClickListener(v->viewStoryMedia(mediaId,mediaType));list.addView(open);list.addView(label("Story expires: "+item.optString("expiresAt","after 24 hours"),11,Color.GRAY,false));}
+          else for(int i=0;i<rows.length();i++){JSONObject item=rows.optJSONObject(i);if(item==null)continue;String mediaId=item.optString("mediaId",""),mediaType=item.optString("mediaType","");list.addView(label(item.optString("name","Member")+" · "+item.optString("caption",""),15,Color.rgb(35,55,80),true));Button open=actionButton(mediaType.startsWith("video/")?"▶ Watch Story":"▧ View Story",Color.rgb(20,157,148),Color.WHITE);open.setOnClickListener(v->viewStoryMedia(mediaId,mediaType));list.addView(open);if(item.optBoolean("isOwner",false)){Button remove=actionButton("Delete My Story",Color.rgb(255,238,238),Color.rgb(150,55,55));remove.setOnClickListener(v->new AlertDialog.Builder(MainActivity.this).setMessage("Delete this Story?").setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,w)->deleteStory(item.optLong("id"))).show());list.addView(remove);}list.addView(label("Story expires: "+item.optString("expiresAt","after 24 hours"),11,Color.GRAY,false));}
           ScrollView sc=new ScrollView(MainActivity.this);sc.addView(list);new AlertDialog.Builder(MainActivity.this).setTitle("Stories").setView(sc).setPositiveButton("Close",null).show();
         }
         public void onError(String e){info("Could not load Stories: "+e);}
       });
     }
-    private void viewStoryMedia(String mediaId,String mediaType){
+    private void deleteStory(long storyId){\n      ApiClient.request(this,"DELETE","/api/stories/"+storyId,null,true,new ApiClient.Callback(){\n        public void onSuccess(JSONObject result){info("Your Story was deleted.");loadStories();}\n        public void onError(String error){info("Could not delete Story: "+error);}\n      });\n    }\n\n    private void viewStoryMedia(String mediaId,String mediaType){
       if(mediaId==null||mediaId.isEmpty()){info("Story media is unavailable.");return;}
       if(mediaType!=null&&mediaType.startsWith("video/")){playReel(mediaId);return;}
       ApiClient.downloadMedia(this,mediaId,new ApiClient.MediaFileCallback(){
