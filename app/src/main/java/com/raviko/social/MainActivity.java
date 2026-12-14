@@ -1365,35 +1365,72 @@ public class MainActivity extends Activity {
         ApiClient.request(this,"GET","/api/chats/"+chatId+"/messages?limit=50",null,true,new ApiClient.Callback(){
             public void onSuccess(JSONObject result){
                 JSONArray rows=result.optJSONArray("items");
-                StringBuilder history=new StringBuilder();
-                if(rows!=null) for(int i=rows.length()-1;i>=0;i--){
-                    JSONObject m=rows.optJSONObject(i);
-                    if(m!=null) history.append(m.optString("senderName","Member")).append(": ")
-                        .append(m.optString("body","")).append("\n\n");
-                }
-                showChatComposer(chatId,title,history.toString());
+                showChatComposer(chatId,title,rows==null?new JSONArray():rows);
             }
             public void onError(String error){ info("Could not load messages: "+error); }
         });
     }
 
-    private void showChatComposer(long chatId,String title,String history) {
-        LinearLayout panel=column(); panel.setPadding(12,10,12,10);
-        LinearLayout heading=column(); heading.setPadding(14,12,14,12);
+    private void showChatComposer(long chatId,String title,JSONArray rows) {
+        LinearLayout panel=column();
+        panel.setPadding(dp(12),dp(10),dp(12),dp(10));
+        panel.setBackgroundColor(Color.rgb(241,245,249));
+
+        LinearLayout heading=column();
+        heading.setPadding(dp(14),dp(12),dp(14),dp(12));
         heading.setBackground(panelShape(Color.rgb(20,55,98),16));
         heading.addView(label(title,17,Color.WHITE,true));
-        heading.addView(label("RAVIKO Private Chat",12,Color.rgb(220,233,248),false));
+        heading.addView(label("RAVIKO Private Chat  •  "+rows.length()+" messages",12,Color.rgb(220,233,248),false));
         panel.addView(heading);
-        TextView messages=label(history.isEmpty()?"Start this conversation.\nSend your first message.":history,14,Color.rgb(45,58,75),false);
-        messages.setPadding(12,12,12,12);
-        ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true); scroll.addView(messages);
+
+        ScrollView scroll=new ScrollView(this);
+        scroll.setFillViewport(true);
+        LinearLayout messageList=column();
+        messageList.setPadding(dp(4),dp(8),dp(4),dp(8));
+        if(rows.length()==0){
+            TextView empty=label("Start this conversation.\nSend your first message.",14,Color.rgb(90,105,120),false);
+            empty.setGravity(android.view.Gravity.CENTER);
+            empty.setPadding(dp(16),dp(30),dp(16),dp(30));
+            messageList.addView(empty);
+        } else {
+            for(int i=rows.length()-1;i>=0;i--){
+                JSONObject message=rows.optJSONObject(i);
+                if(message==null) continue;
+                LinearLayout bubble=column();
+                bubble.setPadding(dp(12),dp(9),dp(12),dp(9));
+                bubble.setBackground(panelShape(i%2==0?Color.WHITE:Color.rgb(229,241,250),14));
+                TextView sender=label(message.optString("senderName","RAVIKO Member"),12,Color.rgb(20,105,145),true);
+                sender.setPadding(0,0,0,dp(3));
+                TextView body=label(message.optString("body",""),15,Color.rgb(35,48,62),false);
+                body.setPadding(0,0,0,dp(3));
+                TextView time=label(message.optString("createdAt",""),10,Color.rgb(115,128,140),false);
+                time.setPadding(0,0,0,0);
+                bubble.addView(sender);
+                bubble.addView(body);
+                if(!message.optString("createdAt","").isEmpty()) bubble.addView(time);
+                LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2);
+                bp.setMargins(dp(3),dp(4),dp(28),dp(4));
+                messageList.addView(bubble,bp);
+            }
+        }
+        scroll.addView(messageList);
         LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,0,1);
-        sp.topMargin=8; sp.bottomMargin=8; panel.addView(scroll,sp);
-        LinearLayout composer=new LinearLayout(this); composer.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        EditText input=new EditText(this); input.setHint("Write a message…"); input.setMinLines(1); input.setMaxLines(4);
+        sp.topMargin=dp(8); sp.bottomMargin=dp(8);
+        panel.addView(scroll,sp);
+
+        LinearLayout composer=new LinearLayout(this);
+        composer.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        composer.setPadding(dp(5),dp(5),dp(5),dp(5));
+        composer.setBackground(panelShape(Color.WHITE,24));
+        EditText input=new EditText(this);
+        input.setHint("Write a message…");
+        input.setMinLines(1); input.setMaxLines(4);
+        input.setTextSize(15);
         composer.addView(input,new LinearLayout.LayoutParams(0,-2,1));
         Button send=actionButton("Send  ➤",Color.rgb(25,91,155),Color.WHITE);
-        composer.addView(send); panel.addView(composer);
+        composer.addView(send);
+        panel.addView(composer);
+
         final AlertDialog dialog=new AlertDialog.Builder(this).setTitle("RAVIKO Chat")
             .setView(panel).setNegativeButton("Close",null)
             .setNeutralButton("↻ Refresh",(d,w)->openChat(chatId,title)).create();
@@ -1404,7 +1441,7 @@ public class MainActivity extends Activity {
             JSONObject payload=new JSONObject();
             try{payload.put("body",body);}catch(Exception ignored){}
             ApiClient.request(this,"POST","/api/chats/"+chatId+"/messages",payload,true,new ApiClient.Callback(){
-                public void onSuccess(JSONObject result){ dialog.dismiss(); info("Message sent."); openChat(chatId,title); }
+                public void onSuccess(JSONObject result){ dialog.dismiss(); openChat(chatId,title); }
                 public void onError(String error){ send.setEnabled(true); info("Could not send message: "+error); }
             });
         });
