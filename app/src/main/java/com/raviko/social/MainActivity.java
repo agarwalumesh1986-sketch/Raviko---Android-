@@ -75,17 +75,18 @@ public class MainActivity extends Activity {
     }
 
     private boolean handleIncomingShare(Intent intent) {
-        if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) return false;
-        String shared = intent.getStringExtra(Intent.EXTRA_TEXT);
-        if (shared == null || shared.trim().isEmpty()) return false;
-        shared = shared.trim();
-        if (extractFacebookUrl(shared).isEmpty()) {
-            posts.add(0, new Post(shared, "", "", false));
-        } else {
-            boolean duplicate = false;
-            for (Post post : posts) if (shared.equals(post.body)) { duplicate = true; break; }
-            if (!duplicate) posts.add(0, new Post(shared, "", "", false));
+        if (intent == null) return false;
+        String action = intent.getAction();
+        if (!Intent.ACTION_SEND.equals(action) && !Intent.ACTION_SEND_MULTIPLE.equals(action)) return false;
+        CharSequence sharedText = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+        String shared = sharedText == null ? "" : sharedText.toString().trim();
+        if (shared.isEmpty()) return false;
+        String facebookUrl = extractFacebookUrl(shared);
+        boolean duplicate = false;
+        for (Post post : posts) {
+            if (shared.equals(post.body)) { duplicate = true; break; }
         }
+        if (!duplicate) posts.add(0, new Post(shared, "", "", false));
         savePosts();
         return true;
     }
@@ -93,7 +94,7 @@ public class MainActivity extends Activity {
     private String extractFacebookUrl(String text) {
         if (text == null) return "";
         java.util.regex.Matcher matcher = java.util.regex.Pattern.compile(
-                "https?://(?:www\\.|m\\.)?facebook\\.com/[^\\s<>]+",
+                "https?://(?:(?:www|m|web)\\.)?(?:facebook\\.com|fb\\.watch)/[^\\s<>]+",
                 java.util.regex.Pattern.CASE_INSENSITIVE).matcher(text);
         if (!matcher.find()) return "";
         String url = matcher.group();
@@ -103,40 +104,51 @@ public class MainActivity extends Activity {
     }
 
     private void addFacebookVideoPreview(LinearLayout card, String facebookUrl) {
-        TextView heading = label("Facebook video preview", 13, Color.rgb(70, 85, 105), true);
+        TextView heading = label("Facebook video", 13, Color.rgb(70, 85, 105), true);
         heading.setPadding(3, 8, 3, 4);
         card.addView(heading);
+
         WebView web = new WebView(this);
         web.setBackgroundColor(Color.BLACK);
         web.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setMediaPlaybackRequiresUserGesture(true);
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
+        settings.setSupportZoom(false);
+        CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient());
+
         String embedUrl = "https://www.facebook.com/plugins/video.php?href="
                 + Uri.encode(facebookUrl) + "&show_text=0&width=560";
-        String html = "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'></head>"
-                + "<body style='margin:0;background:#000;display:flex;justify-content:center;align-items:center;min-height:100vh'>"
-                + "<iframe src='" + embedUrl + "' width='100%' height='240' style='border:0;overflow:hidden' "
-                + "scrolling='no' frameborder='0' allow='autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share' allowfullscreen='true'></iframe>"
-                + "</body></html>";
+        String html = "<!doctype html><html><head>"
+                + "<meta name='viewport' content='width=device-width,initial-scale=1,maximum-scale=1'>"
+                + "<style>html,body{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden}"
+                + ".frame{position:relative;width:100%;height:100%;overflow:hidden}"
+                + "iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}</style>"
+                + "</head><body><div class='frame'><iframe src='" + embedUrl
+                + "' scrolling='no' frameborder='0' allow='autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share' "
+                + "allowfullscreen='true' referrerpolicy='origin-when-cross-origin'></iframe></div></body></html>";
         web.loadDataWithBaseURL("https://www.facebook.com/", html, "text/html", "UTF-8", null);
-        card.addView(web, new LinearLayout.LayoutParams(-1, dp(250)));
+
+        int availableWidth = Math.max(dp(240), getResources().getDisplayMetrics().widthPixels - dp(64));
+        int responsiveHeight = Math.round(availableWidth * 9f / 16f);
+        card.addView(web, new LinearLayout.LayoutParams(-1, responsiveHeight));
+
         Button open = actionButton("Open video in Facebook", Color.rgb(35, 104, 210), Color.WHITE);
         open.setOnClickListener(v -> {
             try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(facebookUrl))); }
             catch (Exception ex) { info("Facebook link could not be opened."); }
         });
         card.addView(open, new LinearLayout.LayoutParams(-1, -2));
-        card.addView(label("Note: Facebook only allows previews of public videos. Private or login-required videos open in Facebook.",
+        card.addView(label("Only public Facebook videos can play inside RAVIKO. Private or login-required videos must be opened in Facebook.",
                 11, Color.GRAY, false));
     }
-
     private TextView label(String value, int size, int color, boolean bold) {
         TextView t = new TextView(this);
         t.setText(value); t.setTextSize(size); t.setTextColor(color);
@@ -633,7 +645,7 @@ public class MainActivity extends Activity {
             playerView.setUseController(true);
             playerView.setControllerAutoShow(true);
             playerView.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING);
-            playerView.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
+            playerView.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
             parent.addView(playerView, new android.widget.FrameLayout.LayoutParams(-1, -1));
 
             player = new ExoPlayer.Builder(this).build();
