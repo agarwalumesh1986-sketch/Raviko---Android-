@@ -289,6 +289,9 @@ public class MainActivity extends Activity {
         storySection.addView(storyScroll);
         content.addView(storySection);
 
+        // Real member suggestions are loaded from the RAVIKO server.
+        loadPeopleSuggestions(content);
+
         View storyDivider=new View(this);storyDivider.setBackgroundColor(Color.rgb(225,228,232));
         LinearLayout.LayoutParams sd=new LinearLayout.LayoutParams(-1,dp(8));sd.topMargin=dp(5);
         content.addView(storyDivider,sd);
@@ -312,6 +315,69 @@ public class MainActivity extends Activity {
         scroll.addView(content);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
     }
+    private void loadPeopleSuggestions(LinearLayout content) {
+        LinearLayout section=column();
+        section.setBackgroundColor(Color.WHITE);
+        section.setPadding(0,dp(8),0,dp(10));
+        LinearLayout headingRow=new LinearLayout(this);
+        headingRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        TextView title=label("People you may know",17,Color.rgb(20,43,59),true);
+        headingRow.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        TextView seeAll=label("Find people",12,Color.rgb(20,157,148),true);
+        seeAll.setOnClickListener(v->searchPeople());
+        headingRow.addView(seeAll);
+        section.addView(headingRow);
+        HorizontalScrollView horizontal=new HorizontalScrollView(this);
+        horizontal.setHorizontalScrollBarEnabled(false);
+        LinearLayout cards=new LinearLayout(this);
+        cards.setPadding(dp(12),dp(4),dp(12),dp(4));
+        horizontal.addView(cards);
+        section.addView(horizontal);
+        content.addView(section);
+        if(ApiClient.getToken(this).isEmpty()) {
+            cards.addView(label("Sign in to discover RAVIKO members.",13,Color.GRAY,false));
+            return;
+        }
+        ApiClient.request(this,"GET","/api/users/suggestions?limit=10",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject result) {
+                JSONArray rows=result.optJSONArray("items");
+                if(rows==null || rows.length()==0) {
+                    cards.addView(label("No new suggestions right now. Search for people to connect.",13,Color.GRAY,false));
+                    return;
+                }
+                for(int i=0;i<rows.length();i++) {
+                    JSONObject person=rows.optJSONObject(i);
+                    if(person==null) continue;
+                    long userId=person.optLong("id");
+                    String name=person.optString("name","RAVIKO Member");
+                    LinearLayout card=column();
+                    card.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+                    card.setPadding(dp(10),dp(12),dp(10),dp(10));
+                    card.setBackground(panelShape(Color.rgb(247,250,251),16));
+                    TextView avatar=centeredLabel(name.isEmpty()?"R":name.substring(0,1).toUpperCase(),24,Color.WHITE,true);
+                    avatar.setBackground(panelShape(Color.rgb(20,157,148),40));
+                    card.addView(avatar,new LinearLayout.LayoutParams(dp(58),dp(58)));
+                    TextView memberName=centeredLabel(name,14,Color.rgb(25,43,55),true);
+                    memberName.setMaxWidth(dp(145));
+                    memberName.setMaxLines(2);
+                    card.addView(memberName);
+                    Button add=actionButton("＋ Add Friend",Color.rgb(20,157,148),Color.WHITE);
+                    add.setOnClickListener(v->sendFriendRequest(userId));
+                    card.addView(add,new LinearLayout.LayoutParams(dp(145),dp(42)));
+                    TextView remove=centeredLabel("Remove",12,Color.rgb(100,112,122),false);
+                    remove.setOnClickListener(v->{cards.removeView(card);});
+                    card.addView(remove,new LinearLayout.LayoutParams(dp(145),dp(34)));
+                    LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(dp(165),-2);
+                    cp.setMargins(0,0,dp(9),0);
+                    cards.addView(card,cp);
+                }
+            }
+            public void onError(String error) {
+                cards.addView(label("Suggestions are temporarily unavailable. Use Find people.",13,Color.GRAY,false));
+            }
+        });
+    }
+
     private void loadOnlineFeed() {
         ApiClient.loadFeed(this,0,20,new ApiClient.Callback(){
             public void onSuccess(JSONObject response) {
