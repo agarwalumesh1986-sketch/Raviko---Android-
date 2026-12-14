@@ -1438,6 +1438,7 @@ public class MainActivity extends Activity {
 
     private void showChatComposer(long chatId,String title,JSONArray rows) { showChatComposer(chatId,title,rows,false); }
     private void showChatComposer(long chatId,String title,JSONArray rows,boolean group) {
+        final JSONArray[] currentRows={rows};
         LinearLayout panel=column();
         panel.setPadding(dp(12),dp(10),dp(12),dp(10));
         panel.setBackgroundColor(Color.rgb(241,245,249));
@@ -1446,7 +1447,7 @@ public class MainActivity extends Activity {
         heading.setBackground(panelShape(Color.rgb(20,55,98),16));
         TextView headingTitle=label(title,17,Color.WHITE,true);
         heading.addView(headingTitle);
-        TextView countLabel=label(rows.length()+" messages · Auto refresh on",12,Color.rgb(220,233,248),false);
+        TextView countLabel=label(currentRows[0].length()+" messages · Auto refresh on",12,Color.rgb(220,233,248),false);
         heading.addView(countLabel);
         panel.addView(heading);
         if(group){
@@ -1471,7 +1472,7 @@ public class MainActivity extends Activity {
                 messageList.addView(empty);
             } else {
                 for(int i=rows.length()-1;i>=0;i--){
-                    JSONObject message=rows.optJSONObject(i); if(message==null) continue;
+                    JSONObject message=currentRows[0].optJSONObject(i); if(message==null) continue;
                     LinearLayout bubble=column();
                     bubble.setPadding(dp(12),dp(9),dp(12),dp(9));
                     bubble.setBackground(panelShape(i%2==0?Color.WHITE:Color.rgb(229,241,250),14));
@@ -1512,7 +1513,7 @@ public class MainActivity extends Activity {
                         long oldNewest=rows.length()==0?0:rows.optJSONObject(0).optLong("id",0);
                         long newNewest=latest.optJSONObject(0)==null?oldNewest:latest.optJSONObject(0).optLong("id",oldNewest);
                         if(newNewest>oldNewest){
-                            rows=latest;
+                            currentRows[0]=latest;
                             renderMessages.run();
                             scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
                         }
