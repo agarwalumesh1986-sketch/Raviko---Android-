@@ -1465,14 +1465,15 @@ public class MainActivity extends Activity {
         panel.addView(scroll,sp);
         Runnable renderMessages = () -> {
             messageList.removeAllViews();
-            if(rows.length()==0){
+            JSONArray visibleRows=currentRows[0];
+            if(visibleRows==null || visibleRows.length()==0){
                 TextView empty=label("Start this conversation.\nSend your first message.",14,Color.rgb(90,105,120),false);
                 empty.setGravity(android.view.Gravity.CENTER);
                 empty.setPadding(dp(16),dp(30),dp(16),dp(30));
                 messageList.addView(empty);
             } else {
-                for(int i=rows.length()-1;i>=0;i--){
-                    JSONObject message=currentRows[0].optJSONObject(i); if(message==null) continue;
+                for(int i=visibleRows.length()-1;i>=0;i--){
+                    JSONObject message=visibleRows.optJSONObject(i); if(message==null) continue;
                     LinearLayout bubble=column();
                     bubble.setPadding(dp(12),dp(9),dp(12),dp(9));
                     bubble.setBackground(panelShape(i%2==0?Color.WHITE:Color.rgb(229,241,250),14));
@@ -1487,7 +1488,7 @@ public class MainActivity extends Activity {
                     messageList.addView(bubble,bp);
                 }
             }
-            countLabel.setText(rows.length()+" messages · Auto refresh on");
+            countLabel.setText((currentRows[0]==null?0:currentRows[0].length())+" messages · Auto refresh on");
         };
         renderMessages.run();
         LinearLayout composer=new LinearLayout(this);
@@ -1538,18 +1539,33 @@ public class MainActivity extends Activity {
     }
 
     private void manageGroup(long chatId,String currentTitle) {
-        String[] actions={"View members","Add members","Rename group","Leave group"};
-        new AlertDialog.Builder(this).setTitle("Group settings").setItems(actions,(d,which)->{
-            if(which==0) showGroupMembers(chatId,currentTitle);
-            else if(which==1) addGroupMembers(chatId,currentTitle);
-            else if(which==2) renameGroup(chatId,currentTitle);
-            else new AlertDialog.Builder(this).setMessage("Do you want to leave this group?")
-                .setNegativeButton("Cancel",null).setPositiveButton("Leave",(x,w)->
-                    ApiClient.request(this,"DELETE","/api/chats/"+chatId+"/members/me",null,true,new ApiClient.Callback(){
-                        public void onSuccess(JSONObject result){info("You left the group.");loadChats();}
-                        public void onError(String error){info("Could not leave group: "+error);}
-                    })).show();
-        }).show();
+        ApiClient.request(this,"GET","/api/chats/"+chatId+"/members",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject result){
+                JSONArray members=result.optJSONArray("items");
+                boolean isCreator=false;
+                if(members!=null) for(int i=0;i<members.length();i++){
+                    JSONObject member=members.optJSONObject(i);
+                    if(member!=null && member.optBoolean("isCreator",false)){ isCreator=member.optLong("id")==currentUserId(); break; }
+                }
+                final boolean creator=isCreator;
+                ArrayList<String> options=new ArrayList<>();
+                options.add("View members"); options.add("Add members"); options.add("Rename group");
+                if(!creator) options.add("Leave group");
+                new AlertDialog.Builder(MainActivity.this).setTitle("Group settings")
+                    .setItems(options.toArray(new String[0]),(d,which)->{
+                        if(which==0) showGroupMembers(chatId,currentTitle);
+                        else if(which==1) addGroupMembers(chatId,currentTitle);
+                        else if(which==2) renameGroup(chatId,currentTitle);
+                        else new AlertDialog.Builder(MainActivity.this).setMessage("Do you want to leave this group?")
+                            .setNegativeButton("Cancel",null).setPositiveButton("Leave",(x,w)->
+                                ApiClient.request(MainActivity.this,"DELETE","/api/chats/"+chatId+"/members/me",null,true,new ApiClient.Callback(){
+                                    public void onSuccess(JSONObject r){info("You left the group.");loadChats();}
+                                    public void onError(String e){info("Could not leave group: "+e);}
+                                })).show();
+                    }).show();
+            }
+            public void onError(String error){info("Could not load group settings: "+error);}
+        });
     }
     private void showGroupMembers(long chatId,String title) {
         ApiClient.request(this,"GET","/api/chats/"+chatId+"/members",null,true,new ApiClient.Callback(){
