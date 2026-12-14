@@ -1080,6 +1080,22 @@ public class MainActivity extends Activity {
                     panel.addView(label(name+"  •  ID "+creator.optLong("creatorId"),15,Color.rgb(25,48,76),true));
                     panel.addView(label(creator.optString("email",""),12,Color.DKGRAY,false));
                     panel.addView(label("Status: "+status.replace('_',' ')+" | Pending ₹"+(creator.optLong("pendingMinor",0)/100.0)+" | Paid ₹"+(creator.optLong("paidMinor",0)/100.0),13,Color.DKGRAY,false));
+                    Button change=actionButton("Change Monetization Status",Color.rgb(235,241,248),Color.rgb(25,65,105));
+                    long creatorId=creator.optLong("creatorId",0);
+                    change.setOnClickListener(v->{
+                        String[] choices={"under_review","eligible","restricted","not_eligible"};
+                        new AlertDialog.Builder(MainActivity.this).setTitle("Set creator status")
+                            .setItems(choices,(dialog,which)->{
+                                try {
+                                    JSONObject body=new JSONObject(); body.put("status",choices[which]);
+                                    ApiClient.request(MainActivity.this,"PATCH","/api/admin/monetization/creators/"+creatorId+"/status",body,true,new ApiClient.Callback(){
+                                        public void onSuccess(JSONObject result){ info("Creator status updated."); loadAdminCreators(); }
+                                        public void onError(String error){ info("Status update failed: "+error); }
+                                    });
+                                } catch(Exception e){ info("Could not prepare status update."); }
+                            }).show();
+                    });
+                    panel.addView(change);
                     panel.addView(new android.view.View(MainActivity.this){{
                         setBackgroundColor(Color.rgb(225,230,236));
                     }},new LinearLayout.LayoutParams(-1,1));
