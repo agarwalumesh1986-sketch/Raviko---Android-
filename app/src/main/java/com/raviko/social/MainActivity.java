@@ -60,6 +60,38 @@ public class MainActivity extends Activity {
             savePosts();
         }
         showHome();
+        handleIncomingShare(getIntent());
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIncomingShare(intent);
+    }
+
+    private void handleIncomingShare(Intent intent) {
+        if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) return;
+        Uri shared = null;
+        try { shared = (Uri) intent.getParcelableExtra(Intent.EXTRA_STREAM); } catch (Exception ignored) { }
+        if (shared == null && intent.getClipData() != null && intent.getClipData().getItemCount() > 0) {
+            shared = intent.getClipData().getItemAt(0).getUri();
+        }
+        String sharedText = intent.getStringExtra(Intent.EXTRA_TEXT);
+        String mime = shared == null ? intent.getType() : getContentResolver().getType(shared);
+        if (mime == null) mime = intent.getType();
+        if (shared != null) {
+            try {
+                pendingType = mime != null && mime.startsWith("video/") ? "video" : "image";
+                pendingMedia = copyMediaIntoAppStorage(shared, mime);
+                composePost(sharedText == null ? "" : sharedText, pendingMedia, pendingType);
+            } catch (Exception ex) {
+                pendingMedia = null; pendingType = "";
+                info("RAVIKO could not import this shared media: " + ex.getMessage());
+                composePost(sharedText == null ? "" : sharedText, null, "");
+            }
+        } else if (sharedText != null && !sharedText.trim().isEmpty()) {
+            composePost(sharedText, null, "");
+        }
     }
 
     private TextView label(String value, int size, int color, boolean bold) {
@@ -723,10 +755,15 @@ public class MainActivity extends Activity {
             card.addView(actions); feed.addView(card,cp);
         }
     }
-    private void composePost() {
-        pendingMedia = null; pendingType = "";
+    private void composePost() { composePost("", null, ""); }
+
+    private void composePost(String initialText, Uri initialMedia, String initialType) {
+        pendingMedia = initialMedia;
+        pendingType = initialType == null ? "" : initialType;
         EditText input = new EditText(this); input.setHint("What would you like to share?");
+        input.setText(initialText == null ? "" : initialText);
         input.setMinLines(2);
+        if (initialMedia != null) info("Shared " + pendingType + " received. Add a caption and publish.");
         LinearLayout panel = column(); panel.addView(input);
         Button photo = new Button(this); photo.setText("Choose Photo from Gallery");
         photo.setOnClickListener(v -> pickMedia("image/*"));
