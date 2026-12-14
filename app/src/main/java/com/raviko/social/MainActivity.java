@@ -893,11 +893,13 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
         super.onActivityResult(requestCode,resultCode,data);
+        if (requestCode == PICK_MEDIA && (resultCode != RESULT_OK || data == null)) { if(pendingStory) pendingStory=false; return; }
         if (resultCode != RESULT_OK || data == null) return;
         if (requestCode == PICK_MEDIA || requestCode == RECORD_VIDEO) {
             Uri selected=data.getData();
             if(selected==null) { info("The selected media could not be opened."); return; }
             String mime=requestCode==RECORD_VIDEO?"video/mp4":getContentResolver().getType(selected);
+            if(pendingStory && (mime==null||(!mime.startsWith("image/")&&!mime.startsWith("video/")))){pendingStory=false;info("Choose an image or video file for your Story.");return;}
             pendingType=(mime!=null&&mime.startsWith("video/"))?"video":"image";
             try {
                 pendingMedia=copyMediaIntoAppStorage(selected,mime);
