@@ -49,9 +49,12 @@ public class MainActivity extends Activity {
     private final ArrayList<ExoPlayer> activePlayers = new ArrayList<>();
 
     private static class Story {
-        String text;
+        String text, media, type;
         long createdAt;
-        Story(String text, long createdAt) { this.text = text; this.createdAt = createdAt; }
+        Story(String text, long createdAt) { this(text, "", "", createdAt); }
+        Story(String text, String media, String type, long createdAt) {
+            this.text=text; this.media=media; this.type=type; this.createdAt=createdAt;
+        }
     }
     private final ArrayList<Story> localStories = new ArrayList<>();
 
@@ -373,7 +376,7 @@ public class MainActivity extends Activity {
         View separator=new View(this);separator.setBackgroundColor(Color.rgb(226,228,232));
         content.addView(separator,new LinearLayout.LayoutParams(-1,dp(7)));
 
-        // RAVIKO Stories: lightweight text stories with 24-hour expiry.
+        // RAVIKO Stories: text, photo and video stories saved on this device.
         LinearLayout storySection=column();
         storySection.setPadding(0,dp(10),0,dp(10));
         storySection.setBackgroundColor(Color.WHITE);
@@ -396,25 +399,42 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams storyGap=new LinearLayout.LayoutParams(dp(112),dp(170));
         storyGap.setMargins(0,0,dp(8),0);
         ownStory.setLayoutParams(storyGap);
-        ownStory.setOnClickListener(v->createTextStory());
+        ownStory.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Create Story")
+                .setItems(new String[]{"Write a text story","Add a photo","Add a video"},(d,which)->{
+                    if(which==0) createTextStory();
+                    else if(which==1) pickStoryMedia("image/*");
+                    else pickStoryMedia("video/*");
+                }).show());
         for (Story story : localStories) {
             LinearLayout storyTile=column();
             storyTile.setGravity(android.view.Gravity.CENTER);
             storyTile.setPadding(dp(8),dp(8),dp(8),dp(8));
             storyTile.setBackground(panelShape(Color.rgb(30,82,145),14));
-            TextView preview=centeredLabel(story.text,14,Color.WHITE,true);
-            preview.setMaxLines(5);
-            storyTile.addView(preview,new LinearLayout.LayoutParams(dp(125),0,1));
+            if(story.media!=null && !story.media.isEmpty()) {
+                Uri mediaUri=Uri.parse(story.media);
+                if("image".equals(story.type)) {
+                    ImageView image=new ImageView(this);
+                    image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                    try { image.setImageURI(mediaUri); } catch(Exception ignored) {}
+                    storyTile.addView(image,new LinearLayout.LayoutParams(dp(125),0,1));
+                } else {
+                    Bitmap thumb=getVideoThumbnail(mediaUri);
+                    if(thumb!=null) {
+                        ImageView image=new ImageView(this); image.setImageBitmap(thumb);
+                        image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                        storyTile.addView(image,new LinearLayout.LayoutParams(dp(125),0,1));
+                    } else storyTile.addView(centeredLabel("▶ Video",22,Color.WHITE,true),new LinearLayout.LayoutParams(dp(125),0,1));
+                }
+            } else {
+                TextView preview=centeredLabel(story.text,14,Color.WHITE,true);
+                preview.setMaxLines(5);
+                storyTile.addView(preview,new LinearLayout.LayoutParams(dp(125),0,1));
+            }
             storyTile.addView(centeredLabel("Your story",11,Color.WHITE,true));
             LinearLayout.LayoutParams storyParams=new LinearLayout.LayoutParams(dp(145),dp(170));
             storyParams.setMargins(0,0,dp(8),0);
             storyRow.addView(storyTile,storyParams);
-            storyTile.setOnClickListener(v->new AlertDialog.Builder(this)
-                    .setTitle("Your RAVIKO Story")
-                    .setMessage(story.text)
-                    .setPositiveButton("Close",null)
-                    .setNegativeButton("Delete",(d,w)->{ localStories.remove(story); saveStories(); showHome(); })
-                    .show());
+            storyTile.setOnClickListener(v->openLocalStory(story));
         }
         storyScroll.addView(storyRow);
         storySection.addView(storyScroll);
@@ -1006,7 +1026,19 @@ public class MainActivity extends Activity {
                 LinearLayout card=column();
                 card.setPadding(dp(14),dp(12),dp(14),dp(12));
                 card.setBackground(panelShape(Color.WHITE,16));
-                card.addView(label(story.text,15,Color.rgb(35,45,58),false));
+                if(story.media!=null && !story.media.isEmpty()) {
+                    card.addView(label("Attached "+("video".equals(story.type)?"video":"photo"),13,Color.rgb(70,95,125),true));
+                    if("image".equals(story.type)) {
+                        ImageView image=new ImageView(this); image.setImageURI(Uri.parse(story.media));
+                        image.setAdjustViewBounds(true); image.setMaxHeight(dp(260)); image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                        card.addView(image,new LinearLayout.LayoutParams(-1,dp(220)));
+                    } else {
+                        Button play=actionButton("▶ Play video story",Color.rgb(25,91,155),Color.WHITE);
+                        play.setOnClickListener(v->openLocalStory(story)); card.addView(play);
+                    }
+                }
+                if(story.text!=null && !story.text.trim().isEmpty())
+                    card.addView(label(story.text,15,Color.rgb(35,45,58),false));
                 String date=android.text.format.DateFormat.format("dd MMM yyyy, hh:mm a",story.createdAt).toString();
                 card.addView(label("Published "+date,11,Color.GRAY,false));
                 Button delete=actionButton("Delete story",Color.rgb(255,242,242),Color.rgb(175,45,55));
@@ -1031,6 +1063,48 @@ public class MainActivity extends Activity {
         addNav();
     }
 
+    private void pickStoryMedia(String mime) {
+        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.setType(mime); intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        startActivityForResult(intent,703);
+    }
+
+    private void openLocalStory(Story story) {
+        if(story.media!=null && !story.media.isEmpty()) {
+            Uri uri=Uri.parse(story.media);
+            if("video".equals(story.type)) {
+                try {
+                    Intent view=new Intent(Intent.ACTION_VIEW);
+                    view.setDataAndType(uri,"video/*");
+                    view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivity(view);
+                } catch(Exception ex) { info("No video player is available."); }
+                return;
+            }
+            ImageView image=new ImageView(this);
+            image.setImageURI(uri); image.setAdjustViewBounds(true);
+            image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            new AlertDialog.Builder(this).setTitle("Your Photo Story").setView(image)
+                    .setMessage(story.text==null?"":story.text)
+                    .setPositiveButton("Close",null)
+                    .setNegativeButton("Delete",(d,w)->deleteLocalStory(story)).show();
+        } else {
+            new AlertDialog.Builder(this).setTitle("Your RAVIKO Story")
+                    .setMessage(story.text)
+                    .setPositiveButton("Close",null)
+                    .setNegativeButton("Delete",(d,w)->deleteLocalStory(story)).show();
+        }
+    }
+
+    private void deleteLocalStory(Story story) {
+        if(story.media!=null && !story.media.isEmpty()) {
+            try { File file=new File(Uri.parse(story.media).getPath()); if(file.exists()) file.delete(); }
+            catch(Exception ignored) {}
+        }
+        localStories.remove(story); saveStories(); showHome();
+    }
+
     private void createTextStory() {
         EditText input = new EditText(this);
         input.setHint("Share a quick update with your community");
@@ -1043,7 +1117,7 @@ public class MainActivity extends Activity {
                     localStories.add(0,new Story(value,System.currentTimeMillis()));
                     saveStories();
                     showHome();
-                    info("Your story is live on this device for 24 hours.");
+                    info("Your text story is saved on this device until you delete it.");
                 }).show();
     }
 
@@ -1054,6 +1128,8 @@ public class MainActivity extends Activity {
                 JSONObject item=new JSONObject();
                 item.put("text",story.text);
                 item.put("createdAt",story.createdAt);
+                item.put("media",story.media==null?"":story.media);
+                item.put("type",story.type==null?"":story.type);
                 array.put(item);
             }
             prefs.edit().putString("stories",array.toString()).apply();
@@ -1070,7 +1146,8 @@ public class MainActivity extends Activity {
                 if(item==null) continue;
                 long created=item.optLong("createdAt",0);
                 // RAVIKO stories stay saved until the owner explicitly deletes them.
-                localStories.add(new Story(item.optString("text",""),created>0?created:now));
+                localStories.add(new Story(item.optString("text",""),item.optString("media",""),
+                        item.optString("type",""),created>0?created:now));
             }
         } catch(Exception ignored) { }
     }
@@ -1243,6 +1320,23 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
         super.onActivityResult(requestCode,resultCode,data);
         if (resultCode != RESULT_OK || data == null) return;
+        if(requestCode==703) {
+            Uri selected=data.getData();
+            if(selected==null){ info("The selected story media could not be opened."); return; }
+            String mime=getContentResolver().getType(selected);
+            if(mime==null) mime="image/*";
+            if(!mime.startsWith("image/") && !mime.startsWith("video/")) {
+                info("Please select a photo or video."); return;
+            }
+            try {
+                Uri local=copyMediaIntoAppStorage(selected,mime);
+                String kind=mime.startsWith("video/")?"video":"image";
+                localStories.add(0,new Story("",local.toString(),kind,System.currentTimeMillis()));
+                saveStories(); showHome();
+                info((kind.equals("video")?"Video":"Photo")+" story saved on this device.");
+            } catch(Exception ex) { info("Could not import story media: "+ex.getMessage()); }
+            return;
+        }
         if (requestCode == PICK_MEDIA || requestCode == RECORD_VIDEO) {
             Uri selected=data.getData();
             if(selected==null) { info("The selected media could not be opened."); return; }
