@@ -987,6 +987,46 @@ public class MainActivity extends Activity {
                 }).show();
     }
 
+    private void showMyStories() {
+        base("My RAVIKO Stories");
+        LinearLayout list=column();
+        list.setPadding(dp(12),dp(10),dp(12),dp(10));
+        TextView intro=label("Your stories stay here until you choose to delete them.",14,
+                Color.rgb(85,100,118),false);
+        intro.setPadding(dp(4),dp(4),dp(4),dp(12));
+        list.addView(intro);
+        if(localStories.isEmpty()) {
+            list.addView(label("You have not published any stories yet.",14,Color.GRAY,false));
+        } else {
+            for(Story story : new ArrayList<>(localStories)) {
+                LinearLayout card=column();
+                card.setPadding(dp(14),dp(12),dp(14),dp(12));
+                card.setBackground(panelShape(Color.WHITE,16));
+                card.addView(label(story.text,15,Color.rgb(35,45,58),false));
+                String date=android.text.format.DateFormat.format("dd MMM yyyy, hh:mm a",story.createdAt).toString();
+                card.addView(label("Published "+date,11,Color.GRAY,false));
+                Button delete=actionButton("Delete story",Color.rgb(255,242,242),Color.rgb(175,45,55));
+                delete.setOnClickListener(v->new AlertDialog.Builder(this)
+                        .setTitle("Delete this story?")
+                        .setMessage("This story will be removed from this device.")
+                        .setNegativeButton("Cancel",null)
+                        .setPositiveButton("Delete",(d,w)->{
+                            localStories.remove(story);
+                            saveStories();
+                            showMyStories();
+                        }).show());
+                card.addView(delete);
+                LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);
+                params.setMargins(0,dp(4),0,dp(8));
+                list.addView(card,params);
+            }
+        }
+        ScrollView scroll=new ScrollView(this);
+        scroll.addView(list);
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        addNav();
+    }
+
     private void createTextStory() {
         EditText input = new EditText(this);
         input.setHint("Share a quick update with your community");
@@ -1303,6 +1343,7 @@ public class MainActivity extends Activity {
                     })).show();
         });
         addProfileAction(actions,"Saved Collection","Revisit posts you bookmarked",()->showSavedPosts());
+        addProfileAction(actions,"My Stories","View and delete your saved stories",()->showMyStories());
         addProfileAction(actions,"Online Profile","View photo, bio, and followers",()->loadOnlineProfile());
         addProfileAction(actions,"Edit Profile","Update your name and bio",()->editOnlineProfile());
         addProfileAction(actions,"Find People & Follow","Connect with new people",()->searchPeople());
