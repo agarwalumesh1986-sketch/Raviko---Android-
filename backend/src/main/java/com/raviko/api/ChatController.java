@@ -107,7 +107,8 @@ public class ChatController {
   db.update("UPDATE conversations SET title=? WHERE id=? AND type='group'",req.title().trim(),chatId);
   return Map.of("chatId",chatId,"title",req.title().trim());
  }
-\n @GetMapping("/{chatId}/messages")
+
+ @GetMapping("/{chatId}/messages")
  public List<Map<String,Object>> messages(@PathVariable long chatId,@RequestParam(defaultValue="0") int beforeId,@RequestParam(defaultValue="30") int limit,HttpServletRequest http){
   long uid=me(http); member(chatId,uid); int safe=Math.max(1,Math.min(limit,100));
   return db.queryForList("SELECT m.id,m.sender_id AS senderId,u.name AS senderName,m.body,m.created_at AS createdAt FROM messages m JOIN users u ON u.id=m.sender_id WHERE m.conversation_id=? AND (?=0 OR m.id<?) ORDER BY m.id DESC LIMIT ?",chatId,beforeId,beforeId,safe);
