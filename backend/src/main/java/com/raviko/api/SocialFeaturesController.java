@@ -118,7 +118,8 @@ public class SocialFeaturesController {
   List<Map<String,Object>> listings=db.queryForList("SELECT id,title,price_minor AS priceMinor,category,city FROM marketplace_listings WHERE status='active' AND (LOWER(title) LIKE LOWER(?) OR LOWER(description) LIKE LOWER(?)) ORDER BY created_at DESC LIMIT ?",like,like,safe);
   return Map.of("people",people,"posts",posts,"marketplace",listings);
  }
-\n private LocalDateTime parse(String value){
+
+ private LocalDateTime parse(String value){
   try{return LocalDateTime.parse(value);}catch(Exception ex){throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Use ISO local date-time, e.g. 2026-12-20T18:00:00");}
  }
 }
