@@ -120,10 +120,10 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient());
         String embedUrl = "https://www.facebook.com/plugins/video.php?href="
                 + Uri.encode(facebookUrl) + "&show_text=0&width=560";
-        String html = "<!doctype html><html><head><meta name=\\\"viewport\\\" content=\\\"width=device-width,initial-scale=1\\\"></head>"
-                + "<body style=\\\"margin:0;background:#000;display:flex;justify-content:center;align-items:center;min-height:100vh\\\">"
-                + "<iframe src=\\\"" + embedUrl + "\\\" width=\\\"100%\\\" height=\\\"240\\\" style=\\\"border:0;overflow:hidden\\\" "
-                + "scrolling=\\\"no\\\" frameborder=\\\"0\\\" allow=\\\"autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share\\\" allowfullscreen=\\\"true\\\"></iframe>"
+        String html = "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'></head>"
+                + "<body style='margin:0;background:#000;display:flex;justify-content:center;align-items:center;min-height:100vh'>"
+                + "<iframe src='" + embedUrl + "' width='100%' height='240' style='border:0;overflow:hidden' "
+                + "scrolling='no' frameborder='0' allow='autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share' allowfullscreen='true'></iframe>"
                 + "</body></html>";
         web.loadDataWithBaseURL("https://www.facebook.com/", html, "text/html", "UTF-8", null);
         card.addView(web, new LinearLayout.LayoutParams(-1, dp(250)));
