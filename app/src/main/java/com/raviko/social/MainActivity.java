@@ -1508,6 +1508,42 @@ public class MainActivity extends Activity {
         create.setOnClickListener(v->composePost()); root.addView(create);
         ScrollView scroll=new ScrollView(this);
         LinearLayout list=column();
+        TextView onlineHeading=label("Online Videos",16,blue,true); list.addView(onlineHeading);
+        TextView onlineStatus=label("Loading videos from RAVIKO…",12,Color.DKGRAY,false); list.addView(onlineStatus);
+        ApiClient.loadFeed(this,0,50,new ApiClient.Callback(){
+            public void onSuccess(JSONObject response) {
+                JSONArray items=response.optJSONArray("items"); int onlineCount=0;
+                if(items!=null) for(int i=0;i<items.length();i++) {
+                    JSONObject post=items.optJSONObject(i); if(post==null) continue;
+                    String mediaId=post.optString("mediaId","");
+                    String mediaType=post.optString("mediaType","");
+                    if(mediaId.isEmpty() || !mediaType.startsWith("video/")) continue;
+                    onlineCount++;
+                    LinearLayout card=column(); card.setPadding(dp(12),dp(10),dp(12),dp(10));
+                    card.setBackground(panelShape(Color.WHITE,14));
+                    card.addView(label(post.optString("name","RAVIKO Member"),14,blue,true));
+                    if(!post.optString("body","").isEmpty()) card.addView(label(post.optString("body",""),15,Color.BLACK,false));
+                    TextView loading=label("Loading video…",12,Color.DKGRAY,false); card.addView(loading);
+                    ApiClient.downloadMedia(MainActivity.this,mediaId,new ApiClient.MediaFileCallback(){
+                        public void onSuccess(File file) {
+                            if(isFinishing()||isDestroyed()) return;
+                            card.removeView(loading);
+                            VideoView video=new VideoView(MainActivity.this);
+                            video.setVideoPath(file.getAbsolutePath());
+                            MediaController controls=new MediaController(MainActivity.this);
+                            controls.setAnchorView(video); video.setMediaController(controls);
+                            video.setOnErrorListener((mp,what,extra)->{ info("This video format could not be played."); return true; });
+                            card.addView(video,new LinearLayout.LayoutParams(-1,dp(230)));
+                        }
+                        public void onError(String message) { loading.setText("Video unavailable: "+message); }
+                    });
+                    list.addView(card,new LinearLayout.LayoutParams(-1,-2));
+                    View gap=new View(this); list.addView(gap,new LinearLayout.LayoutParams(1,dp(8)));
+                }
+                onlineStatus.setText(onlineCount==0?"No online videos yet.":"Showing "+onlineCount+" online videos.");
+            }
+            public void onError(String message) { onlineStatus.setText("Connect to RAVIKO server to load online videos."); }
+        });
         int count=0;
         for(Post post:posts){
             if(!"video".equals(post.type)||post.media==null||post.media.isEmpty()) continue;
