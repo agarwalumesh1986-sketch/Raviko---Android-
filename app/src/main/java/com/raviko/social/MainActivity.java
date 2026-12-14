@@ -191,13 +191,18 @@ public class MainActivity extends Activity {
         search.setOnClickListener(v->searchPeople());
         Button messages=actionButton("✉",Color.rgb(28,64,83),Color.WHITE);
         messages.setTextSize(19); messages.setMinWidth(dp(40)); messages.setPadding(0,0,0,0);
-        messages.setOnClickListener(v->showProfile());
+        messages.setOnClickListener(v->loadChats());
         LinearLayout.LayoutParams actionSpace=new LinearLayout.LayoutParams(dp(42),dp(42)); actionSpace.setMargins(dp(5),0,0,0);
         top.addView(create,actionSpace);
         LinearLayout.LayoutParams searchSpace=new LinearLayout.LayoutParams(dp(42),dp(42)); searchSpace.setMargins(dp(5),0,0,0);
         top.addView(search,searchSpace);
         LinearLayout.LayoutParams messageSpace=new LinearLayout.LayoutParams(dp(40),dp(42)); messageSpace.setMargins(dp(5),0,0,0);
         top.addView(messages,messageSpace);
+        Button alerts=actionButton("♧",Color.rgb(28,64,83),Color.WHITE);
+        alerts.setTextSize(19); alerts.setMinWidth(dp(40)); alerts.setPadding(0,0,0,0);
+        alerts.setOnClickListener(v->loadNotifications());
+        LinearLayout.LayoutParams alertSpace=new LinearLayout.LayoutParams(dp(40),dp(42)); alertSpace.setMargins(dp(5),0,0,0);
+        top.addView(alerts,alertSpace);
         root.addView(top);
 
         // Main section navigation
@@ -217,7 +222,7 @@ public class MainActivity extends Activity {
                 if(index==0) showHome();
                 else if(index==1) showVideos();
                 else if(index==2) searchPeople();
-                else if(index==3) showProfile();
+                else if(index==3) loadNotifications();
                 else showProfile();
             });
             tabs.addView(tab,new LinearLayout.LayoutParams(0,dp(58),1));
