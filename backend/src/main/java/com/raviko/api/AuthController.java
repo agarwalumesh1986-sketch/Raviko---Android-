@@ -8,6 +8,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.transaction.annotation.Transactional;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.LocalDateTime;
@@ -24,7 +25,7 @@ public class AuthController {
  public record RegisterRequest(@Size(max=80) String name, @Size(max=60) String firstName, @Size(max=60) String lastName, @jakarta.validation.constraints.Pattern(regexp="[6-9][0-9]{9}") String mobile, @Size(max=500) String address, @Email @NotBlank @Size(max=190) String email, @NotBlank @Size(min=8,max=72) String password) {}
  public record LoginRequest(@Email @NotBlank String email, @NotBlank String password) {}
  @GetMapping("/health") public Map<String,String> health() { return Map.of("status","ok","service","raviko-api"); }
- @PostMapping("/auth/register") @ResponseStatus(HttpStatus.CREATED)
+ @PostMapping("/auth/register") @ResponseStatus(HttpStatus.CREATED) @Transactional
  public Map<String,Object> register(@Valid @RequestBody RegisterRequest req) {
   String email=req.email().trim().toLowerCase();
   String first=req.firstName()==null?"":req.firstName().trim();
