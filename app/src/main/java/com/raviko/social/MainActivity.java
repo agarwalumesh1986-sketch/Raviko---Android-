@@ -1206,27 +1206,34 @@ public class MainActivity extends Activity {
                 hero.addView(label("Your profile and content progress",13,Color.rgb(220,233,248),false));
                 panel.addView(hero);
                 panel.addView(label("Your Statistics",17,Color.rgb(25,48,76),true));
+                long watchSeconds=metrics.optLong("watchTimeSeconds",0);
+                String watchTime=String.format(java.util.Locale.US,"%02d h %02d m",watchSeconds/3600,(watchSeconds%3600)/60);
                 String[][] values={
                     {"Posts",String.valueOf(metrics.optInt("posts",0))},
                     {"Followers",String.valueOf(metrics.optInt("followers",0))},
                     {"Following",String.valueOf(metrics.optInt("following",0))},
                     {"Likes Received",String.valueOf(metrics.optInt("likesReceived",0))},
-                    {"Total Unique Views",String.valueOf(metrics.optInt("uniqueViews",0))},
-                    {"Comments Received",String.valueOf(metrics.optInt("commentsReceived",0))}
+                    {"Comments Received",String.valueOf(metrics.optInt("commentsReceived",0))},
+                    {"Unique Views",String.valueOf(metrics.optInt("uniqueViews",0))},
+                    {"Qualified Daily Views",String.valueOf(metrics.optInt("qualifiedDailyViews",0))},
+                    {"Total Watch Time",watchTime}
                 };
                 for(String[] pair:values){
                     LinearLayout line=new LinearLayout(MainActivity.this);
                     line.setPadding(12,9,12,9); line.setGravity(android.view.Gravity.CENTER_VERTICAL);
                     line.setBackground(panelShape(Color.WHITE,12));
                     line.addView(label(pair[0],14,Color.DKGRAY,false),new LinearLayout.LayoutParams(0,-2,1));
-                    line.addView(label(pair[1],16,blue,true));
+                    line.addView(label(pair[1],15,blue,true));
                     LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.topMargin=5; panel.addView(line,lp);
                 }
-                panel.addView(label("Monetization Status",17,Color.rgb(25,48,76),true));
-                panel.addView(label("Not Started",15,Color.rgb(150,85,25),true));
-                panel.addView(label("Earnings from views, Stars, and payouts are not available on RAVIKO yet. No estimated or fictional earnings are shown.",13,Color.DKGRAY,false));
-                panel.addView(label("Amount Paid: ₹"+(earnings.optLong("paidMinorUnits",0)/100.0),14,Color.DKGRAY,false));
-                panel.addView(label("Pending Amount: ₹"+(earnings.optLong("pendingMinorUnits",0)/100.0),14,Color.DKGRAY,false));
+                panel.addView(label("Monetization",17,Color.rgb(25,48,76),true));
+                String status=data.optString("monetizationStatus","not_launched").replace('_',' ');
+                panel.addView(label("Status: "+status,15,Color.rgb(150,85,25),true));
+                panel.addView(label("RAVIKO monetization is not live. Views and watch-time shown here are development metrics only; they do not generate creator income.",13,Color.DKGRAY,false));
+                panel.addView(label("Paid balance: ₹"+(earnings.optLong("paidMinorUnits",0)/100.0),14,Color.DKGRAY,false));
+                panel.addView(label("Pending balance: ₹"+(earnings.optLong("pendingMinorUnits",0)/100.0),14,Color.DKGRAY,false));
+                String serverMessage=data.optString("message","");
+                if(!serverMessage.isEmpty()) panel.addView(label(serverMessage,12,Color.GRAY,false));
                 if(!data.optBoolean("creatorMode",false)){
                     Button enable=actionButton("Enable Creator Mode",Color.rgb(25,91,155),Color.WHITE);
                     enable.setOnClickListener(v->{
@@ -1240,6 +1247,27 @@ public class MainActivity extends Activity {
                 } else {
                     panel.addView(label("Creator Mode is enabled",13,Color.rgb(35,120,75),true));
                 }
+                Button eligibility=actionButton("Check Creator Eligibility",Color.rgb(235,241,249),Color.rgb(25,65,110));
+                eligibility.setOnClickListener(v->{
+                    eligibility.setEnabled(false);
+                    ApiClient.request(MainActivity.this,"GET","/api/creator/eligibility",null,true,new ApiClient.Callback(){
+                        public void onSuccess(JSONObject result){
+                            StringBuilder details=new StringBuilder();
+                            details.append("Status: ").append(result.optString("status","unknown")).append("\n\n");
+                            details.append(result.optString("message",""));
+                            JSONArray requirements=result.optJSONArray("requirements");
+                            if(requirements!=null && requirements.length()>0){
+                                details.append("\n\nRequirements:");
+                                for(int i=0;i<requirements.length();i++) details.append("\n• ").append(requirements.optString(i));
+                            }
+                            new AlertDialog.Builder(MainActivity.this).setTitle("Creator Eligibility")
+                                .setMessage(details.toString()).setPositiveButton("OK",null).show();
+                            eligibility.setEnabled(true);
+                        }
+                        public void onError(String error){ eligibility.setEnabled(true); info("Eligibility check failed: "+error); }
+                    });
+                });
+                panel.addView(eligibility);
                 ScrollView scroll=new ScrollView(MainActivity.this); scroll.addView(panel);
                 new AlertDialog.Builder(MainActivity.this).setTitle("Creator Dashboard")
                     .setView(scroll).setPositiveButton("Close",null).show();
