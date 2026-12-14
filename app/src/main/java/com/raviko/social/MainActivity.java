@@ -901,6 +901,7 @@ public class MainActivity extends Activity {
             pendingType=(mime!=null&&mime.startsWith("video/"))?"video":"image";
             try {
                 pendingMedia=copyMediaIntoAppStorage(selected,mime);
+                if(pendingStory){pendingStory=false;publishStory(pendingMedia);return;}
                 info(pendingType.equals("video") ? "Video copied safely into RAVIKO. You can now publish it." : "Photo copied safely into RAVIKO. You can now publish it.");
             } catch(Exception ex) {
                 pendingMedia=null;
@@ -1584,7 +1585,7 @@ public class MainActivity extends Activity {
     private void createStory(){
         if(!requireOnline())return;
         pendingStory=true;
-        pickMedia("image/*");
+        pickMedia("*/*");
     }
     private void publishStory(Uri media){
         if(media==null){info("Select a photo or video for your Story.");return;}
@@ -1612,12 +1613,27 @@ public class MainActivity extends Activity {
           JSONArray rows=result.optJSONArray("items");LinearLayout list=column();list.setPadding(14,10,14,10);
           Button add=actionButton("＋ Add a Story",Color.rgb(20,157,148),Color.WHITE);add.setOnClickListener(v->createStory());list.addView(add);
           if(rows==null||rows.length()==0)list.addView(label("No active Stories. Share one that disappears after 24 hours.",14,Color.GRAY,false));
-          else for(int i=0;i<rows.length();i++){JSONObject item=rows.optJSONObject(i);if(item==null)continue;list.addView(label(item.optString("name","Member")+" · "+item.optString("caption",""),15,Color.rgb(35,55,80),true));list.addView(label("Story expires: "+item.optString("expiresAt","after 24 hours"),11,Color.GRAY,false));}
+          else for(int i=0;i<rows.length();i++){JSONObject item=rows.optJSONObject(i);if(item==null)continue;String mediaId=item.optString("mediaId",""),mediaType=item.optString("mediaType","");list.addView(label(item.optString("name","Member")+" · "+item.optString("caption",""),15,Color.rgb(35,55,80),true));Button open=actionButton(mediaType.startsWith("video/")?"▶ Watch Story":"▧ View Story",Color.rgb(20,157,148),Color.WHITE);open.setOnClickListener(v->viewStoryMedia(mediaId,mediaType));list.addView(open);list.addView(label("Story expires: "+item.optString("expiresAt","after 24 hours"),11,Color.GRAY,false));}
           ScrollView sc=new ScrollView(MainActivity.this);sc.addView(list);new AlertDialog.Builder(MainActivity.this).setTitle("Stories").setView(sc).setPositiveButton("Close",null).show();
         }
         public void onError(String e){info("Could not load Stories: "+e);}
       });
     }
+    private void viewStoryMedia(String mediaId,String mediaType){
+      if(mediaId==null||mediaId.isEmpty()){info("Story media is unavailable.");return;}
+      if(mediaType!=null&&mediaType.startsWith("video/")){playReel(mediaId);return;}
+      ApiClient.downloadMedia(this,mediaId,new ApiClient.MediaFileCallback(){
+        public void onSuccess(File file){
+          Bitmap bitmap=BitmapFactory.decodeFile(file.getAbsolutePath());
+          if(bitmap==null){file.delete();info("Could not display this Story image.");return;}
+          ImageView image=new ImageView(MainActivity.this);
+          image.setImageBitmap(bitmap);image.setAdjustViewBounds(true);image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+          new AlertDialog.Builder(MainActivity.this).setTitle("RAVIKO Story").setView(image).setPositiveButton("Close",(d,w)->{bitmap.recycle();file.delete();}).setOnCancelListener(d->{bitmap.recycle();file.delete();}).show();
+        }
+        public void onError(String error){info("Story could not load: "+error);}
+      });
+    }
+
     private void loadReels(){
       if(!requireOnline())return;
       ApiClient.request(this,"GET","/api/reels?page=0&size=30",null,true,new ApiClient.Callback(){
