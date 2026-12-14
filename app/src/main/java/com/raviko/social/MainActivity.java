@@ -1223,6 +1223,7 @@ public class MainActivity extends Activity {
         addProfileAction(actions,"Blocked Members","View or unblock blocked members",()->loadBlockedMembers());
         addProfileAction(actions,"Notifications","See updates about new activity",()->loadNotifications());
         addProfileAction(actions,"Creator Professional Dashboard","View followers, posts, and monetization status",()->creatorDashboard());
+        addProfileAction(actions,"Advanced RAVIKO Features","Smart Feed, Communities, Badges and Translation",()->advancedFeatures());
         addProfileAction(actions,"Server Settings","Configure and test your online connection",()->serverSettings());
         addProfileAction(actions,"Clear Demo Posts","Delete only local posts saved on this device",()->new AlertDialog.Builder(this)
             .setMessage("Do you want to delete all local demo posts?")
@@ -1231,6 +1232,64 @@ public class MainActivity extends Activity {
         scroll.addView(content);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         addNav();
+    }
+
+    private void advancedFeatures() {
+        if(ApiClient.getToken(this).isEmpty()){info("Log in to use advanced RAVIKO features.");return;}
+        new AlertDialog.Builder(this).setTitle("RAVIKO Advanced Features")
+            .setItems(new String[]{"AI Smart Feed","My Interests","Smart Communities","Creator Rewards & Badges","AI Text Translation"},(d,which)->{
+                if(which==0) loadRecommendedPosts();
+                else if(which==1) saveUserInterests();
+                else if(which==2) loadCommunities();
+                else if(which==3) loadBadges();
+                else checkTranslation();
+            }).setNegativeButton("Close",null).show();
+    }
+    private void loadRecommendedPosts() {
+        ApiClient.request(this,"GET","/api/discovery/feed?page=0&size=20",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject r){JSONArray a=r.optJSONArray("items");StringBuilder b=new StringBuilder("Personalized suggestions\\n\\n");
+                if(a!=null)for(int i=0;i<a.length();i++){JSONObject p=a.optJSONObject(i);if(p!=null)b.append(p.optString("name","Member")).append(": ").append(p.optString("body","")).append("\\n\\n");}
+                if(a==null||a.length()==0)b.append("No recommended posts yet.");
+                new AlertDialog.Builder(MainActivity.this).setTitle("RAVIKO Smart Feed").setMessage(b.toString()).setPositiveButton("OK",null).show();}
+            public void onError(String e){info("Smart Feed: "+e);}
+        });
+    }
+    private void saveUserInterests() {
+        EditText input=new EditText(this);input.setHint("technology, music, education, Agra");
+        new AlertDialog.Builder(this).setTitle("Your Interests").setMessage("Enter topics separated by commas (up to 20).").setView(input)
+            .setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{
+                JSONArray a=new JSONArray();for(String s:input.getText().toString().split(",")){if(!s.trim().isEmpty()&&a.length()<20)a.put(s.trim());}
+                JSONObject body=new JSONObject();try{body.put("interests",a);}catch(Exception ignored){}
+                ApiClient.request(this,"PUT","/api/discovery/interests",body,true,new ApiClient.Callback(){
+                    public void onSuccess(JSONObject r){info("Interests saved. Smart Feed will use these topics.");}
+                    public void onError(String e){info("Could not save interests: "+e);}
+                });
+            }).show();
+    }
+    private void loadCommunities() {
+        ApiClient.request(this,"GET","/api/communities",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject r){JSONArray a=r.optJSONArray("items");StringBuilder b=new StringBuilder("Public topic and local communities\\n\\n");
+                if(a!=null)for(int i=0;i<a.length();i++){JSONObject g=a.optJSONObject(i);if(g!=null)b.append(g.optString("name")).append(" · ").append(g.optString("topic")).append(" · ").append(g.optInt("memberCount")).append(" members").append("\\n");}
+                if(a==null||a.length()==0)b.append("No communities created yet. Community discovery is ready on the server; group creation and discussion screens are still being completed.");
+                new AlertDialog.Builder(MainActivity.this).setTitle("Smart Communities").setMessage(b.toString()).setPositiveButton("OK",null).show();}
+            public void onError(String e){info("Communities: "+e);}
+        });
+    }
+    private void loadBadges() {
+        ApiClient.request(this,"GET","/api/creator/badges",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject r){JSONArray a=r.optJSONArray("items");StringBuilder b=new StringBuilder("Creator badges\\n\\n");
+                if(a!=null)for(int i=0;i<a.length();i++){JSONObject x=a.optJSONObject(i);if(x!=null)b.append("🏅 ").append(x.optString("code")).append("\\n");}
+                if(a==null||a.length()==0||a.length()==0)b.append("No badges earned yet. Cash rewards are not enabled.");
+                b.append("\\nBadges are recognition only; cash rewards are not live.");
+                new AlertDialog.Builder(MainActivity.this).setTitle("Creator Rewards").setMessage(b.toString()).setPositiveButton("OK",null).show();}
+            public void onError(String e){info("Creator badges: "+e);}
+        });
+    }
+    private void checkTranslation() {
+        ApiClient.request(this,"GET","/api/translation/status",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject r){info("Translation provider configured: "+r.optBoolean("configured")+"\\nVideo subtitles ready: "+r.optBoolean("videoSubtitlePipelineReady")+"\\n"+r.optString("message"));}
+            public void onError(String e){info("Translation status: "+e);}
+        });
     }
     private void creatorDashboard() {
         if(ApiClient.getToken(this).isEmpty()){ info("Please log in to view the Creator Dashboard."); return; }
