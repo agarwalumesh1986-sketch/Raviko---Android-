@@ -78,6 +78,11 @@ public class AdminMonetizationController {
             body.creatorId(),source,body.reference()==null?"":body.reference().trim(),body.amountMinor());
         return Map.of("status","approved","creatorId",body.creatorId(),"amountMinor",body.amountMinor(),"currency","INR");
     }
+    @GetMapping("/payouts")
+    public java.util.List<Map<String,Object>> payouts(HttpServletRequest request) {
+        requireAdmin(request);
+        return db.queryForList("SELECT l.id AS ledgerId,l.creator_id AS creatorId,u.name AS creatorName,l.source_type AS sourceType,l.source_reference AS sourceReference,l.amount_minor AS amountMinor,l.status,l.created_at AS createdAt FROM creator_earnings_ledger l JOIN users u ON u.id=l.creator_id WHERE l.status='approved' ORDER BY l.created_at ASC");
+    }
     @PostMapping("/payouts/{ledgerId}/mark-paid")
     public Map<String,Object> markPaid(@PathVariable long ledgerId,@Valid @RequestBody PayoutRequest body,HttpServletRequest request) {
         requireAdmin(request);
