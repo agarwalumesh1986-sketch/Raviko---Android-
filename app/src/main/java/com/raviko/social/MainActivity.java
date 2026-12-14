@@ -365,7 +365,12 @@ public class MainActivity extends Activity {
                     add.setOnClickListener(v->sendFriendRequest(userId));
                     card.addView(add,new LinearLayout.LayoutParams(dp(145),dp(42)));
                     TextView remove=centeredLabel("Remove",12,Color.rgb(100,112,122),false);
-                    remove.setOnClickListener(v->{cards.removeView(card);});
+                    remove.setOnClickListener(v->{
+                        ApiClient.request(MainActivity.this,"DELETE","/api/users/suggestions/"+userId,null,true,new ApiClient.Callback(){
+                            public void onSuccess(JSONObject result){ cards.removeView(card); }
+                            public void onError(String error){ info("Could not remove this suggestion: "+error); }
+                        });
+                    });
                     card.addView(remove,new LinearLayout.LayoutParams(dp(145),dp(34)));
                     LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(dp(165),-2);
                     cp.setMargins(0,0,dp(9),0);
