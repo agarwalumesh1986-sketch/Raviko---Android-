@@ -57,7 +57,7 @@ public class DiscoveryCommunityController {
     // Ranking uses explicit interests, followed creators, and recent community engagement.
     // It is a transparent first-stage recommender, not a trained/AI model.
     @GetMapping("/discovery/feed")
-    public List<Map<String,Object>> recommendedFeed(@RequestParam(defaultValue="0") int page,
+    public Map<String,Object> recommendedFeed(@RequestParam(defaultValue="0") int page,
             @RequestParam(defaultValue="20") int size,HttpServletRequest req) {
         long uid=me(req);
         int p=Math.max(0,Math.min(page,1000)), n=Math.max(1,Math.min(size,40));
@@ -73,7 +73,7 @@ public class DiscoveryCommunityController {
           "(COALESCE(ps.visibility,'public')='followers' AND EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=? AND f.followed_id=p.user_id))) "+
           "AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=? AND b.blocked_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_id=?)) "+
           "ORDER BY recommendationScore DESC,p.created_at DESC,p.id DESC LIMIT ? OFFSET ?";
-        return db.queryForList(sql,uid,uid,uid,uid,uid,uid,uid,n,p*n);
+        return Map.of("items",db.queryForList(sql,uid,uid,uid,uid,uid,uid,uid,n,p*n));
     }
 
     public record CommunityRequest(@NotBlank @Size(max=100) String name,
@@ -95,17 +95,17 @@ public class DiscoveryCommunityController {
     }
 
     @GetMapping("/communities")
-    public List<Map<String,Object>> communities(@RequestParam(required=false) String topic,
+    public Map<String,Object> communities(@RequestParam(required=false) String topic,
             @RequestParam(required=false) String city,HttpServletRequest req) {
         long uid=me(req);
         String t=topic==null?"":topic.trim().toLowerCase(java.util.Locale.ROOT);
         String c=city==null?"":city.trim();
-        return db.queryForList("SELECT c.id,c.name,c.description,c.topic,c.city,c.visibility,c.created_at AS createdAt,"+
+        return Map.of("items",db.queryForList("SELECT c.id,c.name,c.description,c.topic,c.city,c.visibility,c.created_at AS createdAt,"+
           "(SELECT COUNT(*) FROM community_members m WHERE m.community_id=c.id) AS memberCount,"+
           "EXISTS(SELECT 1 FROM community_members mine WHERE mine.community_id=c.id AND mine.user_id=?) AS joined "+
           "FROM communities c WHERE (c.visibility='public' OR EXISTS(SELECT 1 FROM community_members m WHERE m.community_id=c.id AND m.user_id=?)) "+
           "AND (?='' OR LOWER(c.topic)=?) AND (?='' OR LOWER(c.city)=LOWER(?)) ORDER BY memberCount DESC,c.created_at DESC",
-          uid,uid,t,t,c,c);
+          uid,uid,t,t,c,c));
     }
 
     @PostMapping("/communities/{id}/join")
