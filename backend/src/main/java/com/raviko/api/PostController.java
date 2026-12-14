@@ -65,7 +65,7 @@ public class PostController {
  public List<Map<String,Object>> feed(@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size,HttpServletRequest request) {
   long viewer=userId(request);
   int safePage=Math.max(0,Math.min(page,10000)), safeSize=Math.max(1,Math.min(size,50));
-  String sql="SELECT p.id,p.user_id AS userId,u.name,p.body,p.created_at AS createdAt,"+
+  String sql="SELECT p.id,p.user_id AS userId,(p.user_id=? ) AS isOwner,u.name,p.body,p.created_at AS createdAt,"+
    "(SELECT COUNT(*) FROM post_reactions r WHERE r.post_id=p.id) AS likeCount,"+
    "(SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id) AS commentCount,"+
    "(SELECT COUNT(*) FROM post_daily_views v WHERE v.post_id=p.id) AS viewsCount,"+
@@ -76,7 +76,7 @@ public class PostController {
    "(COALESCE(ps.visibility,'public')='followers' AND EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=? AND f.followed_id=p.user_id))) "+
    "AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=? AND b.blocked_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_id=?)) "+
    "ORDER BY p.created_at DESC,p.id DESC LIMIT ? OFFSET ?";
-  return db.queryForList(sql,viewer,viewer,viewer,viewer,safeSize,safePage*safeSize);
+  return db.queryForList(sql,viewer,viewer,viewer,viewer,viewer,safeSize,safePage*safeSize);
  }
  public record UpdatePost(@jakarta.validation.constraints.NotBlank @Size(max=5000) String body) {}
  @PatchMapping("/{postId}")
