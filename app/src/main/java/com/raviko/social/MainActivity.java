@@ -638,6 +638,17 @@ public class MainActivity extends Activity {
         activePlayers.clear();
     }
 
+    private String formatVideoTime(long timeMs) {
+        if (timeMs < 0) timeMs = 0;
+        long totalSeconds = timeMs / 1000;
+        long hours = totalSeconds / 3600;
+        long minutes = (totalSeconds % 3600) / 60;
+        long seconds = totalSeconds % 60;
+        return hours > 0
+                ? String.format(java.util.Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
+                : String.format(java.util.Locale.US, "%02d:%02d", minutes, seconds);
+    }
+
     private ExoPlayer createVideoPlayer(Uri uri, android.widget.FrameLayout parent, boolean autoPlay) {
         ExoPlayer player = null;
         try {
@@ -652,9 +663,41 @@ public class MainActivity extends Activity {
             playerView.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
             parent.addView(playerView, new android.widget.FrameLayout.LayoutParams(-1, -1));
 
+            // Dedicated elapsed/total time display; this does not alter the player controls.
+            TextView timeDisplay = new TextView(this);
+            timeDisplay.setText("00:00 / --:--");
+            timeDisplay.setTextColor(Color.WHITE);
+            timeDisplay.setTextSize(12);
+            timeDisplay.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            timeDisplay.setPadding(dp(9), dp(5), dp(9), dp(5));
+            android.graphics.drawable.GradientDrawable timeBg = new android.graphics.drawable.GradientDrawable();
+            timeBg.setColor(0x99000000);
+            timeBg.setCornerRadius(dp(6));
+            timeDisplay.setBackground(timeBg);
+            android.widget.FrameLayout.LayoutParams timeParams =
+                    new android.widget.FrameLayout.LayoutParams(-2, -2,
+                            android.view.Gravity.BOTTOM | android.view.Gravity.LEFT);
+            timeParams.leftMargin = dp(10);
+            timeParams.bottomMargin = dp(34);
+            parent.addView(timeDisplay, timeParams);
+
             player = new ExoPlayer.Builder(this).build();
             activePlayers.add(player);
             playerView.setPlayer(player);
+            final ExoPlayer timePlayer = player;
+            final Handler timeHandler = new Handler(Looper.getMainLooper());
+            final Runnable timeUpdater = new Runnable() {
+                @Override public void run() {
+                    if (!activePlayers.contains(timePlayer)) return;
+                    long position = Math.max(0, timePlayer.getCurrentPosition());
+                    long duration = timePlayer.getDuration();
+                    String total = duration == androidx.media3.common.C.TIME_UNSET
+                            || duration < 0 ? "--:--" : formatVideoTime(duration);
+                    timeDisplay.setText(formatVideoTime(position) + " / " + total);
+                    timeHandler.postDelayed(this, 500);
+                }
+            };
+            timeHandler.post(timeUpdater);
             player.setMediaItem(MediaItem.fromUri(uri));
             player.addListener(new Player.Listener() {
                 @Override public void onVideoSizeChanged(androidx.media3.common.VideoSize videoSize) {
