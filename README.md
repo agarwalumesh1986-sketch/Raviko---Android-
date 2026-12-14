@@ -2,6 +2,13 @@
 RAVIKO – Original Social Networking Android App built with Java, featuring posts, photos, friends, likes, comments and messaging.
 
 
+
+## Android admin panel (0.4.9)
+
+The Profile screen now includes **Admin Monetization Panel**. After the server administrator configures `RAVIKO_ADMIN_EMAIL`, the matching signed-in account can view the monetization overview and creator list, and change creator status to `under_review`, `eligible`, `restricted`, or `not_eligible`.
+
+This panel is an administrative control surface only. It does not serve ads, calculate verified ad-network revenue, initiate bank transfers, or provide an advertiser self-service checkout. The server remains the authority for admin access.
+
 ## Monetization administration (development stage)
 
 The API includes creator metrics and an administrator-only monetization API.
