@@ -50,13 +50,22 @@ public class MainActivity extends Activity {
 
     private static class Story {
         String text, media, type;
-        long createdAt;
+        long createdAt, id;
+        String mediaId, userName, visibility;
+        boolean remote;
         Story(String text, long createdAt) { this(text, "", "", createdAt); }
         Story(String text, String media, String type, long createdAt) {
             this.text=text; this.media=media; this.type=type; this.createdAt=createdAt;
+            this.mediaId=""; this.userName="You"; this.visibility="public"; this.remote=false;
+        }
+        Story(long id, String text, String mediaId, String type, String userName, String visibility, long createdAt) {
+            this.id=id; this.text=text; this.mediaId=mediaId==null?"":mediaId; this.type=type;
+            this.userName=userName; this.visibility=visibility; this.createdAt=createdAt;
+            this.media=""; this.remote=true;
         }
     }
     private final ArrayList<Story> localStories = new ArrayList<>();
+    private final ArrayList<Story> onlineStories = new ArrayList<>();
 
     private static class Post {
         String body, media, type;
@@ -75,6 +84,7 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences("raviko_local", MODE_PRIVATE);
         loadPosts();
         loadStories();
+        loadOnlineStories();
         handleIncomingShare(getIntent());
         if (posts.isEmpty()) {
             posts.add(new Post("Welcome to RAVIKO! Share your first post.", "", "", false));
@@ -376,7 +386,7 @@ public class MainActivity extends Activity {
         View separator=new View(this);separator.setBackgroundColor(Color.rgb(226,228,232));
         content.addView(separator,new LinearLayout.LayoutParams(-1,dp(7)));
 
-        // RAVIKO Stories: text, photo and video stories saved on this device.
+        // RAVIKO Stories: local drafts plus stories shared with all permitted members.
         LinearLayout storySection=column();
         storySection.setPadding(0,dp(10),0,dp(10));
         storySection.setBackgroundColor(Color.WHITE);
@@ -435,6 +445,19 @@ public class MainActivity extends Activity {
             storyParams.setMargins(0,0,dp(8),0);
             storyRow.addView(storyTile,storyParams);
             storyTile.setOnClickListener(v->openLocalStory(story));
+        }
+        for (Story story : onlineStories) {
+            LinearLayout tile=column();
+            tile.setGravity(android.view.Gravity.CENTER);
+            tile.setPadding(dp(8),dp(8),dp(8),dp(8));
+            tile.setBackground(panelShape(Color.rgb(24,119,242),14));
+            TextView art=centeredLabel(story.mediaId.isEmpty()?"RAVIKO":"▶",30,Color.WHITE,true);
+            tile.addView(art,new LinearLayout.LayoutParams(dp(125),dp(112)));
+            TextView who=centeredLabel(story.userName==null?"Member":story.userName,12,Color.WHITE,true);
+            tile.addView(who,new LinearLayout.LayoutParams(dp(125),dp(26)));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(145),dp(170));
+            lp.setMargins(0,0,dp(8),0); storyRow.addView(tile,lp);
+            tile.setOnClickListener(v->openOnlineStory(story));
         }
         storyScroll.addView(storyRow);
         storySection.addView(storyScroll);
@@ -1067,6 +1090,54 @@ public class MainActivity extends Activity {
         addNav();
     }
 
+
+    private void loadOnlineStories() {
+        if (ApiClient.getBaseUrl(this).isEmpty() || ApiClient.getToken(this).isEmpty()) return;
+        ApiClient.loadStories(this,new ApiClient.Callback(){
+            public void onSuccess(JSONObject response) {
+                onlineStories.clear();
+                JSONArray items=response.optJSONArray("items");
+                if(items!=null) for(int i=0;i<items.length();i++) {
+                    JSONObject item=items.optJSONObject(i); if(item==null) continue;
+                    String type=item.optString("contentType","");
+                    if(type.startsWith("image/")) type="image";
+                    else if(type.startsWith("video/")) type="video";
+                    else type="";
+                    onlineStories.add(new Story(item.optLong("id"),item.optString("caption",""),
+                        item.optString("mediaId",""),type,item.optString("userName","Member"),
+                        item.optString("visibility","public"),System.currentTimeMillis()));
+                }
+                if(root!=null) showHome();
+            }
+            public void onError(String message) { /* local stories remain available when offline */ }
+        });
+    }
+
+    private void openOnlineStory(Story story) {
+        if(story.mediaId==null || story.mediaId.isEmpty()) {
+            new AlertDialog.Builder(this).setTitle(story.userName+" — Story")
+                .setMessage(story.text).setPositiveButton("Close",null).show();
+            return;
+        }
+        ApiClient.downloadMedia(this,story.mediaId,new ApiClient.MediaFileCallback(){
+            public void onSuccess(File file) {
+                if("video".equals(story.type)) {
+                    try {
+                        Uri uri=FileProvider.getUriForFile(MainActivity.this,getPackageName()+".fileprovider",file);
+                        Intent view=new Intent(Intent.ACTION_VIEW); view.setDataAndType(uri,"video/*");
+                        view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); startActivity(view);
+                    } catch(Exception ex) { info("Could not open this video story."); }
+                } else {
+                    ImageView image=new ImageView(MainActivity.this);
+                    image.setImageURI(Uri.fromFile(file)); image.setAdjustViewBounds(true);
+                    new AlertDialog.Builder(MainActivity.this).setTitle(story.userName+" — Story")
+                        .setView(image).setMessage(story.text).setPositiveButton("Close",null).show();
+                }
+            }
+            public void onError(String message) { info("Story load failed: "+message); }
+        });
+    }
+
     private void pickStoryMedia(String mime) {
         Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.setType(mime); intent.addCategory(Intent.CATEGORY_OPENABLE);
@@ -1123,10 +1194,16 @@ public class MainActivity extends Activity {
                 .setPositiveButton("Publish", (d,w) -> {
                     String value=input.getText().toString().trim();
                     if(value.isEmpty()){ info("Write something before publishing your story."); return; }
-                    localStories.add(0,new Story(value,System.currentTimeMillis()));
-                    saveStories();
-                    showHome();
-                    info("Your text story is saved on this device until you delete it.");
+                    if(!ApiClient.getBaseUrl(this).isEmpty() && !ApiClient.getToken(this).isEmpty()) {
+                        ApiClient.createStory(this,value,"","",new ApiClient.Callback(){
+                            public void onSuccess(JSONObject response) { loadOnlineStories(); info("Your story is shared online."); }
+                            public void onError(String message) { info("Online publish failed: "+message); }
+                        });
+                    } else {
+                        localStories.add(0,new Story(value,System.currentTimeMillis()));
+                        saveStories(); showHome();
+                        info("Server is not connected. Story saved only on this phone.");
+                    }
                 }).show();
     }
 
@@ -1340,9 +1417,23 @@ public class MainActivity extends Activity {
             try {
                 Uri local=copyMediaIntoAppStorage(selected,mime);
                 String kind=mime.startsWith("video/")?"video":"image";
-                localStories.add(0,new Story("",local.toString(),kind,System.currentTimeMillis()));
-                saveStories(); showHome();
-                info((kind.equals("video")?"Video":"Photo")+" story saved on this device.");
+                if(!ApiClient.getBaseUrl(this).isEmpty() && !ApiClient.getToken(this).isEmpty()) {
+                    ApiClient.uploadMedia(this,local,new ApiClient.Callback(){
+                        public void onSuccess(JSONObject upload) {
+                            String mediaId=upload.optString("id","");
+                            if(mediaId.isEmpty()){ info("Server did not return the uploaded media ID."); return; }
+                            ApiClient.createStory(MainActivity.this,"",mediaId,"",new ApiClient.Callback(){
+                                public void onSuccess(JSONObject result) { loadOnlineStories(); info("Your "+kind+" story is shared online."); }
+                                public void onError(String message) { info("Story record failed: "+message); }
+                            });
+                        }
+                        public void onError(String message) { info("Story upload failed: "+message); }
+                    });
+                } else {
+                    localStories.add(0,new Story("",local.toString(),kind,System.currentTimeMillis()));
+                    saveStories(); showHome();
+                    info("Server not connected. "+(kind.equals("video")?"Video":"Photo")+" story saved only on this phone.");
+                }
             } catch(Exception ex) { info("Could not import story media: "+ex.getMessage()); }
             return;
         }
