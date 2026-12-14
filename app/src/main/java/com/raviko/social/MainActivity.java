@@ -1362,6 +1362,24 @@ public class MainActivity extends Activity {
             .setMessage("Do you want to delete all local demo posts?")
             .setNegativeButton("No",null).setPositiveButton("Yes",(d,w)->{posts.clear();savePosts();showHome();}).show());
         content.addView(actions);
+
+        TextView privacySection=label("Privacy & Account Controls",18,Color.rgb(25,45,70),true);
+        privacySection.setPadding(3,18,3,5);
+        content.addView(privacySection);
+        LinearLayout privacyActions=column();
+        addProfileAction(privacyActions,"Profile Visibility","Choose Public, Followers Only, or Private. This setting applies to your online profile when the server is connected.",()->editOnlineProfile());
+        addProfileAction(privacyActions,"Blocked Members","Review members you blocked and unblock them when needed.",()->loadBlockedMembers());
+        addProfileAction(privacyActions,"Account Sign-out","End your RAVIKO session on this device and revoke the online session when the server is reachable.",()->{
+            if(ApiClient.getToken(this).isEmpty()){ info("You are already signed out."); return; }
+            new AlertDialog.Builder(this).setTitle("Sign out of RAVIKO?")
+                .setMessage("You can sign in again later. Your locally saved posts and stories will remain on this device.")
+                .setNegativeButton("Cancel",null).setPositiveButton("Sign Out",(d,w)->
+                    ApiClient.request(this,"POST","/api/auth/logout",null,true,new ApiClient.Callback(){
+                        public void onSuccess(JSONObject result){ApiClient.clearToken(MainActivity.this);info("You have been signed out.");showProfile();}
+                        public void onError(String message){ApiClient.clearToken(MainActivity.this);info("Signed out on this device. Server session could not be confirmed: "+message);showProfile();}
+                    })).show();
+        });
+        content.addView(privacyActions);
         scroll.addView(content);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         addNav();
