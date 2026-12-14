@@ -1675,17 +1675,23 @@ public class MainActivity extends Activity {
           JSONArray rows=result.optJSONArray("items");LinearLayout list=column();list.setPadding(12,10,12,10);
           Button sell=actionButton("＋ Create Listing",Color.rgb(20,157,148),Color.WHITE);sell.setOnClickListener(v->createListing());list.addView(sell);
           if(rows==null||rows.length()==0)list.addView(label("No active listings yet.",14,Color.GRAY,false));
-          else for(int i=0;i<rows.length();i++){JSONObject x=rows.optJSONObject(i);if(x==null)continue;list.addView(label(x.optString("title","Item")+" · ₹"+(x.optLong("priceMinor")/100),16,Color.rgb(30,50,75),true));list.addView(label(x.optString("description","")+"\n"+x.optString("city","")+" · "+x.optString("sellerName","Seller"),12,Color.GRAY,false));}
+          else for(int i=0;i<rows.length();i++){JSONObject x=rows.optJSONObject(i);if(x==null)continue;long listingId=x.optLong("id");list.addView(label(x.optString("title","Item")+" · ₹"+(x.optLong("priceMinor")/100),16,Color.rgb(30,50,75),true));list.addView(label(x.optString("description","")+"\n"+x.optString("city","")+" · "+x.optString("sellerName","Seller"),12,Color.GRAY,false));LinearLayout manage=new LinearLayout(MainActivity.this);Button sold=actionButton("Mark Sold",Color.rgb(224,246,243),Color.rgb(20,125,118));sold.setOnClickListener(v->updateListingStatus(listingId,"sold"));Button remove=actionButton("Remove Listing",Color.rgb(255,238,238),Color.rgb(150,55,55));remove.setOnClickListener(v->new AlertDialog.Builder(MainActivity.this).setMessage("Remove this listing from Marketplace?").setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,w)->updateListingStatus(listingId,"removed")).show());manage.addView(sold,new LinearLayout.LayoutParams(0,dp(44),1));manage.addView(remove,new LinearLayout.LayoutParams(0,dp(44),1));list.addView(manage);}
           ScrollView sc=new ScrollView(MainActivity.this);sc.addView(list);new AlertDialog.Builder(MainActivity.this).setTitle("Marketplace").setView(sc).setPositiveButton("Close",null).show();
         }
         public void onError(String e){info("Could not load Marketplace: "+e);}
       });
     }
+    private void updateListingStatus(long listingId,String status){
+      try{JSONObject body=new JSONObject();body.put("status",status);ApiClient.request(this,"PATCH","/api/marketplace/listings/"+listingId+"/status",body,true,new ApiClient.Callback(){
+        public void onSuccess(JSONObject result){info(status.equals("sold")?"Listing marked as sold.":"Listing removed.");loadMarketplace();}
+        public void onError(String error){info("Only the seller can change this listing. "+error);}
+      });}catch(Exception e){info("Could not update listing status.");}
+    }
     private void createListing(){
       LinearLayout p=column();EditText title=new EditText(this);title.setHint("Product title");EditText desc=new EditText(this);desc.setHint("Description");EditText price=new EditText(this);price.setHint("Price in rupees");price.setInputType(2);EditText category=new EditText(this);category.setHint("Category");EditText city=new EditText(this);city.setHint("City");
       p.addView(title);p.addView(desc);p.addView(price);p.addView(category);p.addView(city);
       new AlertDialog.Builder(this).setTitle("Sell an item").setView(p).setNegativeButton("Cancel",null).setPositiveButton("Publish",(d,w)->{
-        try{long rupees=Long.parseLong(price.getText().toString().trim());if(rupees<0)throw new Exception();JSONObject b=new JSONObject();b.put("title",title.getText().toString().trim());b.put("description",desc.getText().toString().trim());b.put("priceMinor",rupees*100);b.put("category",category.getText().toString().trim());b.put("city",city.getText().toString().trim());ApiClient.request(this,"POST","/api/marketplace/listings",b,true,new ApiClient.Callback(){public void onSuccess(JSONObject r){info("Listing published.");loadMarketplace();}public void onError(String e){info("Listing failed: "+e);}});}catch(Exception ex){info("Enter a valid rupee price.");}
+        try{String itemTitle=title.getText().toString().trim(),itemCategory=category.getText().toString().trim(),itemCity=city.getText().toString().trim();if(itemTitle.isEmpty()||itemCategory.isEmpty()||itemCity.isEmpty())throw new IllegalArgumentException("Enter product title, category and city.");long rupees=Long.parseLong(price.getText().toString().trim());if(rupees<0)throw new IllegalArgumentException("Price cannot be negative.");JSONObject b=new JSONObject();b.put("title",itemTitle);b.put("description",desc.getText().toString().trim());b.put("priceMinor",rupees*100);b.put("category",itemCategory);b.put("city",itemCity);ApiClient.request(this,"POST","/api/marketplace/listings",b,true,new ApiClient.Callback(){public void onSuccess(JSONObject r){info("Listing published.");loadMarketplace();}public void onError(String e){info("Listing failed: "+e);}});}catch(Exception ex){info("Enter a valid rupee price.");}
       }).show();
     }
     private void loadEvents(){
