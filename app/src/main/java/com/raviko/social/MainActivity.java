@@ -1608,6 +1608,7 @@ public class MainActivity extends Activity {
         addProfileAction(actions,"Online Profile","View photo, bio, and followers",()->loadOnlineProfile());
         addProfileAction(actions,"Edit Profile","Update your name and bio",()->editOnlineProfile());
         addProfileAction(actions,"Find People & Follow","Connect with new people",()->searchPeople());
+        addProfileAction(actions,"Search All Posts","Find public posts and posts shared with you",()->searchPosts());
         addProfileAction(actions,"My Chats & Messages","Open private conversations",()->loadChats());
         addProfileAction(actions,"New Group Chat","Create your group",()->createGroupChatDialog());
         addProfileAction(actions,"My Groups","View your group conversations and open a group chat",()->loadGroups());
@@ -1829,6 +1830,38 @@ public class MainActivity extends Activity {
                     root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
                     addNav();
                 }).show();
+    }
+
+    private void searchPosts() {
+        if(ApiClient.getToken(this).isEmpty()){ info("Please log in to search RAVIKO posts."); return; }
+        EditText query=new EditText(this); query.setSingleLine(true); query.setHint("Search words in posts (at least 2 characters)");
+        new AlertDialog.Builder(this).setTitle("Search RAVIKO Posts").setView(query)
+            .setNegativeButton("Close",null).setPositiveButton("Search",(d,w)->{
+                String q=query.getText().toString().trim();
+                if(q.length()<2){ info("Enter at least 2 characters."); return; }
+                try {
+                    String encoded=java.net.URLEncoder.encode(q,"UTF-8");
+                    ApiClient.request(this,"GET","/api/posts/search?q="+encoded+"&limit=30",null,true,new ApiClient.Callback(){
+                        public void onSuccess(JSONObject result){
+                            JSONArray rows=result.optJSONArray("items");
+                            if(rows==null||rows.length()==0){ info("No matching posts found."); return; }
+                            ArrayList<String> entries=new ArrayList<>();
+                            for(int i=0;i<rows.length();i++){
+                                JSONObject post=rows.optJSONObject(i);
+                                if(post==null) continue;
+                                String body=post.optString("body","");
+                                if(body.length()>150) body=body.substring(0,147)+"...";
+                                entries.add(post.optString("name","RAVIKO Member")+"  ·  "+body
+                                    +"\n♥ "+post.optInt("likeCount",0)+"   Comments "+post.optInt("commentCount",0));
+                            }
+                            new AlertDialog.Builder(MainActivity.this).setTitle("Search Results ("+entries.size()+")")
+                                .setItems(entries.toArray(new String[0]),(dialog,index)->info(entries.get(index)))
+                                .setPositiveButton("Close",null).show();
+                        }
+                        public void onError(String error){ info("Post search failed: "+error); }
+                    });
+                } catch(Exception e){ info("Could not prepare search query."); }
+            }).show();
     }
 
     private void searchPeople() {
