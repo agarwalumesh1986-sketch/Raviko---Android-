@@ -41,6 +41,8 @@ public class MainActivity extends Activity {
     private boolean pendingStory = false;
     private static final int PICK_MEDIA = 701;
     private static final int RECORD_VIDEO = 702;
+    private static final int PICK_PROFILE_AVATAR = 703;
+    private static final int PICK_PROFILE_COVER = 704;
     private SharedPreferences prefs;
     private final ArrayList<ExoPlayer> activePlayers = new ArrayList<>();
 
@@ -900,6 +902,25 @@ public class MainActivity extends Activity {
         super.onActivityResult(requestCode,resultCode,data);
         if (requestCode == PICK_MEDIA && (resultCode != RESULT_OK || data == null)) { if(pendingStory) pendingStory=false; return; }
         if (resultCode != RESULT_OK || data == null) return;
+        if (requestCode == PICK_PROFILE_AVATAR || requestCode == PICK_PROFILE_COVER) {
+            Uri chosen=data.getData();
+            if(chosen==null){info("Could not read selected profile photo.");return;}
+            final boolean avatar=requestCode==PICK_PROFILE_AVATAR;
+            ApiClient.uploadMedia(this,chosen,new ApiClient.Callback(){
+                public void onSuccess(JSONObject uploaded){
+                    String path=uploaded.optString("url","");
+                    String full=ApiClient.getBaseUrl(MainActivity.this)+path;
+                    JSONObject patch=new JSONObject();
+                    try{patch.put(avatar?"avatarUrl":"coverUrl",full);}catch(Exception ignored){}
+                    ApiClient.request(MainActivity.this,"PATCH","/api/profile",patch,true,new ApiClient.Callback(){
+                        public void onSuccess(JSONObject result){info(avatar?"Profile photo updated.":"Cover photo updated.");loadOnlineProfile();}
+                        public void onError(String error){info("Photo uploaded, but profile update failed: "+error);}
+                    });
+                }
+                public void onError(String error){info("Could not upload profile photo: "+error);}
+            });
+            return;
+        }
         if (requestCode == PICK_MEDIA || requestCode == RECORD_VIDEO) {
             Uri selected=data.getData();
             if(selected==null) { info("The selected media could not be opened."); return; }
@@ -1128,6 +1149,14 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+    private void pickProfileImage(int requestCode) {
+        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.setType("image/*");
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        startActivityForResult(intent,requestCode);
+    }
+
     private void editOnlineProfile() {
         if(ApiClient.getToken(this).isEmpty()){ info("Please log in to edit your profile."); return; }
         ApiClient.request(this,"GET","/api/profile",null,true,new ApiClient.Callback(){
@@ -1138,18 +1167,21 @@ public class MainActivity extends Activity {
                 EditText bio=new EditText(MainActivity.this); bio.setHint("Write about yourself (up to 500 characters)");
                 bio.setMinLines(2); bio.setText(p.optString("bio",""));
                 EditText avatar=new EditText(MainActivity.this); avatar.setSingleLine(true);
-                avatar.setHint("Profile Photo HTTPS URL"); avatar.setText(p.optString("avatarUrl",""));
+                avatar.setHint("Profile Photo URL"); avatar.setText(p.optString("avatarUrl",""));
+                Button chooseAvatar=actionButton("Choose Profile Photo from Phone",Color.rgb(225,238,250),Color.rgb(25,75,130));
+                chooseAvatar.setOnClickListener(v->pickProfileImage(PICK_PROFILE_AVATAR));
                 Spinner visibility=new Spinner(MainActivity.this);
                 String[] visibilityOptions={"Public","Followers Only","Private"};
                 ArrayAdapter<String> visibilityAdapter=new ArrayAdapter<>(MainActivity.this,android.R.layout.simple_spinner_item,visibilityOptions);
                 visibilityAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item); visibility.setAdapter(visibilityAdapter);
                 String currentVisibility=p.optString("visibility","public"); visibility.setSelection("private".equals(currentVisibility)?2:("followers".equals(currentVisibility)?1:0));
                 EditText cover=new EditText(MainActivity.this); cover.setSingleLine(true);
-                cover.setHint("Cover Photo HTTPS URL"); cover.setText(p.optString("coverUrl",""));
-                panel.addView(name); panel.addView(bio); panel.addView(avatar); panel.addView(cover);
+                cover.setHint("Cover Photo URL"); cover.setText(p.optString("coverUrl",""));
+                Button chooseCover=actionButton("Choose Cover Photo from Phone",Color.rgb(225,238,250),Color.rgb(25,75,130));
+                chooseCover.setOnClickListener(v->pickProfileImage(PICK_PROFILE_COVER));
+                panel.addView(name); panel.addView(bio); panel.addView(avatar); panel.addView(chooseAvatar); panel.addView(cover); panel.addView(chooseCover);
                 panel.addView(label("Who can see your profile?",14,Color.DKGRAY,true)); panel.addView(visibility);
                 new AlertDialog.Builder(MainActivity.this).setTitle("Edit Profile")
-                    .setMessage("Photo links are currently saved as URLs. Direct photo uploads will be added later.")
                     .setView(panel).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{
                         JSONObject body=new JSONObject();
                         try{
