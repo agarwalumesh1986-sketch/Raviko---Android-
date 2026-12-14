@@ -1545,7 +1545,7 @@ public class MainActivity extends Activity {
                 boolean isCreator=false;
                 if(members!=null) for(int i=0;i<members.length();i++){
                     JSONObject member=members.optJSONObject(i);
-                    if(member!=null && member.optBoolean("isCreator",false)){ isCreator=member.optLong("id")==currentUserId(); break; }
+                    if(member!=null && member.optBoolean("isMe",false)){ isCreator=member.optBoolean("isCreator",false); break; }
                 }
                 final boolean creator=isCreator;
                 ArrayList<String> options=new ArrayList<>();
