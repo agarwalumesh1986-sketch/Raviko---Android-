@@ -1063,6 +1063,9 @@ public class MainActivity extends Activity {
                 Button campaign=actionButton("Create Advertiser Campaign Draft",Color.rgb(25,91,155),Color.WHITE);
                 campaign.setOnClickListener(v->createAdminCampaignDialog());
                 panel.addView(campaign);
+                Button payouts=actionButton("Review Approved Payout Queue",Color.rgb(25,91,155),Color.WHITE);
+                payouts.setOnClickListener(v->loadAdminPayoutQueue());
+                panel.addView(payouts);
                 ScrollView scroll=new ScrollView(MainActivity.this); scroll.addView(panel);
                 new AlertDialog.Builder(MainActivity.this).setTitle("Admin Monetization").setView(scroll).setPositiveButton("Close",null).show();
             }
@@ -1113,6 +1116,41 @@ public class MainActivity extends Activity {
         });
     }
 
+
+
+    private void loadAdminPayoutQueue() {
+        ApiClient.request(this,"GET","/api/admin/monetization/payouts",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject data){
+                JSONArray items=data.optJSONArray("items");
+                if(items==null || items.length()==0){ info("No approved payouts are waiting."); return; }
+                LinearLayout panel=column(); panel.setPadding(14,10,14,10);
+                for(int i=0;i<items.length();i++){
+                    JSONObject item=items.optJSONObject(i); if(item==null) continue;
+                    long ledgerId=item.optLong("ledgerId",0);
+                    panel.addView(label(item.optString("creatorName","Creator")+" • Ledger #"+ledgerId,15,Color.rgb(25,48,76),true));
+                    panel.addView(label("₹"+(item.optLong("amountMinor",0)/100.0)+" • "+item.optString("sourceType","")+" • "+item.optString("status",""),13,Color.DKGRAY,false));
+                    Button paid=actionButton("Mark Paid After Bank Transfer",Color.rgb(235,241,248),Color.rgb(25,65,105));
+                    paid.setOnClickListener(v->{
+                        EditText ref=new EditText(MainActivity.this); ref.setHint("Bank transfer / payout reference");
+                        new AlertDialog.Builder(MainActivity.this).setTitle("Confirm External Payment").setMessage("Only continue after the money has actually been transferred.")
+                            .setView(ref).setNegativeButton("Cancel",null).setPositiveButton("Confirm",(d,w)->{
+                                try {
+                                    JSONObject body=new JSONObject(); body.put("payoutReference",ref.getText().toString().trim());
+                                    ApiClient.request(MainActivity.this,"POST","/api/admin/monetization/payouts/"+ledgerId+"/mark-paid",body,true,new ApiClient.Callback(){
+                                        public void onSuccess(JSONObject result){ info("Payout marked paid with reference."); loadAdminPayoutQueue(); }
+                                        public void onError(String error){ info("Payout update failed: "+error); }
+                                    });
+                                } catch(Exception e){ info("Could not prepare payout reference."); }
+                            }).show();
+                    });
+                    panel.addView(paid);
+                }
+                ScrollView scroll=new ScrollView(MainActivity.this); scroll.addView(panel);
+                new AlertDialog.Builder(MainActivity.this).setTitle("Approved Payout Queue").setView(scroll).setPositiveButton("Close",null).show();
+            }
+            public void onError(String error){ info("Could not load payout queue: "+error); }
+        });
+    }
 
     private void createAdminCampaignDialog() {
         LinearLayout form=column(); form.setPadding(12,8,12,8);
