@@ -66,6 +66,7 @@ public class MainActivity extends Activity {
     }
     private final ArrayList<Story> localStories = new ArrayList<>();
     private final ArrayList<Story> onlineStories = new ArrayList<>();
+    private final ArrayList<Long> myOnlineStoryIds = new ArrayList<>();
 
     private static class Post {
         String body, media, type;
@@ -1107,7 +1108,18 @@ public class MainActivity extends Activity {
                         item.optString("mediaId",""),type,item.optString("userName","Member"),
                         item.optString("visibility","public"),System.currentTimeMillis()));
                 }
-                if(root!=null) showHome();
+                ApiClient.loadMyStories(MainActivity.this,new ApiClient.Callback(){
+                    public void onSuccess(JSONObject mineResponse) {
+                        myOnlineStoryIds.clear();
+                        JSONArray mineItems=mineResponse.optJSONArray("items");
+                        if(mineItems!=null) for(int j=0;j<mineItems.length();j++) {
+                            JSONObject mine=mineItems.optJSONObject(j);
+                            if(mine!=null) myOnlineStoryIds.add(mine.optLong("id"));
+                        }
+                        if(root!=null) showHome();
+                    }
+                    public void onError(String message) { if(root!=null) showHome(); }
+                });
             }
             public void onError(String message) { /* local stories remain available when offline */ }
         });
@@ -1115,8 +1127,10 @@ public class MainActivity extends Activity {
 
     private void openOnlineStory(Story story) {
         if(story.mediaId==null || story.mediaId.isEmpty()) {
-            new AlertDialog.Builder(this).setTitle(story.userName+" — Story")
-                .setMessage(story.text).setPositiveButton("Close",null).show();
+            AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle(story.userName+" — Story")
+                .setMessage(story.text).setPositiveButton("Close",null);
+            if(myOnlineStoryIds.contains(story.id)) dialog.setNegativeButton("Delete",(d,w)->deleteOnlineStory(story));
+            dialog.show();
             return;
         }
         ApiClient.downloadMedia(this,story.mediaId,new ApiClient.MediaFileCallback(){
@@ -1131,10 +1145,23 @@ public class MainActivity extends Activity {
                     ImageView image=new ImageView(MainActivity.this);
                     image.setImageURI(Uri.fromFile(file)); image.setAdjustViewBounds(true);
                     new AlertDialog.Builder(MainActivity.this).setTitle(story.userName+" — Story")
-                        .setView(image).setMessage(story.text).setPositiveButton("Close",null).show();
+                        .setView(image).setMessage(story.text).setPositiveButton("Close",null)
+                        .setNegativeButton(myOnlineStoryIds.contains(story.id)?"Delete":"Close",(d,w)->{
+                            if(myOnlineStoryIds.contains(story.id)) deleteOnlineStory(story);
+                        }).show();
                 }
             }
             public void onError(String message) { info("Story load failed: "+message); }
+        });
+    }
+
+    private void deleteOnlineStory(Story story) {
+        ApiClient.deleteStory(this,story.id,new ApiClient.Callback(){
+            public void onSuccess(JSONObject response) {
+                onlineStories.remove(story); myOnlineStoryIds.remove(story.id); showHome();
+                info("Story deleted for everyone.");
+            }
+            public void onError(String message) { info("Could not delete story: "+message); }
         });
     }
 
@@ -2158,7 +2185,7 @@ public class MainActivity extends Activity {
                 ApiClient.login(this,email.getText().toString().trim(),password.getText().toString(),new ApiClient.Callback(){
                     public void onSuccess(JSONObject result){
                         ApiClient.saveToken(MainActivity.this,result.optString("token",""));
-                        info("Login successful."); showProfile();
+                        info("Login successful."); loadOnlineStories(); showProfile();
                     }
                     public void onError(String message){ info("Login failed: "+message); }
                 });
@@ -2178,7 +2205,7 @@ public class MainActivity extends Activity {
                 ApiClient.register(this,name.getText().toString().trim(),email.getText().toString().trim(),password.getText().toString(),new ApiClient.Callback(){
                     public void onSuccess(JSONObject result){
                         ApiClient.saveToken(MainActivity.this,result.optString("token",""));
-                        info("Account created and logged in."); showProfile();
+                        info("Account created and logged in."); loadOnlineStories(); showProfile();
                     }
                     public void onError(String message){ info("Registration failed: "+message); }
                 });
