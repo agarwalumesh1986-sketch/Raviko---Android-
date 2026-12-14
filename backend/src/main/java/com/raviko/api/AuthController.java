@@ -21,16 +21,20 @@ public class AuthController {
  private final JdbcTemplate db;
  private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
  public AuthController(JdbcTemplate db) { this.db = db; }
- public record RegisterRequest(@NotBlank @Size(max=80) String name, @Email @NotBlank @Size(max=190) String email, @NotBlank @Size(min=8,max=72) String password) {}
+ public record RegisterRequest(@NotBlank @Size(max=60) String firstName, @NotBlank @Size(max=60) String lastName, @NotBlank @jakarta.validation.constraints.Pattern(regexp="[6-9][0-9]{9}") String mobile, @NotBlank @Size(max=500) String address, @Email @NotBlank @Size(max=190) String email, @NotBlank @Size(min=8,max=72) String password) {}
  public record LoginRequest(@Email @NotBlank String email, @NotBlank String password) {}
  @GetMapping("/health") public Map<String,String> health() { return Map.of("status","ok","service","raviko-api"); }
  @PostMapping("/auth/register") @ResponseStatus(HttpStatus.CREATED)
  public Map<String,Object> register(@Valid @RequestBody RegisterRequest req) {
   String email=req.email().trim().toLowerCase();
+  String mobile=req.mobile().trim();
+  String fullName=req.firstName().trim()+" "+req.lastName().trim();
   if (db.queryForObject("SELECT COUNT(*) FROM users WHERE email=?", Integer.class, email)>0) throw new ResponseStatusException(HttpStatus.CONFLICT,"Email already registered");
-  db.update("INSERT INTO users(name,email,password_hash) VALUES(?,?,?)",req.name().trim(),email,encoder.encode(req.password()));
+  if (db.queryForObject("SELECT COUNT(*) FROM user_contact_details WHERE mobile=?", Integer.class, mobile)>0) throw new ResponseStatusException(HttpStatus.CONFLICT,"Mobile number already registered");
+  db.update("INSERT INTO users(name,email,password_hash) VALUES(?,?,?)",fullName,email,encoder.encode(req.password()));
   long id=db.queryForObject("SELECT id FROM users WHERE email=?",Long.class,email);
-  return issueSession(id,req.name().trim(),email);
+  db.update("INSERT INTO user_contact_details(user_id,first_name,last_name,mobile,address) VALUES(?,?,?,?,?)",id,req.firstName().trim(),req.lastName().trim(),mobile,req.address().trim());
+  return issueSession(id,fullName,email);
  }
  @PostMapping("/auth/login")
  public Map<String,Object> login(@Valid @RequestBody LoginRequest req) {
