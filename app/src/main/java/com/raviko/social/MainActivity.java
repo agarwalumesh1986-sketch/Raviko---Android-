@@ -51,6 +51,7 @@ public class MainActivity extends Activity {
     private static class Post {
         String body, media, type;
         boolean liked, saved;
+        String reaction = "";
         Post(String body, String media, String type, boolean liked) {
             this(body, media, type, liked, false);
         }
@@ -914,8 +915,11 @@ public class MainActivity extends Activity {
             View divider=new View(this); divider.setBackgroundColor(Color.rgb(235,239,244));
             LinearLayout.LayoutParams dp=new LinearLayout.LayoutParams(-1,1); dp.topMargin=8; dp.bottomMargin=5; card.addView(divider,dp);
             LinearLayout actions = new LinearLayout(this);
-            Button like = actionButton(post.liked ? "♥ Liked" : "♡ Like",Color.WHITE,post.liked?Color.rgb(205,55,85):Color.rgb(70,85,105));
-            like.setOnClickListener(v -> { post.liked = !post.liked; like.setText(post.liked ? "♥ Liked" : "♡ Like"); savePosts(); });
+            String initialReaction = post.reaction == null || post.reaction.isEmpty()
+                    ? (post.liked ? "👍 Like" : "♡ Like") : post.reaction;
+            Button like = actionButton(initialReaction, Color.WHITE,
+                    post.liked ? Color.rgb(205,55,85) : Color.rgb(70,85,105));
+            like.setOnClickListener(v -> showReactionPicker(post, like));
             Button comment = actionButton("◯ Comment",Color.WHITE,Color.rgb(70,85,105));
             comment.setOnClickListener(v -> info("Comments will be available when an online server is connected."));
             Button save = actionButton(post.saved ? "✓ Saved" : "☆ Save", post.saved ? Color.rgb(239,246,255) : Color.WHITE,
@@ -946,6 +950,58 @@ public class MainActivity extends Activity {
             card.addView(actions); feed.addView(card,cp);
         }
     }
+    private void showReactionPicker(Post post, Button reactionButton) {
+        String[] reactions = {"👍 Like", "❤️ Love", "🤗 Care", "😂 Haha", "😮 Wow", "😢 Sad", "😡 Angry", "Remove reaction"};
+        new AlertDialog.Builder(this).setTitle("Choose your reaction")
+                .setItems(reactions, (dialog, which) -> {
+                    if (which == reactions.length - 1) {
+                        post.liked = false;
+                        post.reaction = "";
+                    } else {
+                        post.liked = true;
+                        post.reaction = reactions[which];
+                    }
+                    reactionButton.setText(post.reaction.isEmpty() ? "♡ Like" : post.reaction);
+                    reactionButton.setTextColor(post.liked ? Color.rgb(205,55,85) : Color.rgb(70,85,105));
+                    savePosts();
+                }).show();
+    }
+
+    private void showSavedPosts() {
+        base("My Saved Collection");
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout list = column();
+        list.setPadding(12, 10, 12, 10);
+        int count = 0;
+        for (Post post : posts) {
+            if (!post.saved) continue;
+            count++;
+            LinearLayout card = column();
+            card.setPadding(14, 12, 14, 12);
+            card.setBackground(panelShape(Color.WHITE, 16));
+            if (post.body != null && !post.body.trim().isEmpty())
+                card.addView(label(post.body, 15, Color.rgb(35,45,58), false));
+            if (post.media != null && !post.media.isEmpty()) {
+                card.addView(label("Attached " + ("video".equals(post.type) ? "video" : "photo"), 12,
+                        Color.rgb(105,119,139), false));
+            }
+            Button remove = actionButton("Remove from saved", Color.rgb(239,246,255), Color.rgb(35,104,210));
+            remove.setOnClickListener(v -> {
+                post.saved = false;
+                savePosts();
+                showSavedPosts();
+            });
+            card.addView(remove);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+            params.setMargins(0, 5, 0, 7);
+            list.addView(card, params);
+        }
+        if (count == 0) list.addView(label("Your saved posts will appear here.", 14, Color.GRAY, false));
+        scroll.addView(list);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        addNav();
+    }
+
     private void showPostOptions(Post post, View anchorView, TextView postBodyView) {
         String[] options = {
                 "Show more / Show less",
@@ -1098,7 +1154,7 @@ public class MainActivity extends Activity {
         try {
             for (Post p : posts) {
                 JSONObject o = new JSONObject();
-                o.put("body", p.body); o.put("media", p.media); o.put("type", p.type); o.put("liked", p.liked); o.put("saved", p.saved);
+                o.put("body", p.body); o.put("media", p.media); o.put("type", p.type); o.put("liked", p.liked); o.put("saved", p.saved); o.put("reaction", p.reaction);
                 array.put(o);
             }
             prefs.edit().putString("posts", array.toString()).apply();
@@ -1110,7 +1166,9 @@ public class MainActivity extends Activity {
             JSONArray array = new JSONArray(raw);
             for (int i=0; i<array.length(); i++) {
                 JSONObject o = array.getJSONObject(i);
-                posts.add(new Post(o.optString("body"), o.optString("media"), o.optString("type"), o.optBoolean("liked"), o.optBoolean("saved")));
+                Post loaded = new Post(o.optString("body"), o.optString("media"), o.optString("type"), o.optBoolean("liked"), o.optBoolean("saved"));
+                loaded.reaction = o.optString("reaction", "");
+                posts.add(loaded);
             }
         } catch (Exception ignored) { posts.clear(); }
     }
@@ -1180,6 +1238,7 @@ public class MainActivity extends Activity {
                         public void onError(String message){ApiClient.clearToken(MainActivity.this);info("Logged out on this device. Server message: "+message);showProfile();}
                     })).show();
         });
+        addProfileAction(actions,"Saved Collection","Revisit posts you bookmarked",()->showSavedPosts());
         addProfileAction(actions,"Online Profile","View photo, bio, and followers",()->loadOnlineProfile());
         addProfileAction(actions,"Edit Profile","Update your name and bio",()->editOnlineProfile());
         addProfileAction(actions,"Find People & Follow","Connect with new people",()->searchPeople());
