@@ -223,3 +223,13 @@ CREATE TABLE IF NOT EXISTS post_daily_qualified_views (
  CONSTRAINT fk_qualified_view_user FOREIGN KEY(viewer_id) REFERENCES users(id)
 );
 CREATE INDEX IF NOT EXISTS idx_qualified_views_post_date ON post_daily_qualified_views(post_id,view_date);
+
+
+CREATE TABLE IF NOT EXISTS dismissed_suggestions (
+ user_id BIGINT NOT NULL,
+ dismissed_user_id BIGINT NOT NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(user_id,dismissed_user_id),
+ CONSTRAINT fk_dismissed_user FOREIGN KEY(user_id) REFERENCES users(id),
+ CONSTRAINT fk_dismissed_target FOREIGN KEY(dismissed_user_id) REFERENCES users(id)
+);
