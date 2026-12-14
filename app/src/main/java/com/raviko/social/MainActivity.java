@@ -1034,6 +1034,7 @@ public class MainActivity extends Activity {
         addProfileAction(actions,"Blocked Members","View or unblock blocked members",()->loadBlockedMembers());
         addProfileAction(actions,"Notifications","See updates about new activity",()->loadNotifications());
         addProfileAction(actions,"Creator Professional Dashboard","View followers, posts, and monetization status",()->creatorDashboard());
+        addProfileAction(actions,"Admin Monetization Panel","View creator eligibility, payout totals, and campaign drafts",()->adminMonetizationPanel());
         addProfileAction(actions,"Server Settings","Configure and test your online connection",()->serverSettings());
         addProfileAction(actions,"Clear Demo Posts","Delete only local posts saved on this device",()->new AlertDialog.Builder(this)
             .setMessage("Do you want to delete all local demo posts?")
@@ -1043,6 +1044,53 @@ public class MainActivity extends Activity {
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         addNav();
     }
+
+    private void adminMonetizationPanel() {
+        if(ApiClient.getToken(this).isEmpty()){ info("Please log in with the configured administrator account."); return; }
+        ApiClient.request(this,"GET","/api/admin/monetization/overview",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject overview){
+                LinearLayout panel=column(); panel.setPadding(14,12,14,12);
+                panel.addView(label("RAVIKO Admin • Monetization",19,Color.rgb(20,55,98),true));
+                panel.addView(label("Creators: "+overview.optInt("creators",0)+"  |  Eligible: "+overview.optInt("eligibleCreators",0),15,Color.DKGRAY,true));
+                panel.addView(label("Pending creator payouts: ₹"+(overview.optLong("pendingCreatorPayoutMinor",0)/100.0),14,Color.DKGRAY,false));
+                panel.addView(label("Paid creator payouts: ₹"+(overview.optLong("paidCreatorPayoutMinor",0)/100.0),14,Color.DKGRAY,false));
+                panel.addView(label("Campaign drafts: "+overview.optInt("campaigns",0),14,Color.DKGRAY,false));
+                panel.addView(label("Draft campaign budgets: ₹"+(overview.optLong("campaignBudgetMinor",0)/100.0),14,Color.DKGRAY,false));
+                panel.addView(label(overview.optString("note","Campaign budgets are not revenue."),12,Color.rgb(130,80,30),false));
+                Button creators=actionButton("View Creator Accounts",Color.rgb(25,91,155),Color.WHITE);
+                creators.setOnClickListener(v->loadAdminCreators());
+                panel.addView(creators);
+                ScrollView scroll=new ScrollView(MainActivity.this); scroll.addView(panel);
+                new AlertDialog.Builder(MainActivity.this).setTitle("Admin Monetization").setView(scroll).setPositiveButton("Close",null).show();
+            }
+            public void onError(String error){ info("Admin panel unavailable: "+error+" (server admin email must be configured)."); }
+        });
+    }
+
+    private void loadAdminCreators() {
+        ApiClient.request(this,"GET","/api/admin/monetization/creators",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject data){
+                org.json.JSONArray items=data.optJSONArray("items");
+                if(items==null || items.length()==0){ info("No creator accounts found."); return; }
+                LinearLayout panel=column(); panel.setPadding(14,10,14,10);
+                for(int i=0;i<items.length();i++){
+                    JSONObject creator=items.optJSONObject(i); if(creator==null) continue;
+                    String name=creator.optString("name","Creator");
+                    String status=creator.optString("monetizationStatus","under_review");
+                    panel.addView(label(name+"  •  ID "+creator.optLong("creatorId"),15,Color.rgb(25,48,76),true));
+                    panel.addView(label(creator.optString("email",""),12,Color.DKGRAY,false));
+                    panel.addView(label("Status: "+status.replace('_',' ')+" | Pending ₹"+(creator.optLong("pendingMinor",0)/100.0)+" | Paid ₹"+(creator.optLong("paidMinor",0)/100.0),13,Color.DKGRAY,false));
+                    panel.addView(new android.view.View(MainActivity.this){{
+                        setBackgroundColor(Color.rgb(225,230,236));
+                    }},new LinearLayout.LayoutParams(-1,1));
+                }
+                ScrollView scroll=new ScrollView(MainActivity.this); scroll.addView(panel);
+                new AlertDialog.Builder(MainActivity.this).setTitle("Creator Accounts").setView(scroll).setPositiveButton("Close",null).show();
+            }
+            public void onError(String error){ info("Could not load creators: "+error); }
+        });
+    }
+
     private void creatorDashboard() {
         if(ApiClient.getToken(this).isEmpty()){ info("Please log in to view the Creator Dashboard."); return; }
         ApiClient.request(this,"GET","/api/creator/dashboard",null,true,new ApiClient.Callback(){
