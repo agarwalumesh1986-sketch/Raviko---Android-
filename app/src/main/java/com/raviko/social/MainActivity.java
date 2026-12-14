@@ -38,6 +38,7 @@ public class MainActivity extends Activity {
     private final ArrayList<Post> posts = new ArrayList<>();
     private Uri pendingMedia;
     private String pendingType = "";
+    private boolean pendingStory = false;
     private static final int PICK_MEDIA = 701;
     private static final int RECORD_VIDEO = 702;
     private SharedPreferences prefs;
@@ -203,7 +204,7 @@ public class MainActivity extends Activity {
         LinearLayout tabs=new LinearLayout(this);
         tabs.setGravity(android.view.Gravity.CENTER);
         tabs.setBackgroundColor(Color.WHITE);
-        String[][] tabData={{"⌂","Home"},{"▷","Discover"},{"♧","People"},{"◉","Activity"},{"☺","Me"}};
+        String[][] tabData={{"⌂","Home"},{"▷","Reels"},{"♧","People"},{"◉","More"},{"☺","Me"}};
         for(int i=0;i<tabData.length;i++){
             final int index=i;
             LinearLayout tab=column();
@@ -258,7 +259,7 @@ public class MainActivity extends Activity {
         LinearLayout storySection=column();
         storySection.setPadding(0,dp(10),0,dp(10));
         storySection.setBackgroundColor(Color.WHITE);
-        TextView storyTitle=label("Your Moments",17,Color.rgb(20,43,59),true);
+        TextView storyTitle=label("Your Moments · 24 hours",17,Color.rgb(20,43,59),true);
         storyTitle.setPadding(dp(14),dp(2),dp(14),dp(8));
         storySection.addView(storyTitle);
         HorizontalScrollView storyScroll=new HorizontalScrollView(this);
@@ -277,7 +278,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams storyGap=new LinearLayout.LayoutParams(dp(112),dp(170));
         storyGap.setMargins(0,0,dp(8),0);
         ownStory.setLayoutParams(storyGap);
-        ownStory.setOnClickListener(v->info("Story publishing is coming soon. You can create a post now."));
+        ownStory.setOnClickListener(v->createStory());
         LinearLayout emptyStory=column();
         emptyStory.setGravity(android.view.Gravity.CENTER);
         emptyStory.setBackground(panelShape(Color.rgb(239,242,246),14));
@@ -1564,6 +1565,103 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             info("Could not share video: " + e.getMessage());
         }
+    }
+
+
+    private boolean requireOnline(){ if(ApiClient.getToken(this).isEmpty()){info("Please log in to use this feature.");return false;} if(ApiClient.getBaseUrl(this).isEmpty()){info("Connect the RAVIKO server in Profile > Server Settings first.");return false;} return true; }
+
+    private void showSocialHub(){
+        base("Explore RAVIKO");
+        LinearLayout panel=column(); panel.setPadding(dp(12),dp(10),dp(12),dp(18));
+        panel.addView(label("Explore your community",20,Color.rgb(20,45,82),true));
+        String[][] items={{"Stories","Share a photo or video for 24 hours"},{"Reels","Watch video posts"},{"Marketplace","Buy and sell with members"},{"Events","Create and discover events"},{"Groups & Chats","Open your conversations"},{"Search","Find people, posts and listings"},{"Notifications","See recent activity"}};
+        Runnable[] actions={()->loadStories(),()->loadReels(),()->loadMarketplace(),()->loadEvents(),()->loadChats(),()->searchPeople(),()->loadNotifications()};
+        for(int i=0;i<items.length;i++){final int n=i;addProfileAction(panel,items[i][0],items[i][1],actions[i]);}
+        ScrollView sc=new ScrollView(this);sc.addView(panel);root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));addNav();
+    }
+
+    private void createStory(){
+        if(!requireOnline())return;
+        pendingStory=true;
+        pickMedia("image/*");
+    }
+    private void publishStory(Uri media){
+        if(media==null){info("Select a photo or video for your Story.");return;}
+        EditText caption=new EditText(this);caption.setHint("Write a Story caption (optional)");
+        new AlertDialog.Builder(this).setTitle("New 24-hour Story").setView(caption)
+          .setNegativeButton("Cancel",(d,w)->{pendingStory=false;})
+          .setPositiveButton("Share Story",(d,w)->{
+            String text=caption.getText().toString().trim();
+            ApiClient.uploadMedia(this,media,new ApiClient.Callback(){
+              public void onSuccess(JSONObject uploaded){
+                JSONObject body=new JSONObject();try{body.put("mediaId",uploaded.optString("id"));body.put("caption",text);}catch(Exception ignored){}
+                ApiClient.request(MainActivity.this,"POST","/api/stories",body,true,new ApiClient.Callback(){
+                  public void onSuccess(JSONObject result){info("Your Story is live for 24 hours.");showHome();}
+                  public void onError(String e){info("Story could not be published: "+e);}
+                });
+              }
+              public void onError(String e){info("Story upload failed: "+e);}
+            });
+          }).show();
+    }
+    private void loadStories(){
+      if(!requireOnline())return;
+      ApiClient.request(this,"GET","/api/stories",null,true,new ApiClient.Callback(){
+        public void onSuccess(JSONObject result){
+          JSONArray rows=result.optJSONArray("items");LinearLayout list=column();list.setPadding(14,10,14,10);
+          Button add=actionButton("＋ Add a Story",Color.rgb(20,157,148),Color.WHITE);add.setOnClickListener(v->createStory());list.addView(add);
+          if(rows==null||rows.length()==0)list.addView(label("No active Stories. Share one that disappears after 24 hours.",14,Color.GRAY,false));
+          else for(int i=0;i<rows.length();i++){JSONObject item=rows.optJSONObject(i);if(item==null)continue;list.addView(label(item.optString("name","Member")+" · "+item.optString("caption",""),15,Color.rgb(35,55,80),true));list.addView(label("Story expires: "+item.optString("expiresAt","after 24 hours"),11,Color.GRAY,false));}
+          ScrollView sc=new ScrollView(MainActivity.this);sc.addView(list);new AlertDialog.Builder(MainActivity.this).setTitle("Stories").setView(sc).setPositiveButton("Close",null).show();
+        }
+        public void onError(String e){info("Could not load Stories: "+e);}
+      });
+    }
+    private void loadReels(){
+      if(!requireOnline())return;
+      ApiClient.request(this,"GET","/api/reels?page=0&size=30",null,true,new ApiClient.Callback(){
+        public void onSuccess(JSONObject result){
+          JSONArray rows=result.optJSONArray("items");LinearLayout list=column();list.setPadding(12,10,12,10);
+          if(rows==null||rows.length()==0)list.addView(label("No Reels yet. Publish a video post to see it here.",14,Color.GRAY,false));
+          else for(int i=0;i<rows.length();i++){JSONObject p=rows.optJSONObject(i);if(p==null)continue;list.addView(label(p.optString("name","RAVIKO Member")+" · "+p.optString("body",""),15,Color.rgb(30,50,75),true));list.addView(label("Video media ID: "+p.optString("mediaId",""),11,Color.GRAY,false));}
+          ScrollView sc=new ScrollView(MainActivity.this);sc.addView(list);new AlertDialog.Builder(MainActivity.this).setTitle("RAVIKO Reels").setView(sc).setPositiveButton("Close",null).show();
+        }
+        public void onError(String e){info("Could not load Reels: "+e);}
+      });
+    }
+    private void loadMarketplace(){
+      if(!requireOnline())return;
+      ApiClient.request(this,"GET","/api/marketplace/listings?page=0&size=30",null,true,new ApiClient.Callback(){
+        public void onSuccess(JSONObject result){
+          JSONArray rows=result.optJSONArray("items");LinearLayout list=column();list.setPadding(12,10,12,10);
+          Button sell=actionButton("＋ Create Listing",Color.rgb(20,157,148),Color.WHITE);sell.setOnClickListener(v->createListing());list.addView(sell);
+          if(rows==null||rows.length()==0)list.addView(label("No active listings yet.",14,Color.GRAY,false));
+          else for(int i=0;i<rows.length();i++){JSONObject x=rows.optJSONObject(i);if(x==null)continue;list.addView(label(x.optString("title","Item")+" · ₹"+(x.optLong("priceMinor")/100),16,Color.rgb(30,50,75),true));list.addView(label(x.optString("description","")+"\n"+x.optString("city","")+" · "+x.optString("sellerName","Seller"),12,Color.GRAY,false));}
+          ScrollView sc=new ScrollView(MainActivity.this);sc.addView(list);new AlertDialog.Builder(MainActivity.this).setTitle("Marketplace").setView(sc).setPositiveButton("Close",null).show();
+        }
+        public void onError(String e){info("Could not load Marketplace: "+e);}
+      });
+    }
+    private void createListing(){
+      LinearLayout p=column();EditText title=new EditText(this);title.setHint("Product title");EditText desc=new EditText(this);desc.setHint("Description");EditText price=new EditText(this);price.setHint("Price in rupees");price.setInputType(2);EditText category=new EditText(this);category.setHint("Category");EditText city=new EditText(this);city.setHint("City");
+      p.addView(title);p.addView(desc);p.addView(price);p.addView(category);p.addView(city);
+      new AlertDialog.Builder(this).setTitle("Sell an item").setView(p).setNegativeButton("Cancel",null).setPositiveButton("Publish",(d,w)->{
+        try{long rupees=Long.parseLong(price.getText().toString().trim());if(rupees<0)throw new Exception();JSONObject b=new JSONObject();b.put("title",title.getText().toString().trim());b.put("description",desc.getText().toString().trim());b.put("priceMinor",rupees*100);b.put("category",category.getText().toString().trim());b.put("city",city.getText().toString().trim());ApiClient.request(this,"POST","/api/marketplace/listings",b,true,new ApiClient.Callback(){public void onSuccess(JSONObject r){info("Listing published.");loadMarketplace();}public void onError(String e){info("Listing failed: "+e);}});}catch(Exception ex){info("Enter a valid rupee price.");}
+      }).show();
+    }
+    private void loadEvents(){
+      if(!requireOnline())return;
+      ApiClient.request(this,"GET","/api/events?page=0&size=30",null,true,new ApiClient.Callback(){
+        public void onSuccess(JSONObject result){JSONArray rows=result.optJSONArray("items");LinearLayout list=column();list.setPadding(12,10,12,10);Button add=actionButton("＋ Create Event",Color.rgb(20,157,148),Color.WHITE);add.setOnClickListener(v->createEvent());list.addView(add);
+          if(rows==null||rows.length()==0)list.addView(label("No upcoming events.",14,Color.GRAY,false));
+          else for(int i=0;i<rows.length();i++){JSONObject e=rows.optJSONObject(i);if(e==null)continue;list.addView(label(e.optString("title","Event"),16,Color.rgb(30,50,75),true));list.addView(label(e.optString("location","")+" · "+e.optString("startsAt",""),12,Color.GRAY,false));}
+          ScrollView sc=new ScrollView(MainActivity.this);sc.addView(list);new AlertDialog.Builder(this).setTitle("Events").setView(sc).setPositiveButton("Close",null).show();}
+        public void onError(String e){info("Could not load Events: "+e);}
+      });
+    }
+    private void createEvent(){
+      LinearLayout p=column();EditText title=new EditText(this);title.setHint("Event title");EditText desc=new EditText(this);desc.setHint("Description");EditText location=new EditText(this);location.setHint("Location");EditText start=new EditText(this);start.setHint("Start: 2026-12-20T18:00:00");EditText end=new EditText(this);end.setHint("End (optional): 2026-12-20T20:00:00");p.addView(title);p.addView(desc);p.addView(location);p.addView(start);p.addView(end);
+      new AlertDialog.Builder(this).setTitle("Create Event").setView(p).setNegativeButton("Cancel",null).setPositiveButton("Publish",(d,w)->{try{JSONObject b=new JSONObject();b.put("title",title.getText().toString().trim());b.put("description",desc.getText().toString().trim());b.put("location",location.getText().toString().trim());b.put("startsAt",start.getText().toString().trim());b.put("endsAt",end.getText().toString().trim());b.put("visibility","public");ApiClient.request(this,"POST","/api/events",b,true,new ApiClient.Callback(){public void onSuccess(JSONObject r){info("Event created.");loadEvents();}public void onError(String e){info("Event creation failed: "+e);}});}catch(Exception ex){info("Could not prepare Event.");}}).show();
     }
 
     private void info(String message) {
