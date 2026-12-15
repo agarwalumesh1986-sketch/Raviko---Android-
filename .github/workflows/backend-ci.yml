@@ -11,6 +11,10 @@ on:
   pull_request:
     paths:
       - 'backend/**'
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'render.yaml'
+      - 'docs/RAVIKO-SERVER-DEPLOYMENT-HI.md'
       - '.github/workflows/backend-ci.yml'
 jobs:
   test:
