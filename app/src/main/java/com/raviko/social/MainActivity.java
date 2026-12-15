@@ -937,8 +937,8 @@ public class MainActivity extends Activity {
             card.setPadding(edgeToEdgeVideo ? 0 : dp(12), edgeToEdgeVideo ? 0 : dp(10), edgeToEdgeVideo ? 0 : dp(12), edgeToEdgeVideo ? 0 : dp(10));
             if(edgeToEdgeVideo) card.setBackgroundColor(Color.BLACK);
             LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1,-2);
-            // Keep feed cards close like a continuous social feed, with a clean 8dp separation.
-            cp.setMargins(0,dp(8),0,dp(8));
+            // A clearer separation between consecutive posts, without changing the feed layout.
+            cp.setMargins(0,dp(16),0,dp(16));
             LinearLayout author=new LinearLayout(this); author.setGravity(android.view.Gravity.CENTER_VERTICAL);
             android.widget.FrameLayout avatarFrame=new android.widget.FrameLayout(this);
             avatarFrame.setBackground(panelShape(Color.rgb(24,119,242),30));
@@ -1046,7 +1046,18 @@ public class MainActivity extends Activity {
                                 new android.widget.FrameLayout.LayoutParams(-1,-2,android.view.Gravity.BOTTOM);
                         videoFrame.addView(caption,captionParams);
                     }
-                    videoFrame.setOnClickListener(v->openFullscreenVideo(post));
+                    videoFrame.setOnClickListener(v->{
+                        // Pause feed decoders before opening a second player to avoid decoder/memory crashes.
+                        for(ExoPlayer active:activePlayers){try{active.pause();}catch(Exception ignored){}}
+                        v.post(()->{
+                            try { openFullscreenVideo(post); }
+                            catch(RuntimeException error){
+                                android.util.Log.e("RAVIKO","Fullscreen video launch failed",error);
+                                Toast.makeText(MainActivity.this,"Video could not be opened. Please try again.",Toast.LENGTH_LONG).show();
+                                for(ExoPlayer active:activePlayers){try{active.play();}catch(Exception ignored){}}
+                            }
+                        });
+                    });
                     card.addView(videoFrame);
                 } else {
                     ImageView image = new ImageView(this);
@@ -1058,31 +1069,44 @@ public class MainActivity extends Activity {
                 addFacebookVideoPreview(card, facebookUrl);
             }
             View divider=new View(this); divider.setBackgroundColor(Color.rgb(235,239,244));
-            LinearLayout.LayoutParams dp=new LinearLayout.LayoutParams(-1,1); dp.topMargin=8; dp.bottomMargin=5; card.addView(divider,dp);
+            LinearLayout.LayoutParams dividerParams=new LinearLayout.LayoutParams(-1,1);
+            dividerParams.topMargin=dp(6); dividerParams.bottomMargin=dp(2); card.addView(divider,dividerParams);
             LinearLayout actions = new LinearLayout(this);
-            Button like = actionButton(post.liked ? "❤️  Liked" : "♡  Like",
-                    post.liked?Color.rgb(255,232,237):Color.rgb(246,248,251),
-                    post.liked?Color.rgb(195,42,76):Color.rgb(65,78,96));
-            Button dislike = actionButton(post.disliked ? "👎  Disliked" : "👎  Dislike",
-                    post.disliked?Color.rgb(229,239,255):Color.rgb(246,248,251),
-                    post.disliked?Color.rgb(35,92,165):Color.rgb(65,78,96));
+            actions.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            actions.setPadding(dp(8),dp(2),dp(8),dp(2));
+            TextView like= centeredLabel(post.liked ? "♥" : "♡",27,
+                    post.liked?Color.rgb(225,45,90):Color.rgb(35,42,52),false);
+            TextView dislike= centeredLabel(post.disliked ? "👎" : "♧",23,
+                    post.disliked?Color.rgb(35,105,190):Color.rgb(35,42,52),false);
+            TextView comment=centeredLabel("▢",25,Color.rgb(35,42,52),false);
+            TextView share=centeredLabel("➤",24,Color.rgb(35,42,52),false);
+            TextView[] actionItems={like,dislike,comment,share};
+            for(TextView item:actionItems){
+                item.setBackground(panelShape(Color.WHITE,24));
+                item.setClickable(true);
+                item.setFocusable(true);
+                LinearLayout.LayoutParams actionParams=new LinearLayout.LayoutParams(0,dp(48),1);
+                actionParams.setMargins(dp(2),0,dp(2),0);
+                actions.addView(item,actionParams);
+            }
             like.setOnClickListener(v -> {
                 post.liked = !post.liked;
                 if(post.liked) post.disliked = false;
-                like.setText(post.liked ? "♥ Liked" : "♡ Like");
-                dislike.setText(post.disliked ? "▾ Disliked" : "▿ Dislike");
+                like.setText(post.liked ? "♥" : "♡");
+                like.setTextColor(post.liked?Color.rgb(225,45,90):Color.rgb(35,42,52));
+                dislike.setText(post.disliked ? "👎" : "♧");
                 savePosts();
             });
             dislike.setOnClickListener(v -> {
                 post.disliked = !post.disliked;
                 if(post.disliked) post.liked = false;
-                dislike.setText(post.disliked ? "▾ Disliked" : "▿ Dislike");
-                like.setText(post.liked ? "♥ Liked" : "♡ Like");
+                dislike.setText(post.disliked ? "👎" : "♧");
+                dislike.setTextColor(post.disliked?Color.rgb(35,105,190):Color.rgb(35,42,52));
+                like.setText(post.liked ? "♥" : "♡");
+                like.setTextColor(post.liked?Color.rgb(225,45,90):Color.rgb(35,42,52));
                 savePosts();
             });
-            Button comment = actionButton("💬  Comment",Color.rgb(246,248,251),Color.rgb(65,78,96));
             comment.setOnClickListener(v -> info("Comments will be available when an online server is connected."));
-            Button share = actionButton("➤  Share",Color.rgb(246,248,251),Color.rgb(65,78,96));
             share.setOnClickListener(v -> {
                 if ("video".equals(post.type) && post.media != null && !post.media.isEmpty()) {
                     shareVideo(Uri.parse(post.media), post.body);
@@ -1093,19 +1117,6 @@ public class MainActivity extends Activity {
                     startActivity(Intent.createChooser(send, "Share Post"));
                 }
             });
-            actions.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            actions.setPadding(dp(5),dp(5),dp(5),dp(5));
-            Button[] actionButtons={like,dislike,comment,share};
-            for(Button actionButton:actionButtons){
-                actionButton.setTextSize(11);
-                actionButton.setMinHeight(dp(40));
-                actionButton.setMinimumHeight(dp(40));
-                actionButton.setPadding(dp(3),dp(5),dp(3),dp(5));
-                actionButton.setElevation(dp(1));
-                LinearLayout.LayoutParams actionParams=new LinearLayout.LayoutParams(0,dp(42),1);
-                actionParams.setMargins(dp(3),0,dp(3),0);
-                actions.addView(actionButton,actionParams);
-            }
             card.addView(actions); feed.addView(card,cp);
         }
     }
@@ -1257,6 +1268,8 @@ public class MainActivity extends Activity {
                 try { player.stop(); } catch (Exception ignored) {}
                 try { player.release(); } catch (Exception ignored) {}
             }
+            // Restore feed playback after the fullscreen player releases its decoder.
+            for(ExoPlayer feedPlayer:activePlayers){try{feedPlayer.play();}catch(Exception ignored){}}
         });
         dialog.show();
         android.view.Window window = dialog.getWindow();
