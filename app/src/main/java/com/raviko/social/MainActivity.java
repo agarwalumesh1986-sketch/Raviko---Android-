@@ -1008,6 +1008,39 @@ public class MainActivity extends Activity {
                         inlinePlayer.setVolume(muted?1f:0f);
                         soundToggle.setText(muted?"🔊":"🔇");
                     });
+
+                    // Reels-style creator strip over the video, with RAVIKO identity.
+                    LinearLayout creatorOverlay=new LinearLayout(this);
+                    creatorOverlay.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                    creatorOverlay.setPadding(dp(12),dp(10),dp(12),dp(10));
+                    creatorOverlay.setBackgroundColor(0x55000000);
+                    TextView creatorAvatar=centeredLabel(
+                            currentUserName.isEmpty()?"R":currentUserName.substring(0,1).toUpperCase(),
+                            15,Color.WHITE,true);
+                    creatorAvatar.setBackground(panelShape(Color.rgb(30,105,145),24));
+                    creatorOverlay.addView(creatorAvatar,new LinearLayout.LayoutParams(dp(38),dp(38)));
+                    TextView creatorName=label(currentUserName,14,Color.WHITE,true);
+                    creatorName.setPadding(dp(9),0,dp(8),0);
+                    creatorOverlay.addView(creatorName,new LinearLayout.LayoutParams(0,-2,1));
+                    Button follow=actionButton("Follow",0x66FFFFFF,Color.WHITE);
+                    follow.setTextSize(12);
+                    follow.setOnClickListener(v->searchPeople());
+                    creatorOverlay.addView(follow,new LinearLayout.LayoutParams(dp(82),dp(36)));
+                    android.widget.FrameLayout.LayoutParams creatorParams=
+                            new android.widget.FrameLayout.LayoutParams(-1,-2,android.view.Gravity.TOP);
+                    videoFrame.addView(creatorOverlay,creatorParams);
+
+                    String videoCaption=post.body==null?"":post.body.trim();
+                    if(!videoCaption.isEmpty()){
+                        TextView caption=label(videoCaption,16,Color.WHITE,true);
+                        caption.setMaxLines(3);
+                        caption.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                        caption.setPadding(dp(14),dp(12),dp(60),dp(16));
+                        caption.setShadowLayer(3f,1f,1f,Color.BLACK);
+                        android.widget.FrameLayout.LayoutParams captionParams=
+                                new android.widget.FrameLayout.LayoutParams(-1,-2,android.view.Gravity.BOTTOM);
+                        videoFrame.addView(caption,captionParams);
+                    }
                     videoFrame.setOnClickListener(v->openFullscreenVideo(post));
                     card.addView(videoFrame);
                 } else {
