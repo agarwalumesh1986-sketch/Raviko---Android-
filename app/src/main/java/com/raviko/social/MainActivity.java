@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
 
     private static class Post {
         String body, media, type;
-        boolean liked;
+        boolean liked, disliked;
         Post(String body, String media, String type, boolean liked) {
             this.body = body; this.media = media; this.type = type; this.liked = liked;
         }
@@ -977,11 +977,12 @@ public class MainActivity extends Activity {
                     videoFrame.setClipToOutline(true);
                     // Large portrait-first feed video, matching the supplied reference.
                     int screenHeight=getResources().getDisplayMetrics().heightPixels;
-                    int videoWidth=getResources().getDisplayMetrics().widthPixels-dp(24);
-                    int videoHeight=Math.min((int)(videoWidth*16f/9f), (int)(screenHeight*0.72f));
+                    int videoWidth=getResources().getDisplayMetrics().widthPixels;
+                    int videoHeight=Math.min((int)(videoWidth*16f/9f), (int)(screenHeight*0.78f));
                     videoHeight=Math.max(dp(420),videoHeight);
                     LinearLayout.LayoutParams videoParams=new LinearLayout.LayoutParams(-1,videoHeight);
-                    videoParams.setMargins(-dp(12),dp(8),-dp(12),dp(4));
+                    // Extend through feed and card side padding so no white gutters remain.
+                    videoParams.setMargins(-dp(20),dp(8),-dp(20),dp(4));
                     videoFrame.setLayoutParams(videoParams);
                     PlayerView inlinePlayerView=new PlayerView(this);
                     inlinePlayerView.setUseController(false);
@@ -1022,7 +1023,21 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams dp=new LinearLayout.LayoutParams(-1,1); dp.topMargin=8; dp.bottomMargin=5; card.addView(divider,dp);
             LinearLayout actions = new LinearLayout(this);
             Button like = actionButton(post.liked ? "♥ Liked" : "♡ Like",Color.WHITE,post.liked?Color.rgb(205,55,85):Color.rgb(70,85,105));
-            like.setOnClickListener(v -> { post.liked = !post.liked; like.setText(post.liked ? "♥ Liked" : "♡ Like"); savePosts(); });
+            Button dislike = actionButton(post.disliked ? "▾ Disliked" : "▿ Dislike",Color.WHITE,post.disliked?Color.rgb(45,95,155):Color.rgb(70,85,105));
+            like.setOnClickListener(v -> {
+                post.liked = !post.liked;
+                if(post.liked) post.disliked = false;
+                like.setText(post.liked ? "♥ Liked" : "♡ Like");
+                dislike.setText(post.disliked ? "▾ Disliked" : "▿ Dislike");
+                savePosts();
+            });
+            dislike.setOnClickListener(v -> {
+                post.disliked = !post.disliked;
+                if(post.disliked) post.liked = false;
+                dislike.setText(post.disliked ? "▾ Disliked" : "▿ Dislike");
+                like.setText(post.liked ? "♥ Liked" : "♡ Like");
+                savePosts();
+            });
             Button comment = actionButton("◯ Comment",Color.WHITE,Color.rgb(70,85,105));
             comment.setOnClickListener(v -> info("Comments will be available when an online server is connected."));
             Button share = actionButton("↗ Share",Color.WHITE,Color.rgb(70,85,105));
@@ -1037,6 +1052,7 @@ public class MainActivity extends Activity {
                 }
             });
             actions.addView(like,new LinearLayout.LayoutParams(0,-2,1));
+            actions.addView(dislike,new LinearLayout.LayoutParams(0,-2,1));
             actions.addView(comment,new LinearLayout.LayoutParams(0,-2,1));
             actions.addView(share,new LinearLayout.LayoutParams(0,-2,1));
             card.addView(actions); feed.addView(card,cp);
@@ -1328,7 +1344,7 @@ public class MainActivity extends Activity {
         try {
             for (Post p : posts) {
                 JSONObject o = new JSONObject();
-                o.put("body", p.body); o.put("media", p.media); o.put("type", p.type); o.put("liked", p.liked);
+                o.put("body", p.body); o.put("media", p.media); o.put("type", p.type); o.put("liked", p.liked); o.put("disliked", p.disliked);
                 array.put(o);
             }
             prefs.edit().putString("posts", array.toString()).apply();
@@ -1340,7 +1356,9 @@ public class MainActivity extends Activity {
             JSONArray array = new JSONArray(raw);
             for (int i=0; i<array.length(); i++) {
                 JSONObject o = array.getJSONObject(i);
-                posts.add(new Post(o.optString("body"), o.optString("media"), o.optString("type"), o.optBoolean("liked")));
+                Post loaded = new Post(o.optString("body"), o.optString("media"), o.optString("type"), o.optBoolean("liked"));
+                loaded.disliked = o.optBoolean("disliked");
+                posts.add(loaded);
             }
         } catch (Exception ignored) { posts.clear(); }
     }
