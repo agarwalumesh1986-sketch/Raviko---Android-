@@ -47,6 +47,8 @@ public class MainActivity extends Activity {
     private static final int RECORD_VIDEO = 702;
     private SharedPreferences prefs;
     private final ArrayList<ExoPlayer> activePlayers = new ArrayList<>();
+    private final ArrayList<android.widget.FrameLayout> feedVideoFrames = new ArrayList<>();
+    private final ArrayList<ExoPlayer> feedVideoPlayers = new ArrayList<>();
     private final ArrayList<VideoView> activePreviewViews = new ArrayList<>();
 
     private static class Post {
@@ -265,6 +267,23 @@ public class MainActivity extends Activity {
 
         ScrollView scroll=new ScrollView(this);
         scroll.setFillViewport(false);
+        scroll.setOnScrollChangeListener((android.view.View v,int sx,int sy,int oldSx,int oldSy)->{
+            int best=-1; float bestVisible=0f;
+            for(int i=0;i<feedVideoFrames.size();i++){
+                android.widget.FrameLayout frame=feedVideoFrames.get(i);
+                if(frame.getHeight()<=0) continue;
+                int[] location=new int[2]; frame.getLocationOnScreen(location);
+                int topVisible=Math.max(location[1],scroll.getTop()+top.getHeight()+tabs.getHeight());
+                int bottomVisible=Math.min(location[1]+frame.getHeight(),scroll.getBottom());
+                float visible=Math.max(0,bottomVisible-topVisible)/(float)frame.getHeight();
+                if(visible>bestVisible){bestVisible=visible;best=i;}
+            }
+            for(int i=0;i<feedVideoPlayers.size();i++){
+                ExoPlayer p=feedVideoPlayers.get(i);
+                if(i==best && bestVisible>=0.55f){p.setVolume(0f);p.setPlayWhenReady(true);}
+                else p.setPlayWhenReady(false);
+            }
+        });
         LinearLayout content=column();
         content.setBackgroundColor(Color.rgb(246,247,249));
 
@@ -754,6 +773,8 @@ public class MainActivity extends Activity {
     }
 
     private void releasePlayers() {
+        feedVideoFrames.clear();
+        feedVideoPlayers.clear();
         for (VideoView preview : activePreviewViews) {
             try { preview.stopPlayback(); } catch (Exception ignored) {}
         }
@@ -901,24 +922,36 @@ public class MainActivity extends Activity {
             if (facebookUrl.isEmpty() && post.media != null && !post.media.isEmpty()) {
                 Uri mediaUri = Uri.parse(post.media);
                 if ("video".equals(post.type)) {
-                    // Compact Reels-style preview: show a poster first; open playback on tap.
+                    // Feed autoplay: only the most-visible video plays, muted, while scrolling.
                     android.widget.FrameLayout videoFrame=new android.widget.FrameLayout(this);
                     videoFrame.setBackgroundColor(Color.BLACK);
                     videoFrame.setClipToOutline(true);
                     int videoHeight=dp(300);
                     videoFrame.setLayoutParams(new LinearLayout.LayoutParams(-1,videoHeight));
-                    ImageView poster=new ImageView(this);
-                    poster.setBackgroundColor(Color.BLACK);
-                    poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                    Bitmap thumbnail=getVideoThumbnail(mediaUri);
-                    if(thumbnail!=null) poster.setImageBitmap(thumbnail);
-                    videoFrame.addView(poster,new android.widget.FrameLayout.LayoutParams(-1,-1));
-                    TextView play=centeredLabel("▶",34,Color.WHITE,true);
-                    play.setBackground(panelShape(0xCC000000,50));
-                    android.widget.FrameLayout.LayoutParams playParams=new android.widget.FrameLayout.LayoutParams(dp(72),dp(72),android.view.Gravity.CENTER);
-                    videoFrame.addView(play,playParams);
-                    videoFrame.setOnClickListener(v -> openFullscreenVideo(post));
-                    play.setOnClickListener(v -> openFullscreenVideo(post));
+                    PlayerView inlinePlayerView=new PlayerView(this);
+                    inlinePlayerView.setUseController(false);
+                    inlinePlayerView.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
+                    videoFrame.addView(inlinePlayerView,new android.widget.FrameLayout.LayoutParams(-1,-1));
+                    ExoPlayer inlinePlayer=new ExoPlayer.Builder(this).build();
+                    activePlayers.add(inlinePlayer);
+                    feedVideoFrames.add(videoFrame);
+                    feedVideoPlayers.add(inlinePlayer);
+                    inlinePlayerView.setPlayer(inlinePlayer);
+                    inlinePlayer.setMediaItem(MediaItem.fromUri(mediaUri));
+                    inlinePlayer.setRepeatMode(Player.REPEAT_MODE_ONE);
+                    inlinePlayer.setVolume(0f);
+                    inlinePlayer.prepare();
+                    TextView soundToggle=centeredLabel("🔇",14,Color.WHITE,true);
+                    soundToggle.setBackground(panelShape(0x99000000,18));
+                    android.widget.FrameLayout.LayoutParams soundParams=new android.widget.FrameLayout.LayoutParams(dp(42),dp(36),android.view.Gravity.TOP|android.view.Gravity.RIGHT);
+                    soundParams.setMargins(0,dp(8),dp(8),0);
+                    videoFrame.addView(soundToggle,soundParams);
+                    soundToggle.setOnClickListener(v->{
+                        boolean muted=inlinePlayer.getVolume()==0f;
+                        inlinePlayer.setVolume(muted?1f:0f);
+                        soundToggle.setText(muted?"🔊":"🔇");
+                    });
+                    videoFrame.setOnClickListener(v->openFullscreenVideo(post));
                     card.addView(videoFrame);
                 } else {
                     ImageView image = new ImageView(this);
