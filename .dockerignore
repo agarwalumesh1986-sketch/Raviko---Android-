@@ -1,0 +1,10 @@
+.git
+.gradle
+**/build
+**/target
+.idea
+*.iml
+local.properties
+*.apk
+*.aab
+raviko-media
