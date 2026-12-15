@@ -937,7 +937,8 @@ public class MainActivity extends Activity {
             card.setPadding(edgeToEdgeVideo ? 0 : dp(12), edgeToEdgeVideo ? 0 : dp(10), edgeToEdgeVideo ? 0 : dp(12), edgeToEdgeVideo ? 0 : dp(10));
             if(edgeToEdgeVideo) card.setBackgroundColor(Color.BLACK);
             LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1,-2);
-            cp.setMargins(0,7,0,9);
+            // Keep feed cards close like a continuous social feed, with a clean 8dp separation.
+            cp.setMargins(0,dp(8),0,dp(8));
             LinearLayout author=new LinearLayout(this); author.setGravity(android.view.Gravity.CENTER_VERTICAL);
             android.widget.FrameLayout avatarFrame=new android.widget.FrameLayout(this);
             avatarFrame.setBackground(panelShape(Color.rgb(24,119,242),30));
@@ -1059,8 +1060,12 @@ public class MainActivity extends Activity {
             View divider=new View(this); divider.setBackgroundColor(Color.rgb(235,239,244));
             LinearLayout.LayoutParams dp=new LinearLayout.LayoutParams(-1,1); dp.topMargin=8; dp.bottomMargin=5; card.addView(divider,dp);
             LinearLayout actions = new LinearLayout(this);
-            Button like = actionButton(post.liked ? "♥ Liked" : "♡ Like",Color.WHITE,post.liked?Color.rgb(205,55,85):Color.rgb(70,85,105));
-            Button dislike = actionButton(post.disliked ? "▾ Disliked" : "▿ Dislike",Color.WHITE,post.disliked?Color.rgb(45,95,155):Color.rgb(70,85,105));
+            Button like = actionButton(post.liked ? "❤️  Liked" : "♡  Like",
+                    post.liked?Color.rgb(255,232,237):Color.rgb(246,248,251),
+                    post.liked?Color.rgb(195,42,76):Color.rgb(65,78,96));
+            Button dislike = actionButton(post.disliked ? "👎  Disliked" : "👎  Dislike",
+                    post.disliked?Color.rgb(229,239,255):Color.rgb(246,248,251),
+                    post.disliked?Color.rgb(35,92,165):Color.rgb(65,78,96));
             like.setOnClickListener(v -> {
                 post.liked = !post.liked;
                 if(post.liked) post.disliked = false;
@@ -1075,9 +1080,9 @@ public class MainActivity extends Activity {
                 like.setText(post.liked ? "♥ Liked" : "♡ Like");
                 savePosts();
             });
-            Button comment = actionButton("◯ Comment",Color.WHITE,Color.rgb(70,85,105));
+            Button comment = actionButton("💬  Comment",Color.rgb(246,248,251),Color.rgb(65,78,96));
             comment.setOnClickListener(v -> info("Comments will be available when an online server is connected."));
-            Button share = actionButton("↗ Share",Color.WHITE,Color.rgb(70,85,105));
+            Button share = actionButton("➤  Share",Color.rgb(246,248,251),Color.rgb(65,78,96));
             share.setOnClickListener(v -> {
                 if ("video".equals(post.type) && post.media != null && !post.media.isEmpty()) {
                     shareVideo(Uri.parse(post.media), post.body);
@@ -1088,10 +1093,19 @@ public class MainActivity extends Activity {
                     startActivity(Intent.createChooser(send, "Share Post"));
                 }
             });
-            actions.addView(like,new LinearLayout.LayoutParams(0,-2,1));
-            actions.addView(dislike,new LinearLayout.LayoutParams(0,-2,1));
-            actions.addView(comment,new LinearLayout.LayoutParams(0,-2,1));
-            actions.addView(share,new LinearLayout.LayoutParams(0,-2,1));
+            actions.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            actions.setPadding(dp(5),dp(5),dp(5),dp(5));
+            Button[] actionButtons={like,dislike,comment,share};
+            for(Button actionButton:actionButtons){
+                actionButton.setTextSize(11);
+                actionButton.setMinHeight(dp(40));
+                actionButton.setMinimumHeight(dp(40));
+                actionButton.setPadding(dp(3),dp(5),dp(3),dp(5));
+                actionButton.setElevation(dp(1));
+                LinearLayout.LayoutParams actionParams=new LinearLayout.LayoutParams(0,dp(42),1);
+                actionParams.setMargins(dp(3),0,dp(3),0);
+                actions.addView(actionButton,actionParams);
+            }
             card.addView(actions); feed.addView(card,cp);
         }
     }
