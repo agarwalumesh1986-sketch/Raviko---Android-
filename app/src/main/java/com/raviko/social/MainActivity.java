@@ -288,6 +288,40 @@ public class MainActivity extends Activity {
         composer.addView(photo);
         content.addView(composer);
 
+        // RAVIKO quick discovery shortcuts: compact, swipeable and distinct from other apps.
+        HorizontalScrollView shortcutScroll=new HorizontalScrollView(this);
+        shortcutScroll.setHorizontalScrollBarEnabled(false);
+        shortcutScroll.setBackgroundColor(Color.WHITE);
+        LinearLayout shortcutRow=new LinearLayout(this);
+        shortcutRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        shortcutRow.setPadding(dp(12),dp(5),dp(12),dp(10));
+        String[][] shortcuts={{"▶","Watch videos"},{"⌕","Find people"},{"♧","Communities"},{"＋","Create post"}};
+        int[] shortcutColors={Color.rgb(225,240,255),Color.rgb(236,232,255),Color.rgb(230,247,239),Color.rgb(255,241,224)};
+        for(int i=0;i<shortcuts.length;i++){
+            final int action=i;
+            LinearLayout chip=new LinearLayout(this);
+            chip.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            chip.setPadding(dp(11),dp(8),dp(13),dp(8));
+            chip.setBackground(panelShape(shortcutColors[i],22));
+            TextView symbol=centeredLabel(shortcuts[i][0],17,Color.rgb(35,92,160),true);
+            chip.addView(symbol,new LinearLayout.LayoutParams(dp(25),dp(25)));
+            TextView caption=label(shortcuts[i][1],12,Color.rgb(38,48,62),true);
+            LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-2,-2);
+            cp.leftMargin=dp(5);
+            chip.addView(caption,cp);
+            LinearLayout.LayoutParams chipParams=new LinearLayout.LayoutParams(-2,dp(42));
+            chipParams.setMargins(0,0,dp(8),0);
+            shortcutRow.addView(chip,chipParams);
+            chip.setOnClickListener(v->{
+                if(action==0) showVideos();
+                else if(action==1) searchPeople();
+                else if(action==2) showProfile();
+                else composePost();
+            });
+        }
+        shortcutScroll.addView(shortcutRow);
+        content.addView(shortcutScroll);
+
         View separator=new View(this);separator.setBackgroundColor(Color.rgb(226,228,232));
         content.addView(separator,new LinearLayout.LayoutParams(-1,dp(7)));
 
@@ -325,6 +359,70 @@ public class MainActivity extends Activity {
         storyScroll.addView(storyRow);
         storySection.addView(storyScroll);
         content.addView(storySection);
+
+        // Swipeable RAVIKO Spotlight video shelf, built only from videos already in the feed.
+        LinearLayout spotlight=column();
+        spotlight.setPadding(0,dp(12),0,dp(12));
+        spotlight.setBackgroundColor(Color.WHITE);
+        LinearLayout spotlightHeader=new LinearLayout(this);
+        spotlightHeader.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        spotlightHeader.setPadding(dp(14),0,dp(14),dp(9));
+        TextView spotlightTitle=label("RAVIKO Spotlight",17,Color.rgb(28,35,45),true);
+        spotlightHeader.addView(spotlightTitle,new LinearLayout.LayoutParams(0,-2,1));
+        TextView seeAll=label("See all  ›",12,Color.rgb(24,119,242),true);
+        spotlightHeader.addView(seeAll);
+        seeAll.setOnClickListener(v->showVideos());
+        spotlight.addView(spotlightHeader);
+        HorizontalScrollView videoShelf=new HorizontalScrollView(this);
+        videoShelf.setHorizontalScrollBarEnabled(false);
+        LinearLayout videoShelfRow=new LinearLayout(this);
+        videoShelfRow.setPadding(dp(12),0,dp(12),0);
+        int spotlightCount=0;
+        for(Post videoPost:posts){
+            if(videoPost==null || !"video".equalsIgnoreCase(videoPost.type)
+                    || videoPost.media==null || videoPost.media.trim().isEmpty()) continue;
+            android.widget.FrameLayout tile=new android.widget.FrameLayout(this);
+            tile.setBackground(panelShape(Color.rgb(28,42,62),16));
+            tile.setClipToOutline(true);
+            ImageView cover=new ImageView(this);
+            cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            try{
+                Uri coverUri=Uri.parse(videoPost.media);
+                if("file".equalsIgnoreCase(coverUri.getScheme())){
+                    Bitmap frame=extractVideoFrame(new java.io.File(coverUri.getPath()));
+                    if(frame!=null) cover.setImageBitmap(frame);
+                }
+            }catch(Exception ignored){}
+            tile.addView(cover,new android.widget.FrameLayout.LayoutParams(-1,-1));
+            View tint=new View(this);
+            tint.setBackgroundColor(0x44000000);
+            tile.addView(tint,new android.widget.FrameLayout.LayoutParams(-1,-1));
+            TextView play=centeredLabel("▶",27,Color.WHITE,true);
+            play.setBackground(panelShape(0xBB1677E8,30));
+            tile.addView(play,new android.widget.FrameLayout.LayoutParams(dp(54),dp(54),android.view.Gravity.CENTER));
+            TextView caption=label(videoPost.body==null||videoPost.body.trim().isEmpty()?"Watch RAVIKO video":videoPost.body,12,Color.WHITE,true);
+            caption.setMaxLines(2);
+            caption.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            caption.setPadding(dp(9),dp(20),dp(9),dp(8));
+            caption.setBackgroundColor(0x99000000);
+            tile.addView(caption,new android.widget.FrameLayout.LayoutParams(-1,-2,android.view.Gravity.BOTTOM));
+            LinearLayout.LayoutParams tileParams=new LinearLayout.LayoutParams(dp(154),dp(116));
+            tileParams.setMargins(0,0,dp(9),0);
+            videoShelfRow.addView(tile,tileParams);
+            tile.setOnClickListener(v->openFullscreenVideo(videoPost));
+            spotlightCount++;
+        }
+        if(spotlightCount==0){
+            LinearLayout empty=column();
+            empty.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            empty.setPadding(dp(15),dp(10),dp(15),dp(10));
+            empty.setBackground(panelShape(Color.rgb(241,245,250),14));
+            empty.addView(label("Your video highlights will appear here. Share a video to start your Spotlight.",13,Color.rgb(92,103,118),false));
+            videoShelfRow.addView(empty,new LinearLayout.LayoutParams(dp(270),dp(86)));
+        }
+        videoShelf.addView(videoShelfRow);
+        spotlight.addView(videoShelf);
+        content.addView(spotlight);
 
         View storyDivider=new View(this);storyDivider.setBackgroundColor(Color.rgb(225,228,232));
         LinearLayout.LayoutParams sd=new LinearLayout.LayoutParams(-1,dp(8));sd.topMargin=dp(5);
