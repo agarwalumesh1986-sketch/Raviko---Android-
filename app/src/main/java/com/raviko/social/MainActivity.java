@@ -1122,11 +1122,21 @@ public class MainActivity extends Activity {
         final android.widget.FrameLayout stage = new android.widget.FrameLayout(this);
         stage.setBackgroundColor(Color.BLACK);
 
+        // Use the entire dialog stage for the opened video, not a source-sized preview.
+        stage.setLayoutParams(new android.widget.FrameLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT));
         final ExoPlayer player = createVideoPlayer(mediaUri, stage, true);
-        if (stage.getChildCount() > 0 && stage.getChildAt(0) instanceof PlayerView) {
-            // Fill the full-screen viewer edge-to-edge, matching the feed presentation.
-            ((PlayerView) stage.getChildAt(0)).setResizeMode(
+        final PlayerView fullScreenPlayerView =
+                stage.getChildCount() > 0 && stage.getChildAt(0) instanceof PlayerView
+                        ? (PlayerView) stage.getChildAt(0) : null;
+        if (fullScreenPlayerView != null) {
+            fullScreenPlayerView.setResizeMode(
                     androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
+            fullScreenPlayerView.setLayoutParams(new android.widget.FrameLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.Gravity.CENTER));
         }
 
         // Top navigation: back, search and overflow.
@@ -1251,7 +1261,17 @@ public class MainActivity extends Activity {
         dialog.show();
         android.view.Window window = dialog.getWindow();
         if (window != null) {
-            window.setLayout(-1, -1);
+            window.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT);
+            stage.setLayoutParams(new android.view.ViewGroup.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT));
+            if (fullScreenPlayerView != null) {
+                fullScreenPlayerView.setResizeMode(
+                        androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
+                fullScreenPlayerView.requestLayout();
+            }
+            stage.requestLayout();
             window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             window.getDecorView().setSystemUiVisibility(
                     android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
