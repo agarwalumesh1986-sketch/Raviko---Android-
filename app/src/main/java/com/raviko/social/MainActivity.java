@@ -947,6 +947,7 @@ public class MainActivity extends Activity {
             avatarInitial.setBackground(panelShape(Color.rgb(24,119,242),30));
             avatarFrame.addView(avatarInitial,new android.widget.FrameLayout.LayoutParams(-1,-1));
             if(!currentUserAvatarUrl.isEmpty()){
+                avatarInitial.setVisibility(View.GONE);
                 loadRemoteImage(avatarPhoto,currentUserAvatarUrl);
                 avatarPhoto.setBackground(panelShape(Color.rgb(24,119,242),30));
                 avatarPhoto.setClipToOutline(true);
