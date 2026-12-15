@@ -47,6 +47,7 @@ public class MainActivity extends Activity {
     private static final int RECORD_VIDEO = 702;
     private SharedPreferences prefs;
     private final ArrayList<ExoPlayer> activePlayers = new ArrayList<>();
+    private final ArrayList<VideoView> activePreviewViews = new ArrayList<>();
 
     private static class Post {
         String body, media, type;
@@ -398,6 +399,7 @@ public class MainActivity extends Activity {
             // Muted, looping inline preview gives the shelf motion while the user browses.
             // Tapping the tile opens the full-screen player with sound.
             VideoView preview=new VideoView(this);
+            activePreviewViews.add(preview);
             preview.setVideoURI(Uri.parse(videoPost.media));
             preview.setBackgroundColor(Color.TRANSPARENT);
             preview.setOnPreparedListener(mp->{
@@ -752,6 +754,10 @@ public class MainActivity extends Activity {
     }
 
     private void releasePlayers() {
+        for (VideoView preview : activePreviewViews) {
+            try { preview.stopPlayback(); } catch (Exception ignored) {}
+        }
+        activePreviewViews.clear();
         for (ExoPlayer player : activePlayers) {
             try { player.stop(); } catch (Exception ignored) {}
             try { player.release(); } catch (Exception ignored) {}
