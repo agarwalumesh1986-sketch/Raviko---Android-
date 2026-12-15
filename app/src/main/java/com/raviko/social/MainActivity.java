@@ -490,7 +490,8 @@ public class MainActivity extends Activity {
         content.addView(feedHeader);
 
         feed=column();
-        feed.setPadding(dp(8),dp(2),dp(8),dp(10));
+        // Edge-to-edge feed: do not reserve horizontal gutters around video posts.
+        feed.setPadding(0,0,0,dp(10));
         renderPosts();
         content.addView(feed);
         refreshCurrentUserProfile();
@@ -931,7 +932,10 @@ public class MainActivity extends Activity {
             feed.addView(empty); return;
         }
         for (Post post : posts) {
-            LinearLayout card = column(); card.setBackground(panelShape(Color.WHITE,18)); card.setPadding(12,10,12,10);
+            LinearLayout card = column(); card.setBackground(panelShape(Color.WHITE,18));
+            boolean edgeToEdgeVideo = "video".equalsIgnoreCase(post.type) && post.media != null && !post.media.isEmpty();
+            card.setPadding(edgeToEdgeVideo ? 0 : dp(12), edgeToEdgeVideo ? 0 : dp(10), edgeToEdgeVideo ? 0 : dp(12), edgeToEdgeVideo ? 0 : dp(10));
+            if(edgeToEdgeVideo) card.setBackgroundColor(Color.BLACK);
             LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1,-2);
             cp.setMargins(0,7,0,9);
             LinearLayout author=new LinearLayout(this); author.setGravity(android.view.Gravity.CENTER_VERTICAL);
@@ -980,9 +984,9 @@ public class MainActivity extends Activity {
                     int videoWidth=getResources().getDisplayMetrics().widthPixels;
                     int videoHeight=Math.min((int)(videoWidth*16f/9f), (int)(screenHeight*0.78f));
                     videoHeight=Math.max(dp(420),videoHeight);
+                    // Match the device's full available width exactly; remove all card/feed side insets.
                     LinearLayout.LayoutParams videoParams=new LinearLayout.LayoutParams(-1,videoHeight);
-                    // Extend through feed and card side padding so no white gutters remain.
-                    videoParams.setMargins(-dp(20),dp(8),-dp(20),dp(4));
+                    videoParams.setMargins(0,0,0,0);
                     videoFrame.setLayoutParams(videoParams);
                     PlayerView inlinePlayerView=new PlayerView(this);
                     inlinePlayerView.setUseController(false);
