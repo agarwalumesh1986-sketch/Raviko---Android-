@@ -263,8 +263,17 @@ public final class ApiClient {
                 if (status >= 200 && status < 300) {
                     deliverSuccess(callback, result);
                 } else {
+                    // A 401 means the saved bearer token is no longer valid (for example,
+                    // after a server/database reset). Clear it so the user can sign in again
+                    // instead of repeatedly retrying profile and feed actions with a stale token.
+                    if (status == HttpURLConnection.HTTP_UNAUTHORIZED && authenticated) {
+                        clearToken(context);
+                    }
                     String message = result.optString("message",
                             result.optString("error", "The server rejected the request (HTTP " + status + ")"));
+                    if (status == HttpURLConnection.HTTP_UNAUTHORIZED && authenticated) {
+                        message = "Your session has expired. Please log in again.";
+                    }
                     deliverError(callback, message);
                 }
             } catch (Exception e) {
