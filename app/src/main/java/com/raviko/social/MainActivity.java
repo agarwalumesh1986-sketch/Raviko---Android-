@@ -394,12 +394,30 @@ public class MainActivity extends Activity {
                 }
             }catch(Exception ignored){}
             tile.addView(cover,new android.widget.FrameLayout.LayoutParams(-1,-1));
+
+            // Muted, looping inline preview gives the shelf motion while the user browses.
+            // Tapping the tile opens the full-screen player with sound.
+            VideoView preview=new VideoView(this);
+            preview.setVideoURI(Uri.parse(videoPost.media));
+            preview.setBackgroundColor(Color.TRANSPARENT);
+            preview.setOnPreparedListener(mp->{
+                mp.setVolume(0f,0f);
+                mp.setLooping(true);
+                preview.start();
+            });
+            preview.setOnErrorListener((mp,what,extra)->true);
+            tile.addView(preview,new android.widget.FrameLayout.LayoutParams(-1,-1));
+            TextView soundHint=centeredLabel("🔇",14,Color.WHITE,true);
+            soundHint.setBackground(panelShape(0x99000000,18));
+            android.widget.FrameLayout.LayoutParams soundParams=new android.widget.FrameLayout.LayoutParams(dp(32),dp(32),android.view.Gravity.TOP|android.view.Gravity.RIGHT);
+            soundParams.setMargins(0,dp(5),dp(5),0);
+            tile.addView(soundHint,soundParams);
             View tint=new View(this);
-            tint.setBackgroundColor(0x44000000);
+            tint.setBackgroundColor(0x22000000);
             tile.addView(tint,new android.widget.FrameLayout.LayoutParams(-1,-1));
-            TextView play=centeredLabel("▶",27,Color.WHITE,true);
-            play.setBackground(panelShape(0xBB1677E8,30));
-            tile.addView(play,new android.widget.FrameLayout.LayoutParams(dp(54),dp(54),android.view.Gravity.CENTER));
+            TextView play=centeredLabel("▶",24,Color.WHITE,true);
+            play.setBackground(panelShape(0x99000000,28));
+            tile.addView(play,new android.widget.FrameLayout.LayoutParams(dp(48),dp(48),android.view.Gravity.CENTER));
             TextView caption=label(videoPost.body==null||videoPost.body.trim().isEmpty()?"Watch RAVIKO video":videoPost.body,12,Color.WHITE,true);
             caption.setMaxLines(2);
             caption.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -409,7 +427,10 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams tileParams=new LinearLayout.LayoutParams(dp(154),dp(116));
             tileParams.setMargins(0,0,dp(9),0);
             videoShelfRow.addView(tile,tileParams);
-            tile.setOnClickListener(v->openFullscreenVideo(videoPost));
+            tile.setOnClickListener(v->{
+                try{preview.stopPlayback();}catch(Exception ignored){}
+                openFullscreenVideo(videoPost);
+            });
             spotlightCount++;
         }
         if(spotlightCount==0){
