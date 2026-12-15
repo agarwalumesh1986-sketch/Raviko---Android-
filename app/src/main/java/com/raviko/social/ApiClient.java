@@ -229,16 +229,16 @@ public final class ApiClient {
                 connection.setConnectTimeout(TIMEOUT_MS);
                 connection.setReadTimeout(TIMEOUT_MS);
                 connection.setRequestProperty("Accept", "application/json");
+                if (authenticated) {
+                    if (token.isEmpty()) throw new IllegalStateException("Please log in first.");
+                    connection.setRequestProperty("Authorization", "Bearer " + token);
+                }
                 if (body != null) {
                     connection.setDoOutput(true);
                     connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
                     try (OutputStream out = connection.getOutputStream()) {
                         out.write(body.toString().getBytes(StandardCharsets.UTF_8));
                     }
-                }
-                if (authenticated) {
-                    if (token.isEmpty()) throw new IllegalStateException("Please log in first.");
-                    connection.setRequestProperty("Authorization", "Bearer " + token);
                 }
 
                 int status = connection.getResponseCode();
