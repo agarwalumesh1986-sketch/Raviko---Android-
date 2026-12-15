@@ -1047,10 +1047,9 @@ public class MainActivity extends Activity {
                                 new android.widget.FrameLayout.LayoutParams(-1,-2,android.view.Gravity.BOTTOM);
                         videoFrame.addView(caption,captionParams);
                     }
-                    // Play the tapped feed video using its already-prepared player.
-                    // Avoid creating a second fullscreen decoder, which can close playback
-                    // on devices with limited hardware decoder resources.
-                    View.OnClickListener playInline = v -> {
+                    // Reuse the already-prepared feed player in fullscreen. Moving its
+                    // PlayerView avoids allocating a second hardware decoder on tap.
+                    View.OnClickListener openFullscreen = v -> {
                         for (ExoPlayer otherPlayer : activePlayers) {
                             if (otherPlayer != inlinePlayer) {
                                 try { otherPlayer.pause(); } catch (Exception ignored) {}
@@ -1058,16 +1057,16 @@ public class MainActivity extends Activity {
                         }
                         try {
                             inlinePlayer.setVolume(0f);
-                            inlinePlayer.play();
+                            openFullscreenVideo(post, inlinePlayer, inlinePlayerView, videoFrame);
                         } catch (RuntimeException error) {
-                            android.util.Log.e("RAVIKO", "Inline video playback failed", error);
+                            android.util.Log.e("RAVIKO", "Fullscreen video launch failed", error);
                             Toast.makeText(MainActivity.this,
-                                    "Video could not be played: " + error.getMessage(),
+                                    "Video could not be opened: " + error.getMessage(),
                                     Toast.LENGTH_LONG).show();
                         }
                     };
-                    videoFrame.setOnClickListener(playInline);
-                    inlinePlayerView.setOnClickListener(playInline);
+                    videoFrame.setOnClickListener(openFullscreen);
+                    inlinePlayerView.setOnClickListener(openFullscreen);
                     card.addView(videoFrame);
                 } else {
                     ImageView image = new ImageView(this);
@@ -1133,8 +1132,14 @@ public class MainActivity extends Activity {
         }
     }
 
-    // Facebook/Reels-inspired full-screen viewer for a locally saved video post.
+    // Standalone entry point for video previews outside the feed.
     private void openFullscreenVideo(Post post) {
+        openFullscreenVideo(post, null, null, null);
+    }
+
+    // Reuse the feed decoder while showing the tapped video full-screen.
+    private void openFullscreenVideo(Post post, ExoPlayer existingPlayer,
+                                     PlayerView existingView, android.widget.FrameLayout origin) {
         if (post == null || post.media == null || post.media.trim().isEmpty()) {
             info("Video is not available.");
             return;
@@ -1149,10 +1154,26 @@ public class MainActivity extends Activity {
         stage.setLayoutParams(new android.widget.FrameLayout.LayoutParams(
                 android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                 android.view.ViewGroup.LayoutParams.MATCH_PARENT));
-        final ExoPlayer player = createVideoPlayer(mediaUri, stage, true);
-        final PlayerView fullScreenPlayerView =
-                stage.getChildCount() > 0 && stage.getChildAt(0) instanceof PlayerView
-                        ? (PlayerView) stage.getChildAt(0) : null;
+        final boolean reusingFeedPlayer = existingPlayer != null && existingView != null && origin != null;
+        final ExoPlayer player;
+        final PlayerView fullScreenPlayerView;
+        if (reusingFeedPlayer) {
+            player = existingPlayer;
+            fullScreenPlayerView = existingView;
+            android.view.ViewParent oldParent = fullScreenPlayerView.getParent();
+            if (oldParent instanceof android.view.ViewGroup) {
+                ((android.view.ViewGroup) oldParent).removeView(fullScreenPlayerView);
+            }
+            stage.addView(fullScreenPlayerView, new android.widget.FrameLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT));
+            player.play();
+        } else {
+            player = createVideoPlayer(mediaUri, stage, true);
+            fullScreenPlayerView =
+                    stage.getChildCount() > 0 && stage.getChildAt(0) instanceof PlayerView
+                            ? (PlayerView) stage.getChildAt(0) : null;
+        }
         if (fullScreenPlayerView != null) {
             fullScreenPlayerView.setResizeMode(
                     androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
@@ -1275,17 +1296,18 @@ public class MainActivity extends Activity {
                 android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                 android.view.ViewGroup.LayoutParams.MATCH_PARENT));
         dialog.setOnDismissListener(d -> {
-            if (player != null) {
+            if (reusingFeedPlayer) {
+                if (fullScreenPlayerView.getParent() instanceof android.view.ViewGroup) {
+                    ((android.view.ViewGroup) fullScreenPlayerView.getParent()).removeView(fullScreenPlayerView);
+                }
+                fullScreenPlayerView.setResizeMode(
+                        androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
+                origin.addView(fullScreenPlayerView, new android.widget.FrameLayout.LayoutParams(-1, -1));
+                try { player.play(); } catch (Exception ignored) {}
+            } else if (player != null) {
                 activePlayers.remove(player);
                 try { player.stop(); } catch (Exception ignored) {}
                 try { player.release(); } catch (Exception ignored) {}
-            }
-            if(rebuildFeedAfterFullscreen){
-                rebuildFeedAfterFullscreen = false;
-                // Recreate the feed players after fullscreen playback has released its decoder.
-                showHome();
-            } else {
-                for(ExoPlayer feedPlayer:activePlayers){try{feedPlayer.play();}catch(Exception ignored){}}
             }
         });
         dialog.show();
