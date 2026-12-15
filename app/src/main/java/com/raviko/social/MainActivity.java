@@ -1178,11 +1178,11 @@ public class MainActivity extends Activity {
         rail.setGravity(android.view.Gravity.CENTER);
         rail.setPadding(dp(3), dp(8), dp(3), dp(8));
         rail.setBackgroundColor(0x33000000);
-        android.widget.TextView like = label(post.liked ? "♥\\nLiked" : "♡\\nLike", 13, Color.WHITE, true);
-        android.widget.TextView dislike = label("👎\\nDislike", 12, Color.WHITE, true);
-        android.widget.TextView comment = label("💬\\nComment", 12, Color.WHITE, true);
-        android.widget.TextView share = label("➦\\nShare", 12, Color.WHITE, true);
-        android.widget.TextView save = label(isVideoSaved(post) ? "▣\\nSaved" : "▢\\nSave", 12, Color.WHITE, true);
+        android.widget.TextView like = label(post.liked ? "♥\nLiked" : "♡\nLike", 13, Color.WHITE, true);
+        android.widget.TextView dislike = label("👎\nDislike", 12, Color.WHITE, true);
+        android.widget.TextView comment = label("💬\nComment", 12, Color.WHITE, true);
+        android.widget.TextView share = label("➦\nShare", 12, Color.WHITE, true);
+        android.widget.TextView save = label(isVideoSaved(post) ? "▣\nSaved" : "▢\nSave", 12, Color.WHITE, true);
         for (android.widget.TextView item : new android.widget.TextView[]{like, dislike, comment, share, save}) {
             item.setGravity(android.view.Gravity.CENTER);
             rail.addView(item, new android.widget.LinearLayout.LayoutParams(dp(68), dp(62)));
@@ -1191,7 +1191,7 @@ public class MainActivity extends Activity {
                 android.view.Gravity.RIGHT | android.view.Gravity.CENTER_VERTICAL));
         like.setOnClickListener(v -> {
             post.liked = !post.liked;
-            like.setText(post.liked ? "♥\\nLiked" : "♡\\nLike");
+            like.setText(post.liked ? "♥\nLiked" : "♡\nLike");
             savePosts();
         });
         dislike.setOnClickListener(v -> info("Dislike selected."));
@@ -1199,7 +1199,7 @@ public class MainActivity extends Activity {
         share.setOnClickListener(v -> shareVideo(Uri.parse(post.media), post.body));
         save.setOnClickListener(v -> {
             toggleVideoSaved(post);
-            save.setText(isVideoSaved(post) ? "▣\\nSaved" : "▢\\nSave");
+            save.setText(isVideoSaved(post) ? "▣\nSaved" : "▢\nSave");
         });
 
         android.widget.LinearLayout bottom = new android.widget.LinearLayout(this);
