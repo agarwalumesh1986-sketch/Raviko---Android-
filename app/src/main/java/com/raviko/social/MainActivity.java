@@ -975,8 +975,14 @@ public class MainActivity extends Activity {
                     android.widget.FrameLayout videoFrame=new android.widget.FrameLayout(this);
                     videoFrame.setBackgroundColor(Color.BLACK);
                     videoFrame.setClipToOutline(true);
-                    int videoHeight=dp(300);
-                    videoFrame.setLayoutParams(new LinearLayout.LayoutParams(-1,videoHeight));
+                    // Large portrait-first feed video, matching the supplied reference.
+                    int screenHeight=getResources().getDisplayMetrics().heightPixels;
+                    int videoWidth=getResources().getDisplayMetrics().widthPixels-dp(24);
+                    int videoHeight=Math.min((int)(videoWidth*16f/9f), (int)(screenHeight*0.72f));
+                    videoHeight=Math.max(dp(420),videoHeight);
+                    LinearLayout.LayoutParams videoParams=new LinearLayout.LayoutParams(-1,videoHeight);
+                    videoParams.setMargins(-dp(12),dp(8),-dp(12),dp(4));
+                    videoFrame.setLayoutParams(videoParams);
                     PlayerView inlinePlayerView=new PlayerView(this);
                     inlinePlayerView.setUseController(false);
                     inlinePlayerView.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
