@@ -269,12 +269,15 @@ public class MainActivity extends Activity {
         scroll.setFillViewport(false);
         scroll.setOnScrollChangeListener((android.view.View v,int sx,int sy,int oldSx,int oldSy)->{
             int best=-1; float bestVisible=0f;
+            int[] scrollLocation=new int[2]; scroll.getLocationOnScreen(scrollLocation);
+            int viewportTop=scrollLocation[1];
+            int viewportBottom=viewportTop+scroll.getHeight();
             for(int i=0;i<feedVideoFrames.size();i++){
                 android.widget.FrameLayout frame=feedVideoFrames.get(i);
                 if(frame.getHeight()<=0) continue;
                 int[] location=new int[2]; frame.getLocationOnScreen(location);
-                int topVisible=Math.max(location[1],scroll.getTop()+top.getHeight()+tabs.getHeight());
-                int bottomVisible=Math.min(location[1]+frame.getHeight(),scroll.getBottom());
+                int topVisible=Math.max(location[1],viewportTop);
+                int bottomVisible=Math.min(location[1]+frame.getHeight(),viewportBottom);
                 float visible=Math.max(0,bottomVisible-topVisible)/(float)frame.getHeight();
                 if(visible>bestVisible){bestVisible=visible;best=i;}
             }
@@ -488,6 +491,8 @@ public class MainActivity extends Activity {
         content.addView(feed);
         scroll.addView(content);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        // Trigger initial viewport evaluation so the first visible feed video starts automatically.
+        scroll.post(()->{scroll.scrollBy(0,1);scroll.scrollBy(0,-1);});
     }
     private void loadOnlineFeed() {
         ApiClient.loadFeed(this,0,20,new ApiClient.Callback(){
