@@ -9,11 +9,31 @@ services:
         value: production
       - key: PORT
         value: "8080"
-      - key: DATABASE_URL
-        value: "jdbc:h2:mem:raviko;MODE=MySQL;DB_CLOSE_DELAY=-1"
-      - key: DATABASE_USER
-        value: sa
-      - key: DATABASE_PASSWORD
-        value: ""
+      - key: DB_HOST
+        fromDatabase:
+          name: raviko-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: raviko-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: raviko-db
+          property: database
+      - key: DB_USER
+        fromDatabase:
+          name: raviko-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: raviko-db
+          property: password
       - key: RAVIKO_MEDIA_DIR
         value: /tmp/raviko-media
+
+databases:
+  - name: raviko-db
+    plan: free
+    databaseName: raviko
+    user: raviko
