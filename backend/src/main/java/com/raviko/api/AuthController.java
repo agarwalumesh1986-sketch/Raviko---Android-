@@ -23,7 +23,11 @@ public class AuthController {
  public AuthController(JdbcTemplate db) { this.db = db; }
  public record RegisterRequest(@NotBlank @Size(max=80) String name, @Email @NotBlank @Size(max=190) String email, @NotBlank @Size(min=8,max=72) String password) {}
  public record LoginRequest(@Email @NotBlank String email, @NotBlank String password) {}
- @GetMapping("/health") public Map<String,String> health() { return Map.of("status","ok","service","raviko-api"); }
+ // Render health checks must verify the database too, not only that the web process is alive.
+ @GetMapping("/health") public Map<String,String> health() {
+  db.queryForObject("SELECT 1", Integer.class);
+  return Map.of("status","ok","service","raviko-api","database","connected");
+ }
  @PostMapping("/auth/register") @ResponseStatus(HttpStatus.CREATED)
  public Map<String,Object> register(@Valid @RequestBody RegisterRequest req) {
   String email=req.email().trim().toLowerCase();
