@@ -53,6 +53,10 @@ public class MainActivity extends Activity {
     private final ArrayList<ExoPlayer> feedVideoPlayers = new ArrayList<>();
     private final ArrayList<VideoView> activePreviewViews = new ArrayList<>();
     private boolean rebuildFeedAfterFullscreen = false;
+    private android.widget.FrameLayout activeFullscreenOverlay;
+    private PlayerView activeFullscreenPlayerView;
+    private android.widget.FrameLayout activeFullscreenOrigin;
+    private ExoPlayer activeFullscreenPlayer;
 
     private static class Post {
         String body, media, type;
@@ -1047,8 +1051,8 @@ public class MainActivity extends Activity {
                                 new android.widget.FrameLayout.LayoutParams(-1,-2,android.view.Gravity.BOTTOM);
                         videoFrame.addView(caption,captionParams);
                     }
-                    // Reuse the already-prepared feed player in fullscreen. Moving its
-                    // PlayerView avoids allocating a second hardware decoder on tap.
+                    // Show fullscreen in the Activity's existing window. A Dialog creates
+                    // another window; moving a SurfaceView across windows can crash on some devices.
                     View.OnClickListener openFullscreen = v -> {
                         for (ExoPlayer otherPlayer : activePlayers) {
                             if (otherPlayer != inlinePlayer) {
@@ -1057,7 +1061,7 @@ public class MainActivity extends Activity {
                         }
                         try {
                             inlinePlayer.setVolume(0f);
-                            openFullscreenVideo(post, inlinePlayer, inlinePlayerView, videoFrame);
+                            openFeedVideoFullscreen(post, inlinePlayer, inlinePlayerView, videoFrame);
                         } catch (RuntimeException error) {
                             android.util.Log.e("RAVIKO", "Fullscreen video launch failed", error);
                             Toast.makeText(MainActivity.this,
@@ -1130,6 +1134,126 @@ public class MainActivity extends Activity {
             });
             card.addView(actions); feed.addView(card,cp);
         }
+    }
+
+    // Fullscreen overlay hosted in the same Activity window to avoid SurfaceView
+    // reparenting across Dialog windows (a cause of immediate playback crashes).
+    private void openFeedVideoFullscreen(Post post, ExoPlayer player, PlayerView playerView,
+                                          android.widget.FrameLayout origin) {
+        if (activeFullscreenOverlay != null) return;
+        android.view.View contentView = findViewById(android.R.id.content);
+        if (!(contentView instanceof android.widget.FrameLayout)) {
+            throw new IllegalStateException("Fullscreen container is unavailable");
+        }
+        android.widget.FrameLayout content = (android.widget.FrameLayout) contentView;
+        android.widget.FrameLayout overlay = new android.widget.FrameLayout(this);
+        overlay.setBackgroundColor(Color.BLACK);
+        android.view.ViewParent parent = playerView.getParent();
+        if (parent instanceof android.view.ViewGroup) {
+            ((android.view.ViewGroup) parent).removeView(playerView);
+        }
+        playerView.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
+        overlay.addView(playerView, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        content.addView(overlay, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        activeFullscreenOverlay = overlay;
+        activeFullscreenPlayerView = playerView;
+        activeFullscreenOrigin = origin;
+        activeFullscreenPlayer = player;
+        player.play();
+
+        android.widget.LinearLayout top = new android.widget.LinearLayout(this);
+        top.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        top.setPadding(dp(12), dp(8), dp(12), dp(8));
+        top.setBackgroundColor(0x55000000);
+        android.widget.TextView back = label("‹", 36, Color.WHITE, true);
+        top.addView(back, new android.widget.LinearLayout.LayoutParams(dp(52), dp(52)));
+        android.widget.TextView title = label("RAVIKO", 16, Color.WHITE, true);
+        top.addView(title);
+        overlay.addView(top, new android.widget.FrameLayout.LayoutParams(-1, -2,
+                android.view.Gravity.TOP));
+        back.setOnClickListener(v -> closeFeedVideoFullscreen());
+
+        android.widget.LinearLayout rail = new android.widget.LinearLayout(this);
+        rail.setOrientation(android.widget.LinearLayout.VERTICAL);
+        rail.setGravity(android.view.Gravity.CENTER);
+        rail.setPadding(dp(3), dp(8), dp(3), dp(8));
+        rail.setBackgroundColor(0x33000000);
+        android.widget.TextView like = label(post.liked ? "♥\\nLiked" : "♡\\nLike", 13, Color.WHITE, true);
+        android.widget.TextView dislike = label("👎\\nDislike", 12, Color.WHITE, true);
+        android.widget.TextView comment = label("💬\\nComment", 12, Color.WHITE, true);
+        android.widget.TextView share = label("➦\\nShare", 12, Color.WHITE, true);
+        android.widget.TextView save = label(isVideoSaved(post) ? "▣\\nSaved" : "▢\\nSave", 12, Color.WHITE, true);
+        for (android.widget.TextView item : new android.widget.TextView[]{like, dislike, comment, share, save}) {
+            item.setGravity(android.view.Gravity.CENTER);
+            rail.addView(item, new android.widget.LinearLayout.LayoutParams(dp(68), dp(62)));
+        }
+        overlay.addView(rail, new android.widget.FrameLayout.LayoutParams(dp(72), -2,
+                android.view.Gravity.RIGHT | android.view.Gravity.CENTER_VERTICAL));
+        like.setOnClickListener(v -> {
+            post.liked = !post.liked;
+            like.setText(post.liked ? "♥\\nLiked" : "♡\\nLike");
+            savePosts();
+        });
+        dislike.setOnClickListener(v -> info("Dislike selected."));
+        comment.setOnClickListener(v -> showLocalVideoCommentDialog(post));
+        share.setOnClickListener(v -> shareVideo(Uri.parse(post.media), post.body));
+        save.setOnClickListener(v -> {
+            toggleVideoSaved(post);
+            save.setText(isVideoSaved(post) ? "▣\\nSaved" : "▢\\nSave");
+        });
+
+        android.widget.LinearLayout bottom = new android.widget.LinearLayout(this);
+        bottom.setOrientation(android.widget.LinearLayout.VERTICAL);
+        bottom.setPadding(dp(14), dp(24), dp(84), dp(14));
+        bottom.setBackgroundColor(0x88000000);
+        bottom.addView(label("●  RAVIKO Member", 15, Color.WHITE, true));
+        bottom.addView(label(post.body == null || post.body.trim().isEmpty()
+                ? "RAVIKO video" : post.body, 14, Color.WHITE, false));
+        overlay.addView(bottom, new android.widget.FrameLayout.LayoutParams(-1, -2,
+                android.view.Gravity.BOTTOM));
+        int oldFlags = getWindow().getDecorView().getSystemUiVisibility();
+        overlay.setTag(oldFlags);
+        getWindow().getDecorView().setSystemUiVisibility(
+                android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
+                | android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                | android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                | android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+    }
+
+    private void closeFeedVideoFullscreen() {
+        if (activeFullscreenOverlay == null) return;
+        android.widget.FrameLayout overlay = activeFullscreenOverlay;
+        PlayerView playerView = activeFullscreenPlayerView;
+        android.widget.FrameLayout origin = activeFullscreenOrigin;
+        ExoPlayer player = activeFullscreenPlayer;
+        android.view.View contentView = findViewById(android.R.id.content);
+        if (playerView != null && playerView.getParent() instanceof android.view.ViewGroup) {
+            ((android.view.ViewGroup) playerView.getParent()).removeView(playerView);
+        }
+        if (playerView != null && origin != null) {
+            playerView.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
+            origin.addView(playerView, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        }
+        if (contentView instanceof android.widget.FrameLayout) {
+            ((android.widget.FrameLayout) contentView).removeView(overlay);
+        }
+        Object flags = overlay.getTag();
+        if (flags instanceof Integer) getWindow().getDecorView().setSystemUiVisibility((Integer) flags);
+        activeFullscreenOverlay = null;
+        activeFullscreenPlayerView = null;
+        activeFullscreenOrigin = null;
+        activeFullscreenPlayer = null;
+        if (player != null) try { player.play(); } catch (Exception ignored) {}
+    }
+
+    @Override public void onBackPressed() {
+        if (activeFullscreenOverlay != null) {
+            closeFeedVideoFullscreen();
+            return;
+        }
+        super.onBackPressed();
     }
 
     // Standalone entry point for video previews outside the feed.
