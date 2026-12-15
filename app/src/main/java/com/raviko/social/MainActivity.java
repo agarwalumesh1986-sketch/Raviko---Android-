@@ -985,7 +985,8 @@ public class MainActivity extends Activity {
                     videoFrame.setLayoutParams(videoParams);
                     PlayerView inlinePlayerView=new PlayerView(this);
                     inlinePlayerView.setUseController(false);
-                    inlinePlayerView.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
+                    // Fill the full feed width like Instagram; crop excess frame edges instead of showing side bars.
+                    inlinePlayerView.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
                     videoFrame.addView(inlinePlayerView,new android.widget.FrameLayout.LayoutParams(-1,-1));
                     ExoPlayer inlinePlayer=new ExoPlayer.Builder(this).build();
                     activePlayers.add(inlinePlayer);
@@ -1056,9 +1057,9 @@ public class MainActivity extends Activity {
 
         final ExoPlayer player = createVideoPlayer(mediaUri, stage, true);
         if (stage.getChildCount() > 0 && stage.getChildAt(0) instanceof PlayerView) {
-            // Keep the complete source frame visible inside the full-screen viewer.
+            // Fill the full-screen viewer edge-to-edge, matching the feed presentation.
             ((PlayerView) stage.getChildAt(0)).setResizeMode(
-                    androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
+                    androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
         }
 
         // Top navigation: back, search and overflow.
