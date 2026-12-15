@@ -843,8 +843,9 @@ public class MainActivity extends Activity {
 
         final ExoPlayer player = createVideoPlayer(mediaUri, stage, true);
         if (stage.getChildCount() > 0 && stage.getChildAt(0) instanceof PlayerView) {
+            // Keep the complete source frame visible inside the full-screen viewer.
             ((PlayerView) stage.getChildAt(0)).setResizeMode(
-                    androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
+                    androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
         }
 
         // Top navigation: back, search and overflow.
@@ -954,7 +955,11 @@ public class MainActivity extends Activity {
                 -1, -2, android.view.Gravity.BOTTOM);
         stage.addView(bottom, bottomParams);
 
-        dialog.setContentView(stage);
+        // The dialog root must fill the entire display; the one-argument overload
+        // can measure this FrameLayout to the height of its overlay controls.
+        dialog.setContentView(stage, new android.view.ViewGroup.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT));
         dialog.setOnDismissListener(d -> {
             if (player != null) {
                 activePlayers.remove(player);
