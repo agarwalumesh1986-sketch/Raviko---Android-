@@ -46,6 +46,8 @@ public class MainActivity extends Activity {
     private static final int PICK_MEDIA = 701;
     private static final int RECORD_VIDEO = 702;
     private SharedPreferences prefs;
+    private String currentUserName = "RAVIKO Member";
+    private String currentUserAvatarUrl = "";
     private final ArrayList<ExoPlayer> activePlayers = new ArrayList<>();
     private final ArrayList<android.widget.FrameLayout> feedVideoFrames = new ArrayList<>();
     private final ArrayList<ExoPlayer> feedVideoPlayers = new ArrayList<>();
@@ -62,6 +64,8 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = getSharedPreferences("raviko_local", MODE_PRIVATE);
+        currentUserName = prefs.getString("raviko_profile_name", "RAVIKO Member");
+        currentUserAvatarUrl = prefs.getString("raviko_profile_avatar", "");
         loadPosts();
         handleIncomingShare(getIntent());
         if (posts.isEmpty()) {
@@ -489,6 +493,7 @@ public class MainActivity extends Activity {
         feed.setPadding(dp(8),dp(2),dp(8),dp(10));
         renderPosts();
         content.addView(feed);
+        refreshCurrentUserProfile();
         scroll.addView(content);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         // Trigger initial viewport evaluation so the first visible feed video starts automatically.
@@ -895,6 +900,26 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void refreshCurrentUserProfile() {
+        if(ApiClient.getToken(this).isEmpty()) return;
+        ApiClient.request(this,"GET","/api/profile",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject profile){
+                String name=profile.optString("name", "RAVIKO Member").trim();
+                String avatar=profile.optString("avatarUrl", "").trim();
+                if(name.isEmpty()) name="RAVIKO Member";
+                boolean changed=!name.equals(currentUserName)||!avatar.equals(currentUserAvatarUrl);
+                currentUserName=name;
+                currentUserAvatarUrl=avatar;
+                prefs.edit().putString("raviko_profile_name",name)
+                    .putString("raviko_profile_avatar",avatar).apply();
+                if(changed && feed!=null) renderPosts();
+            }
+            public void onError(String error){
+                android.util.Log.w("RAVIKO","Could not refresh current profile for post headers: "+error);
+            }
+        });
+    }
+
     private void renderPosts() {
         feed.removeAllViews();
         if(posts.isEmpty()) {
@@ -910,13 +935,31 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1,-2);
             cp.setMargins(0,7,0,9);
             LinearLayout author=new LinearLayout(this); author.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            TextView avatar=label("R",16,Color.WHITE,true); avatar.setGravity(android.view.Gravity.CENTER);
-            avatar.setBackground(panelShape(Color.rgb(30,91,151),28));
-            author.addView(avatar,new LinearLayout.LayoutParams(42,42));
-            LinearLayout identity=column(); identity.setPadding(9,0,0,0);
-            identity.addView(label("RAVIKO Member",14,Color.rgb(28,48,72),true));
-            identity.addView(label("Saved on this device",11,Color.rgb(125,137,151),false));
-            author.addView(identity); card.addView(author);
+            android.widget.FrameLayout avatarFrame=new android.widget.FrameLayout(this);
+            avatarFrame.setBackground(panelShape(Color.rgb(24,119,242),30));
+            avatarFrame.setClipToOutline(true);
+            ImageView avatarPhoto=new ImageView(this);
+            avatarPhoto.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            avatarFrame.addView(avatarPhoto,new android.widget.FrameLayout.LayoutParams(-1,-1));
+            TextView avatarInitial=centeredLabel(
+                    currentUserName.isEmpty()||"RAVIKO Member".equals(currentUserName)?"R":currentUserName.substring(0,1).toUpperCase(),
+                    17,Color.WHITE,true);
+            avatarInitial.setBackground(panelShape(Color.rgb(24,119,242),30));
+            avatarFrame.addView(avatarInitial,new android.widget.FrameLayout.LayoutParams(-1,-1));
+            if(!currentUserAvatarUrl.isEmpty()){
+                loadRemoteImage(avatarPhoto,currentUserAvatarUrl);
+                avatarPhoto.setBackground(panelShape(Color.rgb(24,119,242),30));
+                avatarPhoto.setClipToOutline(true);
+            }
+            author.addView(avatarFrame,new LinearLayout.LayoutParams(dp(46),dp(46)));
+            LinearLayout identity=column(); identity.setPadding(dp(10),0,0,0);
+            identity.addView(label(currentUserName,15,Color.rgb(28,35,45),true));
+            identity.addView(label("Just now  ·  🌐",11,Color.rgb(105,113,125),false));
+            author.addView(identity);
+            TextView more=label("⋯",23,Color.rgb(90,98,108),true);
+            more.setGravity(android.view.Gravity.CENTER);
+            author.addView(more,new LinearLayout.LayoutParams(dp(34),dp(40)));
+            card.addView(author);
             String facebookUrl = extractFacebookUrl(post.body);
             String displayBody = post.body == null ? "" : post.body;
             if (!facebookUrl.isEmpty()) displayBody = displayBody.replace(facebookUrl, "").trim();
