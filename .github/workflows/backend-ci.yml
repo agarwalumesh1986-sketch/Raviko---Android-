@@ -3,6 +3,10 @@ on:
   push:
     paths:
       - 'backend/**'
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'render.yaml'
+      - 'docs/RAVIKO-SERVER-DEPLOYMENT-HI.md'
       - '.github/workflows/backend-ci.yml'
   pull_request:
     paths:
@@ -20,3 +24,5 @@ jobs:
           cache: maven
       - name: Build and test API
         run: mvn -B -f backend/pom.xml test
+      - name: Validate backend container image
+        run: docker build -t raviko-api:ci .
