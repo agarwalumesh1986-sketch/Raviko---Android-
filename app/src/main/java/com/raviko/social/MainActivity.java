@@ -1047,21 +1047,27 @@ public class MainActivity extends Activity {
                                 new android.widget.FrameLayout.LayoutParams(-1,-2,android.view.Gravity.BOTTOM);
                         videoFrame.addView(caption,captionParams);
                     }
-                    videoFrame.setOnClickListener(v->{
-                        // Release every inline decoder before creating the fullscreen player.
-                        // Keeping both players alive can exhaust hardware video decoders on phones.
-                        rebuildFeedAfterFullscreen = true;
-                        releasePlayers();
-                        v.post(()->{
-                            try { openFullscreenVideo(post); }
-                            catch(RuntimeException error){
-                                rebuildFeedAfterFullscreen = false;
-                                android.util.Log.e("RAVIKO","Fullscreen video launch failed",error);
-                                Toast.makeText(MainActivity.this,"Video could not be opened: "+error.getMessage(),Toast.LENGTH_LONG).show();
-                                showHome();
+                    // Play the tapped feed video using its already-prepared player.
+                    // Avoid creating a second fullscreen decoder, which can close playback
+                    // on devices with limited hardware decoder resources.
+                    View.OnClickListener playInline = v -> {
+                        for (ExoPlayer otherPlayer : activePlayers) {
+                            if (otherPlayer != inlinePlayer) {
+                                try { otherPlayer.pause(); } catch (Exception ignored) {}
                             }
-                        });
-                    });
+                        }
+                        try {
+                            inlinePlayer.setVolume(0f);
+                            inlinePlayer.play();
+                        } catch (RuntimeException error) {
+                            android.util.Log.e("RAVIKO", "Inline video playback failed", error);
+                            Toast.makeText(MainActivity.this,
+                                    "Video could not be played: " + error.getMessage(),
+                                    Toast.LENGTH_LONG).show();
+                        }
+                    };
+                    videoFrame.setOnClickListener(playInline);
+                    inlinePlayerView.setOnClickListener(playInline);
                     card.addView(videoFrame);
                 } else {
                     ImageView image = new ImageView(this);
