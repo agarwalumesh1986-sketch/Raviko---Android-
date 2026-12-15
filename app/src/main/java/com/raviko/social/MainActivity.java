@@ -52,6 +52,7 @@ public class MainActivity extends Activity {
     private final ArrayList<android.widget.FrameLayout> feedVideoFrames = new ArrayList<>();
     private final ArrayList<ExoPlayer> feedVideoPlayers = new ArrayList<>();
     private final ArrayList<VideoView> activePreviewViews = new ArrayList<>();
+    private boolean rebuildFeedAfterFullscreen = false;
 
     private static class Post {
         String body, media, type;
@@ -1047,14 +1048,17 @@ public class MainActivity extends Activity {
                         videoFrame.addView(caption,captionParams);
                     }
                     videoFrame.setOnClickListener(v->{
-                        // Pause feed decoders before opening a second player to avoid decoder/memory crashes.
-                        for(ExoPlayer active:activePlayers){try{active.pause();}catch(Exception ignored){}}
+                        // Release every inline decoder before creating the fullscreen player.
+                        // Keeping both players alive can exhaust hardware video decoders on phones.
+                        rebuildFeedAfterFullscreen = true;
+                        releasePlayers();
                         v.post(()->{
                             try { openFullscreenVideo(post); }
                             catch(RuntimeException error){
+                                rebuildFeedAfterFullscreen = false;
                                 android.util.Log.e("RAVIKO","Fullscreen video launch failed",error);
-                                Toast.makeText(MainActivity.this,"Video could not be opened. Please try again.",Toast.LENGTH_LONG).show();
-                                for(ExoPlayer active:activePlayers){try{active.play();}catch(Exception ignored){}}
+                                Toast.makeText(MainActivity.this,"Video could not be opened: "+error.getMessage(),Toast.LENGTH_LONG).show();
+                                showHome();
                             }
                         });
                     });
@@ -1073,37 +1077,39 @@ public class MainActivity extends Activity {
             dividerParams.topMargin=dp(6); dividerParams.bottomMargin=dp(2); card.addView(divider,dividerParams);
             LinearLayout actions = new LinearLayout(this);
             actions.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            actions.setPadding(dp(8),dp(2),dp(8),dp(2));
-            TextView like= centeredLabel(post.liked ? "♥" : "♡",27,
-                    post.liked?Color.rgb(225,45,90):Color.rgb(35,42,52),false);
-            TextView dislike= centeredLabel(post.disliked ? "👎" : "♧",23,
-                    post.disliked?Color.rgb(35,105,190):Color.rgb(35,42,52),false);
-            TextView comment=centeredLabel("▢",25,Color.rgb(35,42,52),false);
-            TextView share=centeredLabel("➤",24,Color.rgb(35,42,52),false);
+            actions.setPadding(dp(10),dp(4),dp(10),dp(4));
+            actions.setBackgroundColor(Color.WHITE);
+            TextView like=centeredLabel(post.liked ? "♥\nLike" : "♡\nLike",20,
+                    post.liked?Color.rgb(225,45,90):Color.rgb(55,60,68),true);
+            TextView dislike=centeredLabel("👎\nDislike",18,
+                    post.disliked?Color.rgb(35,105,190):Color.rgb(55,60,68),false);
+            TextView comment=centeredLabel("▢\nComment",19,Color.rgb(55,60,68),false);
+            TextView share=centeredLabel("➤\nShare",19,Color.rgb(55,60,68),false);
             TextView[] actionItems={like,dislike,comment,share};
             for(TextView item:actionItems){
-                item.setBackground(panelShape(Color.WHITE,24));
+                item.setBackgroundColor(Color.TRANSPARENT);
                 item.setClickable(true);
                 item.setFocusable(true);
-                LinearLayout.LayoutParams actionParams=new LinearLayout.LayoutParams(0,dp(48),1);
-                actionParams.setMargins(dp(2),0,dp(2),0);
+                item.setTextSize(11);
+                item.setLineSpacing(0f,0.9f);
+                LinearLayout.LayoutParams actionParams=new LinearLayout.LayoutParams(0,dp(54),1);
+                actionParams.setMargins(dp(3),0,dp(3),0);
                 actions.addView(item,actionParams);
             }
             like.setOnClickListener(v -> {
                 post.liked = !post.liked;
                 if(post.liked) post.disliked = false;
-                like.setText(post.liked ? "♥" : "♡");
-                like.setTextColor(post.liked?Color.rgb(225,45,90):Color.rgb(35,42,52));
-                dislike.setText(post.disliked ? "👎" : "♧");
+                like.setText(post.liked ? "♥\nLike" : "♡\nLike");
+                like.setTextColor(post.liked?Color.rgb(225,45,90):Color.rgb(55,60,68));
+                dislike.setTextColor(post.disliked?Color.rgb(35,105,190):Color.rgb(55,60,68));
                 savePosts();
             });
             dislike.setOnClickListener(v -> {
                 post.disliked = !post.disliked;
                 if(post.disliked) post.liked = false;
-                dislike.setText(post.disliked ? "👎" : "♧");
-                dislike.setTextColor(post.disliked?Color.rgb(35,105,190):Color.rgb(35,42,52));
-                like.setText(post.liked ? "♥" : "♡");
-                like.setTextColor(post.liked?Color.rgb(225,45,90):Color.rgb(35,42,52));
+                dislike.setTextColor(post.disliked?Color.rgb(35,105,190):Color.rgb(55,60,68));
+                like.setText(post.liked ? "♥\nLike" : "♡\nLike");
+                like.setTextColor(post.liked?Color.rgb(225,45,90):Color.rgb(55,60,68));
                 savePosts();
             });
             comment.setOnClickListener(v -> info("Comments will be available when an online server is connected."));
@@ -1268,8 +1274,13 @@ public class MainActivity extends Activity {
                 try { player.stop(); } catch (Exception ignored) {}
                 try { player.release(); } catch (Exception ignored) {}
             }
-            // Restore feed playback after the fullscreen player releases its decoder.
-            for(ExoPlayer feedPlayer:activePlayers){try{feedPlayer.play();}catch(Exception ignored){}}
+            if(rebuildFeedAfterFullscreen){
+                rebuildFeedAfterFullscreen = false;
+                // Recreate the feed players after fullscreen playback has released its decoder.
+                showHome();
+            } else {
+                for(ExoPlayer feedPlayer:activePlayers){try{feedPlayer.play();}catch(Exception ignored){}}
+            }
         });
         dialog.show();
         android.view.Window window = dialog.getWindow();
