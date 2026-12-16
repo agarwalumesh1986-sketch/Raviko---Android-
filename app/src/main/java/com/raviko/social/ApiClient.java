@@ -222,6 +222,7 @@ public final class ApiClient {
                 boolean image = (mime != null && mime.toLowerCase(java.util.Locale.ROOT).startsWith("image/"))
                         || name.toLowerCase(java.util.Locale.ROOT).matches(".*\\.(jpg|jpeg|png|webp|heic|heif|gif|bmp)$");
                 InputStream uploadStream;
+                long uploadSize = -1L;
                 if (image) {
                     android.graphics.BitmapFactory.Options bounds = new android.graphics.BitmapFactory.Options();
                     bounds.inJustDecodeBounds = true;
@@ -247,9 +248,23 @@ public final class ApiClient {
                             throw new IllegalStateException("Could not convert this photo to JPEG.");
                     } finally { bitmap.recycle(); }
                     mime = "image/jpeg"; name = "raviko-photo.jpg";
+                    uploadSize = normalizedImage.length();
                     uploadStream = new java.io.FileInputStream(normalizedImage);
                 } else {
                     if (mime == null || mime.isEmpty()) mime = "application/octet-stream";
+                    if ("file".equalsIgnoreCase(uri.getScheme())) {
+                        String path = uri.getPath();
+                        if (path != null) uploadSize = new java.io.File(path).length();
+                    } else if ("content".equalsIgnoreCase(uri.getScheme())) {
+                        try (android.database.Cursor sizeCursor = context.getContentResolver().query(
+                                uri, new String[]{android.provider.OpenableColumns.SIZE}, null, null, null)) {
+                            if (sizeCursor != null && sizeCursor.moveToFirst()) {
+                                int sizeIndex = sizeCursor.getColumnIndex(android.provider.OpenableColumns.SIZE);
+                                if (sizeIndex >= 0 && !sizeCursor.isNull(sizeIndex))
+                                    uploadSize = sizeCursor.getLong(sizeIndex);
+                            }
+                        } catch (Exception ignored) { }
+                    }
                     uploadStream = openMediaInputStream(context, uri);
                 }
                 URL url = new URL(base + "/api/media");
@@ -258,25 +273,31 @@ public final class ApiClient {
                 connection.setConnectTimeout(TIMEOUT_MS);
                 connection.setReadTimeout(300000);
                 connection.setDoOutput(true);
-                // Stream large videos in bounded chunks instead of buffering the full
-                // multipart body in RAM on lower-memory Android phones.
-                connection.setChunkedStreamingMode(64 * 1024);
                 connection.setRequestProperty("Authorization", "Bearer " + token);
                 connection.setRequestProperty("Accept", "application/json");
                 connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary);
+                String header = "--" + boundary + "\r\n"
+                        + "Content-Disposition: form-data; name=\"file\"; filename=\"" + name.replace("\"", "") + "\"\r\n"
+                        + "Content-Type: " + mime + "\r\n\r\n";
+                byte[] headerBytes = header.getBytes(StandardCharsets.UTF_8);
+                byte[] footerBytes = ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8);
+                if (uploadSize >= 0 && uploadSize <= 100L * 1024 * 1024) {
+                    connection.setFixedLengthStreamingMode(headerBytes.length + uploadSize + footerBytes.length);
+                } else {
+                    connection.setChunkedStreamingMode(64 * 1024);
+                }
                 try (OutputStream out = connection.getOutputStream(); InputStream in = uploadStream) {
                     if (in == null) throw new IllegalStateException("Could not read the selected file.");
-                    String header = "--" + boundary + "\r\n"
-                            + "Content-Disposition: form-data; name=\"file\"; filename=\"" + name.replace("\"", "") + "\"\r\n"
-                            + "Content-Type: " + mime + "\r\n\r\n";
-                    out.write(header.getBytes(StandardCharsets.UTF_8));
+                    out.write(headerBytes);
                     byte[] buffer = new byte[8192]; int count; long total = 0;
                     while ((count = in.read(buffer)) != -1) {
                         total += count;
                         if (total > 100L * 1024 * 1024) throw new IllegalStateException("File exceeds 100 MB. Please choose a smaller file.");
                         out.write(buffer, 0, count);
                     }
-                    out.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+                    if (uploadSize >= 0 && total != uploadSize)
+                        throw new IllegalStateException("The selected file changed while uploading. Please select it again.");
+                    out.write(footerBytes);
                 }
                 int status = connection.getResponseCode();
                 InputStream stream = status >= 200 && status < 300 ? connection.getInputStream() : connection.getErrorStream();
