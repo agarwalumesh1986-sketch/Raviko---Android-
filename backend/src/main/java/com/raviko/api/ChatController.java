@@ -108,6 +108,14 @@ public class ChatController {
   }
   return Map.of("chatId",chatId,"added",ids.size());
  }
+ @PostMapping("/{chatId}/leave")
+ public Map<String,Object> leaveGroup(@PathVariable long chatId,HttpServletRequest http){
+  long uid=me(http); member(chatId,uid);
+  Integer isGroup=db.queryForObject("SELECT COUNT(*) FROM conversations WHERE id=? AND type='group'",Integer.class,chatId);
+  if(isGroup==null||isGroup==0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Direct chats cannot be left");
+  db.update("DELETE FROM conversation_members WHERE conversation_id=? AND user_id=?",chatId,uid);
+  return Map.of("chatId",chatId,"left",true);
+ }
  @DeleteMapping("/{chatId}/members/{userId}")
  public Map<String,Object> removeMember(@PathVariable long chatId,@PathVariable long userId,HttpServletRequest http){
   long uid=me(http); member(chatId,uid);
