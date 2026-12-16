@@ -327,7 +327,7 @@ public class MainActivity extends Activity {
             }
             for(int i=0;i<feedVideoPlayers.size();i++){
                 ExoPlayer p=feedVideoPlayers.get(i);
-                if(i==best && bestVisible>=0.55f){p.setVolume(0f);p.setPlayWhenReady(true);}
+                if(i==best && bestVisible>=0.55f){p.setPlayWhenReady(true);}
                 else p.setPlayWhenReady(false);
             }
         });
@@ -1062,7 +1062,7 @@ public class MainActivity extends Activity {
                     inlinePlayerView.setPlayer(inlinePlayer);
                     inlinePlayer.setMediaItem(MediaItem.fromUri(mediaUri));
                     inlinePlayer.setRepeatMode(Player.REPEAT_MODE_ONE);
-                    inlinePlayer.setVolume(0f);
+                    inlinePlayer.setVolume(1f);
                     inlinePlayer.prepare();
                     TextView soundToggle=centeredLabel("🔇",14,Color.WHITE,true);
                     soundToggle.setBackground(panelShape(0x99000000,18));
@@ -1116,7 +1116,6 @@ public class MainActivity extends Activity {
                             }
                         }
                         try {
-                            inlinePlayer.setVolume(0f);
                             openFeedVideoFullscreen(post, inlinePlayer, inlinePlayerView, videoFrame);
                         } catch (RuntimeException error) {
                             android.util.Log.e("RAVIKO", "Fullscreen video launch failed", error);
