@@ -2127,16 +2127,13 @@ public class MainActivity extends Activity {
         addProfileAction(panel,"Smart Feed & Interests","Personalized discovery, interests, badges and translation",()->advancedFeatures());
         addProfileAction(panel,"Marketplace","Browse listings, post an item and receive buyer interest",()->openMarketplace());
         addProfileAction(panel,"Events","Discover events, create meetups and RSVP",()->openEvents());
-        panel.addView(label("In development",17,Color.rgb(25,48,76),true));
+        panel.addView(label("Not yet available",17,Color.rgb(25,48,76),true));
         String[][] planned={
-            {"Stories","Photo and video stories with audience controls"},
-            {"Live Video","Live broadcasts, moderation and live chat"},
-            {"Voice & Video Calls","One-to-one and group calling"},
-            {"Live Video","Live broadcasts, moderation and live chat"},
-            {"Voice & Video Calls","One-to-one and group calling"},
-            {"Groups","Dedicated groups with member roles and group feeds"},
-            {"Saved Items","Save posts, videos and marketplace listings"},
-            {"Privacy & Safety Center","Audience settings, content reports and account controls"}
+            {"Live Video","Not implemented yet — requires live-stream ingest, playback and moderation services"},
+            {"Voice & Video Calls","Not implemented yet — requires WebRTC media and call-signalling services"},
+            {"Groups","Dedicated group feeds and member roles are still in development"},
+            {"Saved Items","Save posts, videos and marketplace listings — not implemented yet"},
+            {"Privacy & Safety Center","Additional audience and account controls are still in development"}
         };
         for(String[] item:planned){
             LinearLayout card=column(); card.setPadding(dp(13),dp(10),dp(13),dp(10));
@@ -2144,7 +2141,7 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.topMargin=dp(6);
             card.addView(label(item[0],15,Color.rgb(38,51,67),true));
             card.addView(label(item[1],12,Color.rgb(104,116,130),false));
-            TextView status=label("Planned · not active yet",11,Color.rgb(139,91,35),true); status.setPadding(0,dp(4),0,0);
+            TextView status=label("Not implemented · not available to use",11,Color.rgb(139,91,35),true); status.setPadding(0,dp(4),0,0);
             card.addView(status); panel.addView(card,lp);
         }
         ScrollView scroll=new ScrollView(this); scroll.addView(panel);
