@@ -209,9 +209,9 @@ public final class ApiClient {
                 connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary);
                 try (OutputStream out = connection.getOutputStream(); InputStream in = uploadStream) {
                     if (in == null) throw new IllegalStateException("Could not read the selected file.");
-                    String header = "--" + boundary + "\\r\\n"
-                            + "Content-Disposition: form-data; name=\\"file\\"; filename=\\"" + name.replace("\\", "").replace("\\"", "") + "\\"\\r\\n"
-                            + "Content-Type: " + mime + "\\r\\n\\r\\n";
+                    String header = "--" + boundary + "\r\n";
+                            + "Content-Disposition: form-data; name=\"file\"; filename=\"" + name.replace("\"", "") + "\"\r\n"
+                            + "Content-Type: " + mime + "\r\n\r\n";
                     out.write(header.getBytes(StandardCharsets.UTF_8));
                     byte[] buffer = new byte[8192]; int count; long total = 0;
                     while ((count = in.read(buffer)) != -1) {
