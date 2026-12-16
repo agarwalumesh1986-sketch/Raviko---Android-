@@ -158,13 +158,16 @@ public final class ApiClient {
             java.io.File normalizedImage = null;
             String boundary = "RavikoBoundary" + java.util.UUID.randomUUID().toString().replace("-", "");
             try {
-                String mime = context.getContentResolver().getType(uri);
                 String name = "upload";
-                // File URIs created by RAVIKO's safe import copy do not always expose
-                // a resolver MIME type. Recover it from the preserved file extension.
+                String mime = null;
+                // File URIs are private copies created by RAVIKO. ContentResolver.getType()
+                // does not support file:// on Android and can abort the upload immediately.
+                // Read the MIME from ContentResolver only for content:// providers.
                 if ("file".equalsIgnoreCase(uri.getScheme())) {
                     String path = uri.getLastPathSegment();
                     if (path != null) name = path;
+                } else if ("content".equalsIgnoreCase(uri.getScheme())) {
+                    mime = context.getContentResolver().getType(uri);
                 }
                 if (mime == null || mime.isEmpty() || "application/octet-stream".equalsIgnoreCase(mime)) {
                     String lower = name.toLowerCase(java.util.Locale.ROOT);
@@ -242,6 +245,9 @@ public final class ApiClient {
                 connection.setConnectTimeout(TIMEOUT_MS);
                 connection.setReadTimeout(300000);
                 connection.setDoOutput(true);
+                // Stream large videos in bounded chunks instead of buffering the full
+                // multipart body in RAM on lower-memory Android phones.
+                connection.setChunkedStreamingMode(64 * 1024);
                 connection.setRequestProperty("Authorization", "Bearer " + token);
                 connection.setRequestProperty("Accept", "application/json");
                 connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary);
