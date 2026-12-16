@@ -76,8 +76,11 @@ public class EventController {
     }
     @DeleteMapping("/{id}")
     public Map<String,Object> delete(@PathVariable long id,HttpServletRequest req) {
-        long uid=me(req); int n=db.update("DELETE FROM events WHERE id=? AND host_id=?",id,uid);
-        if(n==0) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Event not found");
+        long uid=me(req);
+        Integer owned=db.queryForObject("SELECT COUNT(*) FROM events WHERE id=? AND host_id=?",Integer.class,id,uid);
+        if(owned==null||owned==0) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Event not found");
+        db.update("DELETE FROM event_attendees WHERE event_id=?",id);
+        db.update("DELETE FROM events WHERE id=? AND host_id=?",id,uid);
         return Map.of("id",id,"deleted",true);
     }
 }
