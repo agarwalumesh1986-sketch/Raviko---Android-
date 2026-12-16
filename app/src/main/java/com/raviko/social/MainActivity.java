@@ -1559,10 +1559,18 @@ public class MainActivity extends Activity {
             }).show();
     }
     private void pickMedia(String mime) {
-        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        intent.setType(mime); intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-        startActivityForResult(intent,PICK_MEDIA);
+        // Use Android's standard content picker so users select media for RAVIKO
+        // instead of being sent to an external app's "Open with" viewer.
+        Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+        intent.setType(mime);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            startActivityForResult(Intent.createChooser(intent,
+                    "Select photo or video for RAVIKO"), PICK_MEDIA);
+        } catch (android.content.ActivityNotFoundException ex) {
+            info("No file picker is available. Please install or enable Files by Google.");
+        }
     }
     private void recordVideo() {
         Intent intent = new Intent(android.provider.MediaStore.ACTION_VIDEO_CAPTURE);
