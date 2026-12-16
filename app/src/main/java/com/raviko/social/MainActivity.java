@@ -2150,9 +2150,11 @@ public class MainActivity extends Activity {
                         ApiClient.request(MainActivity.this,"PATCH","/api/profile",body,true,new ApiClient.Callback(){
                             public void onSuccess(JSONObject result){
                                 currentUserName=name.getText().toString().trim();
-                                prefs.edit().putString("raviko_profile_name",currentUserName).apply();
-                                info("Your profile information has been updated.");
-                                showHome();
+                                currentUserAvatarUrl=avatar.getText().toString().trim();
+                                prefs.edit().putString("raviko_profile_name",currentUserName)
+                                    .putString("raviko_profile_avatar",currentUserAvatarUrl).apply();
+                                info("Your profile information and selected profile photo have been updated.");
+                                showProfile();
                             }
                             public void onError(String error){ info("Could not update profile: "+error); }
                         });
