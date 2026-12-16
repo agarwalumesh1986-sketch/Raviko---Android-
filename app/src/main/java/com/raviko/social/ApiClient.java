@@ -178,12 +178,30 @@ public final class ApiClient {
                     else if (lower.endsWith(".webp")) mime = "image/webp";
                     else if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) mime = "image/jpeg";
                 }
-                try (android.database.Cursor cursor = context.getContentResolver().query(uri,
-                        new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
-                    if (cursor != null && cursor.moveToFirst()) {
-                        int index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
-                        if (index >= 0 && cursor.getString(index) != null) name = cursor.getString(index);
+                // RAVIKO copies gallery selections to a private file:// URI before upload.
+                // ContentResolver.query(file://...) is not supported by every Android provider
+                // and can abort the upload before any bytes reach the server. Query only content://.
+                if ("content".equalsIgnoreCase(uri.getScheme())) {
+                    try (android.database.Cursor cursor = context.getContentResolver().query(uri,
+                            new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+                        if (cursor != null && cursor.moveToFirst()) {
+                            int index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                            if (index >= 0 && cursor.getString(index) != null) name = cursor.getString(index);
+                        }
                     }
+                }
+                // Re-check MIME after the display name is resolved.
+                String lowerName = name.toLowerCase(java.util.Locale.ROOT);
+                if (mime == null || mime.isEmpty() || "application/octet-stream".equalsIgnoreCase(mime)) {
+                    if (lowerName.endsWith(".mp4") || lowerName.endsWith(".m4v")) mime = "video/mp4";
+                    else if (lowerName.endsWith(".mov")) mime = "video/quicktime";
+                    else if (lowerName.endsWith(".3gp") || lowerName.endsWith(".3gpp")) mime = "video/3gpp";
+                    else if (lowerName.endsWith(".webm")) mime = "video/webm";
+                    else if (lowerName.endsWith(".mkv")) mime = "video/x-matroska";
+                    else if (lowerName.endsWith(".avi")) mime = "video/x-msvideo";
+                    else if (lowerName.endsWith(".png")) mime = "image/png";
+                    else if (lowerName.endsWith(".webp")) mime = "image/webp";
+                    else if (lowerName.endsWith(".jpg") || lowerName.endsWith(".jpeg")) mime = "image/jpeg";
                 }
                 boolean image = (mime != null && mime.toLowerCase(java.util.Locale.ROOT).startsWith("image/"))
                         || name.toLowerCase(java.util.Locale.ROOT).matches(".*\\.(jpg|jpeg|png|webp|heic|heif|gif|bmp)$");
@@ -222,7 +240,7 @@ public final class ApiClient {
                 connection = (HttpURLConnection) url.openConnection();
                 connection.setRequestMethod("POST");
                 connection.setConnectTimeout(TIMEOUT_MS);
-                connection.setReadTimeout(120000);
+                connection.setReadTimeout(300000);
                 connection.setDoOutput(true);
                 connection.setRequestProperty("Authorization", "Bearer " + token);
                 connection.setRequestProperty("Accept", "application/json");
