@@ -160,6 +160,24 @@ public final class ApiClient {
             try {
                 String mime = context.getContentResolver().getType(uri);
                 String name = "upload";
+                // File URIs created by RAVIKO's safe import copy do not always expose
+                // a resolver MIME type. Recover it from the preserved file extension.
+                if ("file".equalsIgnoreCase(uri.getScheme())) {
+                    String path = uri.getLastPathSegment();
+                    if (path != null) name = path;
+                }
+                if (mime == null || mime.isEmpty() || "application/octet-stream".equalsIgnoreCase(mime)) {
+                    String lower = name.toLowerCase(java.util.Locale.ROOT);
+                    if (lower.endsWith(".mp4") || lower.endsWith(".m4v")) mime = "video/mp4";
+                    else if (lower.endsWith(".mov")) mime = "video/quicktime";
+                    else if (lower.endsWith(".3gp") || lower.endsWith(".3gpp")) mime = "video/3gpp";
+                    else if (lower.endsWith(".webm")) mime = "video/webm";
+                    else if (lower.endsWith(".mkv")) mime = "video/x-matroska";
+                    else if (lower.endsWith(".avi")) mime = "video/x-msvideo";
+                    else if (lower.endsWith(".png")) mime = "image/png";
+                    else if (lower.endsWith(".webp")) mime = "image/webp";
+                    else if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) mime = "image/jpeg";
+                }
                 try (android.database.Cursor cursor = context.getContentResolver().query(uri,
                         new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
                     if (cursor != null && cursor.moveToFirst()) {
