@@ -1766,6 +1766,7 @@ public class MainActivity extends Activity {
         addProfileAction(actions,"Find People & Follow","Connect with new people",()->searchPeople());
         addProfileAction(actions,"My Chats & Messages","Open private conversations",()->loadChats());
         addProfileAction(actions,"New Group Chat","Create your group",()->createGroupChatDialog());
+        addProfileAction(actions,"My Groups","View your group conversations and open a group chat",()->loadGroups());
         addProfileAction(actions,"Friend Requests","View Incoming Requests",()->loadFriendRequests());
         addProfileAction(actions,"Blocked Members","View or unblock blocked members",()->loadBlockedMembers());
         addProfileAction(actions,"Notifications","See updates about new activity",()->loadNotifications());
@@ -2273,6 +2274,43 @@ public class MainActivity extends Activity {
                 if(chatId>0) openChat(chatId,name); else info("Could not open chat.");
             }
             public void onError(String error){ info("Could not start chat: "+error); }
+        });
+    }
+
+
+    private void loadGroups() {
+        if(ApiClient.getToken(this).isEmpty()){ info("Please log in to view your groups."); return; }
+        ApiClient.request(this,"GET","/api/chats",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject result){
+                JSONArray rows=result.optJSONArray("items");
+                ArrayList<JSONObject> groups=new ArrayList<>();
+                ArrayList<String> names=new ArrayList<>();
+                if(rows!=null) for(int i=0;i<rows.length();i++){
+                    JSONObject chat=rows.optJSONObject(i);
+                    if(chat!=null && "group".equalsIgnoreCase(chat.optString("type",""))){
+                        groups.add(chat);
+                        String title=chat.optString("title","").trim();
+                        if(title.isEmpty()) title="RAVIKO Group #"+chat.optLong("id");
+                        String last=chat.optString("lastMessage","");
+                        names.add(title+(last.isEmpty()?"":"\n"+last));
+                    }
+                }
+                if(groups.isEmpty()){
+                    new AlertDialog.Builder(MainActivity.this).setTitle("My Groups")
+                        .setMessage("You are not a member of any group chat yet. Create a group and invite members to start one.")
+                        .setPositiveButton("Create Group",(d,w)->createGroupChatDialog())
+                        .setNegativeButton("Close",null).show();
+                    return;
+                }
+                new AlertDialog.Builder(MainActivity.this).setTitle("My Groups")
+                    .setItems(names.toArray(new String[0]),(d,index)->{
+                        JSONObject selected=groups.get(index);
+                        openChat(selected.optLong("id"),selected.optString("title","RAVIKO Group"));
+                    })
+                    .setPositiveButton("Create Group",(d,w)->createGroupChatDialog())
+                    .setNegativeButton("Close",null).show();
+            }
+            public void onError(String error){ info("Could not load groups: "+error); }
         });
     }
 
