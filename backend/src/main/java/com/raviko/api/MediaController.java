@@ -13,6 +13,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.*;
 import java.time.LocalDateTime;
 import java.util.Map;
@@ -41,31 +42,30 @@ public class MediaController {
   long uid=me(req);
   if(file==null||file.isEmpty()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Choose a file");
   if(file.getSize()>100L*1024*1024) throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE,"Maximum upload size is 100 MB");
-  byte[] payload=file.getBytes();
+  // Inspect only the container signature; avoid allocating a second full-size video byte array.
+  byte[] signature;
+  try(InputStream input=file.getInputStream()){ signature=input.readNBytes(12); }
   String type=file.getContentType()==null?"":file.getContentType().toLowerCase(java.util.Locale.ROOT).split(";")[0].trim();
   if("image/jpg".equals(type)) type="image/jpeg";
-  // Normalize common Android/gallery MIME aliases without changing the uploaded bytes.
   if("video/x-m4v".equals(type) || "video/m4v".equals(type)) type="video/mp4";
   if("video/x-quicktime".equals(type)) type="video/quicktime";
   if("video/x-webm".equals(type)) type="video/webm";
-  // Android document providers sometimes report application/octet-stream or a generic
-  // MIME even when the selected file is a standard image/video. Detect the container
-  // from its signature so valid uploads are not rejected with HTTP 415.
-  if(payload.length>=3 && (payload[0]&0xff)==0xff && (payload[1]&0xff)==0xd8 && (payload[2]&0xff)==0xff) type="image/jpeg";
-  else if(payload.length>=8 && (payload[0]&0xff)==0x89 && payload[1]=='P' && payload[2]=='N' && payload[3]=='G') type="image/png";
-  else if(payload.length>=12 && payload[0]=='R' && payload[1]=='I' && payload[2]=='F' && payload[3]=='F'
-      && payload[8]=='W' && payload[9]=='E' && payload[10]=='B' && payload[11]=='P') type="image/webp";
-  else if(payload.length>=12 && payload[4]=='f' && payload[5]=='t' && payload[6]=='y' && payload[7]=='p') {
-   String brand=new String(payload,8,4,java.nio.charset.StandardCharsets.US_ASCII).toLowerCase(java.util.Locale.ROOT);
+  // Detect common gallery MIME aliases from a short file signature.
+  if(signature.length>=3 && (signature[0]&0xff)==0xff && (signature[1]&0xff)==0xd8 && (signature[2]&0xff)==0xff) type="image/jpeg";
+  else if(signature.length>=8 && (signature[0]&0xff)==0x89 && signature[1]=='P' && signature[2]=='N' && signature[3]=='G') type="image/png";
+  else if(signature.length>=12 && signature[0]=='R' && signature[1]=='I' && signature[2]=='F' && signature[3]=='F'
+      && signature[8]=='W' && signature[9]=='E' && signature[10]=='B' && signature[11]=='P') type="image/webp";
+  else if(signature.length>=12 && signature[4]=='f' && signature[5]=='t' && signature[6]=='y' && signature[7]=='p') {
+   String brand=new String(signature,8,4,java.nio.charset.StandardCharsets.US_ASCII).toLowerCase(java.util.Locale.ROOT);
    if(brand.startsWith("3g")) type="video/3gpp";
    else if("qt  ".equals(brand)) type="video/quicktime";
    else type="video/mp4";
-  } else if(payload.length>=4 && (payload[0]&0xff)==0x1a && (payload[1]&0xff)==0x45
-      && (payload[2]&0xff)==0xdf && (payload[3]&0xff)==0xa3) {
+  } else if(signature.length>=4 && (signature[0]&0xff)==0x1a && (signature[1]&0xff)==0x45
+      && (signature[2]&0xff)==0xdf && (signature[3]&0xff)==0xa3) {
    String filename=file.getOriginalFilename()==null?"":file.getOriginalFilename().toLowerCase(java.util.Locale.ROOT);
    type=filename.endsWith(".mkv") || "video/x-matroska".equals(type) ? "video/x-matroska" : "video/webm";
-  } else if(payload.length>=12 && payload[0]=='R' && payload[1]=='I' && payload[2]=='F' && payload[3]=='F'
-      && payload[8]=='A' && payload[9]=='V' && payload[10]=='I') type="video/x-msvideo";
+  } else if(signature.length>=12 && signature[0]=='R' && signature[1]=='I' && signature[2]=='F' && signature[3]=='F'
+      && signature[8]=='A' && signature[9]=='V' && signature[10]=='I') type="video/x-msvideo";
   if(!ALLOWED.contains(type)) throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE,"Unsupported media type: "+type);
   String id=UUID.randomUUID().toString();
   String suffix=switch(type){case "image/jpeg"->".jpg";case "image/png"->".png";case "image/webp"->".webp";case "video/mp4"->".mp4";case "video/webm"->".webm";case "video/quicktime"->".mov";case "video/3gpp"->".3gp";case "video/x-matroska"->".mkv";case "video/x-msvideo"->".avi";default->throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE);};
@@ -77,7 +77,15 @@ public class MediaController {
   try {
    db.update("INSERT INTO media_assets(id,user_id,original_name,content_type,storage_name) VALUES(?,?,?,?,?)",id,uid,original,type,stored);
    // Store new media in PostgreSQL so uploads survive free web-service restarts.
-   db.update("INSERT INTO media_content(media_id,content) VALUES(?,?)",id,payload);
+   // Stream media into PostgreSQL rather than creating another in-memory copy of the whole video.
+   try(InputStream mediaStream=file.getInputStream()) {
+    db.update(connection -> {
+     var statement=connection.prepareStatement("INSERT INTO media_content(media_id,content) VALUES(?,?)");
+     statement.setString(1,id);
+     statement.setBinaryStream(2,mediaStream,file.getSize());
+     return statement;
+    });
+   }
   } catch(Exception ex) {
    db.update("DELETE FROM media_assets WHERE id=?",id);
    throw ex;
