@@ -1691,7 +1691,17 @@ public class MainActivity extends Activity {
             }
             if(selected==null) { info("The selected media could not be opened."); return; }
             String mime=requestCode==RECORD_VIDEO?"video/mp4":getContentResolver().getType(selected);
-            pendingType=(mime!=null&&mime.startsWith("video/"))?"video":"image";
+            String selectedName="";
+            try(android.database.Cursor cursor=getContentResolver().query(selected,
+                    new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)) {
+                if(cursor!=null && cursor.moveToFirst()) {
+                    int index=cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                    if(index>=0 && cursor.getString(index)!=null) selectedName=cursor.getString(index).toLowerCase(java.util.Locale.ROOT);
+                }
+            } catch(Exception ignored) { }
+            boolean selectedVideo=(mime!=null&&mime.toLowerCase(java.util.Locale.ROOT).startsWith("video/"))
+                    || selectedName.matches(".*\\.(mp4|m4v|mov|3gp|3gpp|webm|mkv|avi)$");
+            pendingType=selectedVideo?"video":"image";
             try {
                 pendingMedia=copyMediaIntoAppStorage(selected,mime);
                 info(pendingType.equals("video") ? "Video copied safely into RAVIKO. You can now publish it." : "Photo copied safely into RAVIKO. You can now publish it.");
