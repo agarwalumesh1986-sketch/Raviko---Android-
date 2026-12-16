@@ -1893,7 +1893,8 @@ public class MainActivity extends Activity {
         addProfileAction(actions,"Blocked Members","View or unblock blocked members",()->loadBlockedMembers());
         addProfileAction(actions,"Notifications","See updates about new activity",()->loadNotifications());
         addProfileAction(actions,"Creator Professional Dashboard","View followers, posts, and monetization status",()->creatorDashboard());
-        addProfileAction(actions,"RAVIKO Feature Center","Explore available tools and upcoming social modules",()->featureCenter());\n        addProfileAction(actions,"Advanced RAVIKO Features","Smart Feed, Communities, Badges and Translation",()->advancedFeatures());
+        addProfileAction(actions,"RAVIKO Feature Center","Explore available tools and upcoming social modules",()->featureCenter());
+        addProfileAction(actions,"Advanced RAVIKO Features","Smart Feed, Communities, Badges and Translation",()->advancedFeatures());
         addProfileAction(actions,"Server Settings","Configure and test your online connection",()->serverSettings());
         addProfileAction(actions,"Clear Demo Posts","Delete only local posts saved on this device",()->new AlertDialog.Builder(this)
             .setMessage("Do you want to delete all local demo posts?")
