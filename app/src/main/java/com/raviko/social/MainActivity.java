@@ -530,13 +530,13 @@ public class MainActivity extends Activity {
                                     android.widget.FrameLayout videoContainer=new android.widget.FrameLayout(MainActivity.this);
                                     videoContainer.setBackgroundColor(Color.BLACK);
                                     ImageView poster=new ImageView(MainActivity.this);
-                                    poster.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                                    poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
                                     Bitmap preview=extractVideoFrame(file);
                                     if(preview!=null) poster.setImageBitmap(preview);
                                     VideoView video=new VideoView(MainActivity.this);
                                     video.setVideoPath(file.getAbsolutePath());
                                     video.setBackgroundColor(Color.BLACK);
-                                    video.setOnPreparedListener(mp->{ mp.setLooping(false); sizeVideoToAspect(video,videoContainer,mp); });
+                                    video.setOnPreparedListener(mp->{ mp.setLooping(false); mp.setVideoScalingMode(android.media.MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING); sizeVideoToAspect(video,videoContainer,mp); });
                                     videoContainer.addView(video,new android.widget.FrameLayout.LayoutParams(-1,-1,android.view.Gravity.CENTER));
                                     videoContainer.addView(poster,new android.widget.FrameLayout.LayoutParams(-1,-1));
                                     TextView play=centeredLabel("▶",34,Color.WHITE,true);
@@ -814,7 +814,7 @@ public class MainActivity extends Activity {
             playerView.setUseController(true);
             playerView.setControllerAutoShow(true);
             playerView.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING);
-            playerView.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
+            playerView.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
             parent.addView(playerView, new android.widget.FrameLayout.LayoutParams(-1, -1));
 
             player = new ExoPlayer.Builder(this).build();
