@@ -236,7 +236,7 @@ public final class ApiClient {
                     while (bounds.outWidth / sample > 2560 || bounds.outHeight / sample > 2560) sample *= 2;
                     opts.inSampleSize = sample;
                     android.graphics.Bitmap bitmap;
-                    try (InputStream source = context.getContentResolver().openInputStream(uri)) {
+                    try (InputStream source = openMediaInputStream(context, uri)) {
                         if (source == null) throw new IllegalStateException("Could not read the selected photo.");
                         bitmap = android.graphics.BitmapFactory.decodeStream(source, null, opts);
                     }
@@ -250,7 +250,7 @@ public final class ApiClient {
                     uploadStream = new java.io.FileInputStream(normalizedImage);
                 } else {
                     if (mime == null || mime.isEmpty()) mime = "application/octet-stream";
-                    uploadStream = context.getContentResolver().openInputStream(uri);
+                    uploadStream = openMediaInputStream(context, uri);
                 }
                 URL url = new URL(base + "/api/media");
                 connection = (HttpURLConnection) url.openConnection();
