@@ -1983,6 +1983,134 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void openMarketplace() {
+        if(ApiClient.getToken(this).isEmpty()){info("Log in to use Marketplace.");return;}
+        new AlertDialog.Builder(this).setTitle("RAVIKO Marketplace")
+            .setItems(new String[]{"Browse items","Sell an item","My listings"},(d,which)->{
+                if(which==0) browseMarketplace();
+                else if(which==1) createMarketplaceListing();
+                else myMarketplaceListings();
+            }).setNegativeButton("Close",null).show();
+    }
+    private void browseMarketplace() {
+        ApiClient.request(this,"GET","/api/marketplace/listings",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject result){
+                JSONArray items=result.optJSONArray("items"); if(items==null||items.length()==0){info("No active listings yet. Be the first to sell.");return;}
+                ArrayList<JSONObject> rows=new ArrayList<>(); ArrayList<String> labels=new ArrayList<>();
+                for(int i=0;i<items.length();i++){JSONObject x=items.optJSONObject(i);if(x==null)continue;rows.add(x);
+                    labels.add(x.optString("title")+" · ₹"+String.format(java.util.Locale.US,"%.2f",x.optLong("priceMinor")/100.0)+" · "+x.optString("city")+" · "+x.optString("sellerName"));}
+                new AlertDialog.Builder(MainActivity.this).setTitle("Marketplace")
+                    .setItems(labels.toArray(new String[0]),(dialog,index)->sendMarketplaceInterest(rows.get(index)))
+                    .setPositiveButton("Refresh",(dialog,w)->browseMarketplace()).setNegativeButton("Close",null).show();
+            }
+            public void onError(String error){info("Marketplace could not load: "+error);}
+        });
+    }
+    private void sendMarketplaceInterest(JSONObject listing) {
+        EditText message=new EditText(this); message.setHint("Ask the seller a question (optional)");
+        new AlertDialog.Builder(this).setTitle("Contact seller").setView(message)
+            .setNegativeButton("Cancel",null).setPositiveButton("Send interest",(d,w)->{
+                JSONObject body=new JSONObject();try{body.put("message",message.getText().toString().trim());}catch(Exception ignored){}
+                ApiClient.request(this,"POST","/api/marketplace/listings/"+listing.optLong("id")+"/interest",body,true,new ApiClient.Callback(){
+                    public void onSuccess(JSONObject result){info("Your interest has been sent to the seller.");}
+                    public void onError(String error){info("Could not contact seller: "+error);}
+                });
+            }).show();
+    }
+    private void createMarketplaceListing() {
+        LinearLayout form=column(); EditText title=new EditText(this);title.setHint("Item title");
+        EditText desc=new EditText(this);desc.setHint("Description");desc.setMinLines(2);
+        EditText price=new EditText(this);price.setHint("Price in ₹");price.setInputType(8194);
+        EditText category=new EditText(this);category.setHint("Category (e.g. furniture)");
+        EditText city=new EditText(this);city.setHint("City");
+        form.addView(title);form.addView(desc);form.addView(price);form.addView(category);form.addView(city);
+        new AlertDialog.Builder(this).setTitle("Sell an item").setView(form).setNegativeButton("Cancel",null)
+            .setPositiveButton("Publish listing",(d,w)->{
+                try{
+                    String name=title.getText().toString().trim(); double rupees=Double.parseDouble(price.getText().toString().trim());
+                    if(name.isEmpty()||rupees<0){info("Enter an item title and a valid price.");return;}
+                    JSONObject body=new JSONObject();body.put("title",name);body.put("description",desc.getText().toString().trim());
+                    body.put("priceMinor",Math.round(rupees*100));body.put("category",category.getText().toString().trim());body.put("city",city.getText().toString().trim());
+                    ApiClient.request(this,"POST","/api/marketplace/listings",body,true,new ApiClient.Callback(){
+                        public void onSuccess(JSONObject result){info("Your item is now listed on RAVIKO Marketplace.");}
+                        public void onError(String error){info("Listing could not be published: "+error);}
+                    });
+                }catch(Exception ex){info("Enter a valid price, for example 1250.00");}
+            }).show();
+    }
+    private void myMarketplaceListings() {
+        ApiClient.request(this,"GET","/api/marketplace/mine",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject result){
+                JSONArray rows=result.optJSONArray("items");if(rows==null||rows.length()==0){info("You have not listed any items yet.");return;}
+                ArrayList<JSONObject> items=new ArrayList<>();ArrayList<String> labels=new ArrayList<>();
+                for(int i=0;i<rows.length();i++){JSONObject x=rows.optJSONObject(i);if(x!=null){items.add(x);labels.add(x.optString("title")+" · "+x.optString("status"));}}
+                new AlertDialog.Builder(MainActivity.this).setTitle("My Marketplace Listings")
+                    .setItems(labels.toArray(new String[0]),(dialog,index)->{
+                        JSONObject x=items.get(index);String next="sold".equals(x.optString("status"))?"active":"sold";
+                        JSONObject body=new JSONObject();try{body.put("status",next);}catch(Exception ignored){}
+                        ApiClient.request(MainActivity.this,"PATCH","/api/marketplace/listings/"+x.optLong("id")+"/status",body,true,new ApiClient.Callback(){
+                            public void onSuccess(JSONObject res){info("Listing status changed to "+next+".");myMarketplaceListings();}
+                            public void onError(String error){info("Could not update listing: "+error);}
+                        });
+                    }).setNegativeButton("Close",null).show();
+            }
+            public void onError(String error){info("Could not load your listings: "+error);}
+        });
+    }
+    private void openEvents() {
+        if(ApiClient.getToken(this).isEmpty()){info("Log in to use Events.");return;}
+        new AlertDialog.Builder(this).setTitle("RAVIKO Events")
+            .setItems(new String[]{"Discover upcoming events","Create an event","Past events"},(d,which)->{
+                if(which==1)createEvent();else listEvents(which==2?"past":"upcoming");
+            }).setNegativeButton("Close",null).show();
+    }
+    private void listEvents(String range) {
+        ApiClient.request(this,"GET","/api/events?range="+range,null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject result){
+                JSONArray rows=result.optJSONArray("items");if(rows==null||rows.length()==0){info("No events found.");return;}
+                ArrayList<JSONObject> items=new ArrayList<>();ArrayList<String> labels=new ArrayList<>();
+                for(int i=0;i<rows.length();i++){JSONObject x=rows.optJSONObject(i);if(x!=null){items.add(x);labels.add(x.optString("title")+" · "+x.optString("city")+" · "+x.optString("startsAt"));}}
+                new AlertDialog.Builder(MainActivity.this).setTitle("RAVIKO Events")
+                    .setItems(labels.toArray(new String[0]),(dialog,index)->{
+                        JSONObject event=items.get(index);String[] choices={"Going","Interested","Not going"};
+                        new AlertDialog.Builder(MainActivity.this).setTitle(event.optString("title"))
+                            .setMessage(event.optString("description")+"\n"+event.optString("venue")+" · "+event.optString("city"))
+                            .setItems(choices,(dd,choice)->{
+                                String response=choice==0?"going":choice==1?"interested":"not_going";
+                                JSONObject body=new JSONObject();try{body.put("response",response);}catch(Exception ignored){}
+                                ApiClient.request(MainActivity.this,"PUT","/api/events/"+event.optLong("id")+"/rsvp",body,true,new ApiClient.Callback(){
+                                    public void onSuccess(JSONObject res){info("Your event response is saved: "+response);}
+                                    public void onError(String error){info("Could not RSVP: "+error);}
+                                });
+                            }).setNegativeButton("Close",null).show();
+                    }).setNegativeButton("Close",null).show();
+            }
+            public void onError(String error){info("Events could not load: "+error);}
+        });
+    }
+    private void createEvent() {
+        LinearLayout form=column();EditText title=new EditText(this);title.setHint("Event title");
+        EditText desc=new EditText(this);desc.setHint("Description");
+        EditText venue=new EditText(this);venue.setHint("Venue");
+        EditText city=new EditText(this);city.setHint("City");
+        EditText starts=new EditText(this);starts.setHint("Start: YYYY-MM-DDTHH:MM:SS");
+        EditText ends=new EditText(this);ends.setHint("End (optional): YYYY-MM-DDTHH:MM:SS");
+        form.addView(title);form.addView(desc);form.addView(venue);form.addView(city);form.addView(starts);form.addView(ends);
+        new AlertDialog.Builder(this).setTitle("Create an Event").setView(form).setNegativeButton("Cancel",null)
+            .setPositiveButton("Publish Event",(d,w)->{
+                JSONObject body=new JSONObject();try{
+                    body.put("title",title.getText().toString().trim());body.put("description",desc.getText().toString().trim());
+                    body.put("venue",venue.getText().toString().trim());body.put("city",city.getText().toString().trim());
+                    body.put("startsAt",starts.getText().toString().trim());body.put("endsAt",ends.getText().toString().trim());
+                    body.put("visibility","public");
+                }catch(Exception ignored){}
+                ApiClient.request(this,"POST","/api/events",body,true,new ApiClient.Callback(){
+                    public void onSuccess(JSONObject result){info("Your event has been published on RAVIKO.");}
+                    public void onError(String error){info("Event could not be published: "+error);}
+                });
+            }).show();
+    }
+
     private void featureCenter() {
         LinearLayout panel=column(); panel.setPadding(dp(14),dp(12),dp(14),dp(12));
         LinearLayout hero=column(); hero.setPadding(dp(16),dp(15),dp(16),dp(15));
@@ -1997,11 +2125,13 @@ public class MainActivity extends Activity {
         addProfileAction(panel,"Notifications & Activity","Review updates and mark notifications as read",()->loadNotifications());
         addProfileAction(panel,"Creator Studio","View creator metrics and monetization eligibility",()->creatorDashboard());
         addProfileAction(panel,"Smart Feed & Interests","Personalized discovery, interests, badges and translation",()->advancedFeatures());
+        addProfileAction(panel,"Marketplace","Browse listings, post an item and receive buyer interest",()->openMarketplace());
+        addProfileAction(panel,"Events","Discover events, create meetups and RSVP",()->openEvents());
         panel.addView(label("In development",17,Color.rgb(25,48,76),true));
         String[][] planned={
             {"Stories","Photo and video stories with audience controls"},
-            {"Marketplace","Product listings, seller pages, search and buyer-seller contact"},
-            {"Events","Create events, invite people and manage attendance"},
+            {"Live Video","Live broadcasts, moderation and live chat"},
+            {"Voice & Video Calls","One-to-one and group calling"},
             {"Live Video","Live broadcasts, moderation and live chat"},
             {"Voice & Video Calls","One-to-one and group calling"},
             {"Groups","Dedicated groups with member roles and group feeds"},
