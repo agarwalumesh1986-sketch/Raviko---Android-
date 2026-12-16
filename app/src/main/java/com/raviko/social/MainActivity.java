@@ -1063,7 +1063,22 @@ public class MainActivity extends Activity {
                     inlinePlayerView.setPlayer(inlinePlayer);
                     inlinePlayer.setMediaItem(MediaItem.fromUri(mediaUri));
                     inlinePlayer.setRepeatMode(Player.REPEAT_MODE_ONE);
-                    inlinePlayer.setVolume(1f);
+                    inlinePlayer.setVolume(0f);
+                    inlinePlayer.addListener(new Player.Listener(){
+                        @Override public void onVideoSizeChanged(androidx.media3.common.VideoSize size){
+                            if(size.width<=0||size.height<=0) return;
+                            videoFrame.post(()->{
+                                int available=videoFrame.getWidth();
+                                if(available<=0) return;
+                                float ratio=(size.width*size.pixelWidthHeightRatio)/(float)size.height;
+                                if(ratio<=0f) return;
+                                int desired=Math.max(dp(220),Math.min((int)(getResources().getDisplayMetrics().heightPixels*0.72f),
+                                        Math.round(available/ratio)));
+                                android.view.ViewGroup.LayoutParams params=videoFrame.getLayoutParams();
+                                if(params!=null&&params.height!=desired){params.height=desired;videoFrame.setLayoutParams(params);}
+                            });
+                        }
+                    });
                     inlinePlayer.prepare();
                     TextView soundToggle=centeredLabel("🔇",14,Color.WHITE,true);
                     soundToggle.setBackground(panelShape(0x99000000,18));
