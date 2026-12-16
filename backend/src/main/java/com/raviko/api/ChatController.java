@@ -71,4 +71,54 @@ public class ChatController {
   db.update("INSERT INTO notifications(user_id,actor_id,type,reference_id,message) SELECT user_id,?,'message',?,'आपको नया संदेश मिला है' FROM conversation_members WHERE conversation_id=? AND user_id<>?",uid,id,chatId,uid);
   return Map.of("id",id,"chatId",chatId,"senderId",uid,"body",req.body().trim());
  }
+ public record GroupTitleRequest(@NotBlank @Size(max=120) String title){}
+ public record AddMembersRequest(@NotEmpty List<Long> memberIds){}
+ private void groupCreator(long chat,long uid){
+  var rows=db.query("SELECT created_by,type FROM conversations WHERE id=?",(rs,n)->Map.of("creator",rs.getLong(1),"type",rs.getString(2)),chat);
+  if(rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Chat not found");
+  if(!"group".equals(rows.get(0).get("type"))) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"This is not a group chat");
+  if(((Number)rows.get(0).get("creator")).longValue()!=uid) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Only the group creator can manage members");
+ }
+ @GetMapping("/{chatId}/members")
+ public List<Map<String,Object>> members(@PathVariable long chatId,HttpServletRequest http){
+  long uid=me(http); member(chatId,uid);
+  return db.queryForList("SELECT u.id,u.name,cm.joined_at AS joinedAt FROM conversation_members cm JOIN users u ON u.id=cm.user_id WHERE cm.conversation_id=? ORDER BY cm.joined_at",chatId);
+ }
+ @PatchMapping("/{chatId}/title")
+ public Map<String,Object> renameGroup(@PathVariable long chatId,@Valid @RequestBody GroupTitleRequest req,HttpServletRequest http){
+  long uid=me(http); groupCreator(chatId,uid);
+  db.update("UPDATE conversations SET title=? WHERE id=?",req.title().trim(),chatId);
+  return Map.of("id",chatId,"title",req.title().trim());
+ }
+ @PostMapping("/{chatId}/members")
+ @ResponseStatus(HttpStatus.CREATED)
+ public Map<String,Object> addMembers(@PathVariable long chatId,@Valid @RequestBody AddMembersRequest req,HttpServletRequest http){
+  long uid=me(http); groupCreator(chatId,uid);
+  LinkedHashSet<Long> ids=new LinkedHashSet<>(req.memberIds());
+  if(ids.isEmpty()||ids.size()>50) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Choose 1 to 50 members");
+  Integer current=db.queryForObject("SELECT COUNT(*) FROM conversation_members WHERE conversation_id=?",Integer.class,chatId);
+  if(current==null||current+ids.size()>50) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"A group can have at most 50 members");
+  for(long id:ids){
+   Integer exists=db.queryForObject("SELECT COUNT(*) FROM users WHERE id=?",Integer.class,id);
+   if(exists==null||exists==0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Unknown member");
+   Integer blocked=db.queryForObject("SELECT COUNT(*) FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)",Integer.class,uid,id,id,uid);
+   if(blocked!=null&&blocked>0) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"A member is blocked");
+   Integer already=db.queryForObject("SELECT COUNT(*) FROM conversation_members WHERE conversation_id=? AND user_id=?",Integer.class,chatId,id);
+   if(already==null||already==0) db.update("INSERT INTO conversation_members(conversation_id,user_id) VALUES(?,?)",chatId,id);
+  }
+  return Map.of("chatId",chatId,"added",ids.size());
+ }
+ @DeleteMapping("/{chatId}/members/{userId}")
+ public Map<String,Object> removeMember(@PathVariable long chatId,@PathVariable long userId,HttpServletRequest http){
+  long uid=me(http); member(chatId,uid);
+  if(uid!=userId) groupCreator(chatId,uid);
+  else {
+   Integer isGroup=db.queryForObject("SELECT COUNT(*) FROM conversations WHERE id=? AND type='group'",Integer.class,chatId);
+   if(isGroup==null||isGroup==0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Direct chats cannot be left this way");
+  }
+  int n=db.update("DELETE FROM conversation_members WHERE conversation_id=? AND user_id=?",chatId,userId);
+  if(n==0) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Member not found");
+  return Map.of("chatId",chatId,"userId",userId,"removed",true);
+ }
+
 }
