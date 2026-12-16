@@ -24,7 +24,7 @@ class GroupChatManagementTest {
   return new Account(json.getString("token"),json.getJSONObject("user").getLong("id"));
  }
  @Test void creatorCanRenameAddListAndRemoveGroupMembers() throws Exception {
-  Account owner=register("group-owner"),one=register("group-one"),two=register("group-two");
+  Account owner=register("group-owner"),one=register("group-one"),two=register("group-two"),three=register("group-three");
   String created=mvc.perform(post("/api/chats").header("Authorization","Bearer "+owner.token())
     .contentType(MediaType.APPLICATION_JSON).content("{\"memberIds\":["+one.id()+"],\"title\":\"Study group\"}"))
     .andExpect(status().isCreated()).andExpect(jsonPath("$.type").value("group"))
@@ -37,7 +37,7 @@ class GroupChatManagementTest {
     .contentType(MediaType.APPLICATION_JSON).content("{\"memberIds\":["+two.id()+"]}"))
     .andExpect(status().isCreated()).andExpect(jsonPath("$.added").value(1));
   mvc.perform(get("/api/chats/"+chatId+"/members").header("Authorization","Bearer "+one.token()))
-    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(3));
+    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(4));
   mvc.perform(delete("/api/chats/"+chatId+"/members/"+one.id()).header("Authorization","Bearer "+owner.token()))
     .andExpect(status().isOk()).andExpect(jsonPath("$.removed").value(true));
   mvc.perform(post("/api/chats/"+chatId+"/leave").header("Authorization","Bearer "+two.token()))
