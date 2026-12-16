@@ -76,7 +76,9 @@ public class MediaController {
   long owner=(Long)asset[3];
   if(owner!=uid) {
    Integer allowed=db.queryForObject("SELECT COUNT(*) FROM post_media pm JOIN posts p ON p.id=pm.post_id LEFT JOIN profile_settings ps ON ps.user_id=p.user_id WHERE pm.media_id=? AND (COALESCE(ps.visibility,'public')='public' OR (COALESCE(ps.visibility,'public')='followers' AND EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=? AND f.followed_id=p.user_id))) AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=? AND b.blocked_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_id=?))",Integer.class,id,uid,uid,uid);
-   if(allowed==null || allowed==0) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Media not found");
+   Integer profilePhotoAllowed=db.queryForObject("SELECT COUNT(*) FROM user_profiles up LEFT JOIN profile_settings ps ON ps.user_id=up.user_id WHERE up.avatar_url=? AND (COALESCE(ps.visibility,'public')='public' OR (COALESCE(ps.visibility,'public')='followers' AND EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=? AND f.followed_id=up.user_id))) AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=? AND b.blocked_id=up.user_id) OR (b.blocker_id=up.user_id AND b.blocked_id=?))",Integer.class,"/api/media/"+id,uid,uid,uid);
+   if((allowed==null || allowed==0) && (profilePhotoAllowed==null || profilePhotoAllowed==0))
+    throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Media not found");
   }
   Path file=storage.resolve((String)asset[0]).normalize();
   if(!file.getParent().equals(storage)||!Files.isRegularFile(file)) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Media not found");
