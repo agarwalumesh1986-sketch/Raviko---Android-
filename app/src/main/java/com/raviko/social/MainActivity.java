@@ -786,7 +786,26 @@ public class MainActivity extends Activity {
         if(source==null) throw new IOException("No media selected");
         File folder=new File(getFilesDir(),"raviko_media");
         if(!folder.exists()&&!folder.mkdirs()) throw new IOException("Cannot create media folder");
-        String extension=type!=null&&type.startsWith("video/")?".mp4":".jpg";
+        String sourceName="";
+        try(android.database.Cursor cursor=getContentResolver().query(source,
+                new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)) {
+            if(cursor!=null && cursor.moveToFirst()) {
+                int index=cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                if(index>=0 && cursor.getString(index)!=null) sourceName=cursor.getString(index).toLowerCase(java.util.Locale.ROOT);
+            }
+        } catch(Exception ignored) { }
+        String mime=type==null?"":type.toLowerCase(java.util.Locale.ROOT);
+        boolean video=mime.startsWith("video/") || sourceName.matches(".*\\.(mp4|m4v|mov|3gp|3gpp|webm|mkv|avi)$");
+        String extension=".jpg";
+        if(video) {
+            if(sourceName.endsWith(".mov")) extension=".mov";
+            else if(sourceName.endsWith(".3gp")||sourceName.endsWith(".3gpp")) extension=".3gp";
+            else if(sourceName.endsWith(".webm")) extension=".webm";
+            else if(sourceName.endsWith(".mkv")) extension=".mkv";
+            else if(sourceName.endsWith(".avi")) extension=".avi";
+            else extension=".mp4";
+        } else if(sourceName.endsWith(".png")) extension=".png";
+        else if(sourceName.endsWith(".webp")) extension=".webp";
         File target=new File(folder,"media_"+System.currentTimeMillis()+extension);
         try(InputStream in=getContentResolver().openInputStream(source);
             OutputStream out=new FileOutputStream(target)) {
