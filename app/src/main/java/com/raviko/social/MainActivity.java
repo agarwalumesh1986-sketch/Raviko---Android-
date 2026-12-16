@@ -2171,7 +2171,11 @@ public class MainActivity extends Activity {
                         try{
                             body.put("name",name.getText().toString().trim());
                             body.put("bio",bio.getText().toString().trim());
-                            body.put("avatarUrl",avatar.getText().toString().trim());
+                            String chosenAvatar = avatar.getText().toString().trim();
+                            // An empty Edit Profile field must not erase a photo uploaded
+                            // through the dedicated photo picker.
+                            if (chosenAvatar.isEmpty()) chosenAvatar = p.optString("avatarUrl", currentUserAvatarUrl);
+                            body.put("avatarUrl",chosenAvatar);
                             body.put("coverUrl",cover.getText().toString().trim());
                             body.put("visibility",visibility.getSelectedItemPosition()==2?"private":(visibility.getSelectedItemPosition()==1?"followers":"public"));
                         } catch(Exception ignored){}
@@ -2179,6 +2183,7 @@ public class MainActivity extends Activity {
                             public void onSuccess(JSONObject result){
                                 currentUserName=name.getText().toString().trim();
                                 currentUserAvatarUrl=avatar.getText().toString().trim();
+                                if (currentUserAvatarUrl.isEmpty()) currentUserAvatarUrl=p.optString("avatarUrl", currentUserAvatarUrl);
                                 prefs.edit().putString("raviko_profile_name",currentUserName)
                                     .putString("raviko_profile_avatar",currentUserAvatarUrl).apply();
                                 info("Your profile information and selected profile photo have been updated.");
