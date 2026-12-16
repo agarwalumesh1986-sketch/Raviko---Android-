@@ -26,7 +26,7 @@ class GroupChatManagementTest {
  @Test void creatorCanRenameAddListAndRemoveGroupMembers() throws Exception {
   Account owner=register("group-owner"),one=register("group-one"),two=register("group-two"),three=register("group-three");
   String created=mvc.perform(post("/api/chats").header("Authorization","Bearer "+owner.token())
-    .contentType(MediaType.APPLICATION_JSON).content("{\"memberIds\":["+one.id()+"],\"title\":\"Study group\"}"))
+    .contentType(MediaType.APPLICATION_JSON).content("{\"memberIds\":["+one.id()+","+two.id()+"],\"title\":\"Study group\"}"))
     .andExpect(status().isCreated()).andExpect(jsonPath("$.type").value("group"))
     .andReturn().getResponse().getContentAsString();
   String chatId=new JSONObject(created).getLong("id")+"";
@@ -34,7 +34,7 @@ class GroupChatManagementTest {
     .contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"Agra Friends\"}"))
     .andExpect(status().isOk()).andExpect(jsonPath("$.title").value("Agra Friends"));
   mvc.perform(post("/api/chats/"+chatId+"/members").header("Authorization","Bearer "+owner.token())
-    .contentType(MediaType.APPLICATION_JSON).content("{\"memberIds\":["+two.id()+"]}"))
+    .contentType(MediaType.APPLICATION_JSON).content("{\"memberIds\":["+three.id()+"]}"))
     .andExpect(status().isCreated()).andExpect(jsonPath("$.added").value(1));
   mvc.perform(get("/api/chats/"+chatId+"/members").header("Authorization","Bearer "+one.token()))
     .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(4));
