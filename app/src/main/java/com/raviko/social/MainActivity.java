@@ -276,7 +276,7 @@ public class MainActivity extends Activity {
         search.setOnClickListener(v->searchPeople());
         TextView inbox=centeredLabel("✉",20,Color.WHITE,true);
         inbox.setBackground(panelShape(0x22FFFFFF,22));
-        inbox.setOnClickListener(v->showProfile());
+        inbox.setOnClickListener(v->loadChats());
         for(TextView control:new TextView[]{create,search,inbox}){
             LinearLayout.LayoutParams controlParams=new LinearLayout.LayoutParams(dp(42),dp(42));
             controlParams.setMargins(dp(5),0,0,0);
@@ -383,7 +383,7 @@ public class MainActivity extends Activity {
             chip.setOnClickListener(v->{
                 if(action==0) showVideos();
                 else if(action==1) searchPeople();
-                else if(action==2) showProfile();
+                else if(action==2) loadCommunities();
                 else composePost();
             });
         }
@@ -416,7 +416,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams storyGap=new LinearLayout.LayoutParams(dp(112),dp(170));
         storyGap.setMargins(0,0,dp(8),0);
         ownStory.setLayoutParams(storyGap);
-        ownStory.setOnClickListener(v->info("Story publishing is coming soon. You can create a post now."));
+        ownStory.setOnClickListener(v->featureCenter());
         LinearLayout emptyStory=column();
         emptyStory.setGravity(android.view.Gravity.CENTER);
         emptyStory.setBackground(panelShape(Color.rgb(239,242,246),14));
@@ -1889,7 +1889,7 @@ public class MainActivity extends Activity {
         addProfileAction(actions,"Blocked Members","View or unblock blocked members",()->loadBlockedMembers());
         addProfileAction(actions,"Notifications","See updates about new activity",()->loadNotifications());
         addProfileAction(actions,"Creator Professional Dashboard","View followers, posts, and monetization status",()->creatorDashboard());
-        addProfileAction(actions,"Advanced RAVIKO Features","Smart Feed, Communities, Badges and Translation",()->advancedFeatures());
+        addProfileAction(actions,"RAVIKO Feature Center","Explore available tools and upcoming social modules",()->featureCenter());\n        addProfileAction(actions,"Advanced RAVIKO Features","Smart Feed, Communities, Badges and Translation",()->advancedFeatures());
         addProfileAction(actions,"Server Settings","Configure and test your online connection",()->serverSettings());
         addProfileAction(actions,"Clear Demo Posts","Delete only local posts saved on this device",()->new AlertDialog.Builder(this)
             .setMessage("Do you want to delete all local demo posts?")
@@ -1900,6 +1900,43 @@ public class MainActivity extends Activity {
         addNav();
     }
 
+    private void featureCenter() {
+        LinearLayout panel=column(); panel.setPadding(dp(14),dp(12),dp(14),dp(12));
+        LinearLayout hero=column(); hero.setPadding(dp(16),dp(15),dp(16),dp(15));
+        hero.setBackground(panelShape(Color.rgb(18,54,70),18));
+        hero.addView(label("RAVIKO Social Hub",20,Color.WHITE,true));
+        hero.addView(label("A growing social network with its own identity. Choose a live feature or explore what is being built.",13,Color.rgb(220,241,238),false));
+        panel.addView(hero);
+        panel.addView(label("Available now",17,Color.rgb(25,48,76),true));
+        addProfileAction(panel,"People & Connections","Search members, follow people and manage friend requests",()->searchPeople());
+        addProfileAction(panel,"Private & Group Chats","Open conversations and create group chats",()->loadChats());
+        addProfileAction(panel,"Communities","Join communities and take part in discussions",()->loadCommunities());
+        addProfileAction(panel,"Notifications & Activity","Review updates and mark notifications as read",()->loadNotifications());
+        addProfileAction(panel,"Creator Studio","View creator metrics and monetization eligibility",()->creatorDashboard());
+        addProfileAction(panel,"Smart Feed & Interests","Personalized discovery, interests, badges and translation",()->advancedFeatures());
+        panel.addView(label("In development",17,Color.rgb(25,48,76),true));
+        String[][] planned={
+            {"Stories","Photo and video stories with audience controls"},
+            {"Marketplace","Product listings, seller pages, search and buyer-seller contact"},
+            {"Events","Create events, invite people and manage attendance"},
+            {"Live Video","Live broadcasts, moderation and live chat"},
+            {"Voice & Video Calls","One-to-one and group calling"},
+            {"Groups","Dedicated groups with member roles and group feeds"},
+            {"Saved Items","Save posts, videos and marketplace listings"},
+            {"Privacy & Safety Center","Audience settings, content reports and account controls"}
+        };
+        for(String[] item:planned){
+            LinearLayout card=column(); card.setPadding(dp(13),dp(10),dp(13),dp(10));
+            card.setBackground(panelShape(Color.rgb(246,248,250),14));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.topMargin=dp(6);
+            card.addView(label(item[0],15,Color.rgb(38,51,67),true));
+            card.addView(label(item[1],12,Color.rgb(104,116,130),false));
+            TextView status=label("Planned · not active yet",11,Color.rgb(139,91,35),true); status.setPadding(0,dp(4),0,0);
+            card.addView(status); panel.addView(card,lp);
+        }
+        ScrollView scroll=new ScrollView(this); scroll.addView(panel);
+        new AlertDialog.Builder(this).setTitle("RAVIKO Feature Center").setView(scroll).setPositiveButton("Close",null).show();
+    }
     private void advancedFeatures() {
         if(ApiClient.getToken(this).isEmpty()){info("Log in to use advanced RAVIKO features.");return;}
         new AlertDialog.Builder(this).setTitle("RAVIKO Advanced Features")
