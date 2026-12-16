@@ -1774,11 +1774,52 @@ public class MainActivity extends Activity {
         LinearLayout content=column(); content.setPadding(14,14,14,14);
         LinearLayout hero=column(); hero.setPadding(18,18,18,18);
         hero.setBackground(panelShape(Color.rgb(20,55,98),22));
-        TextView avatar=label("R",30,Color.rgb(20,55,98),true);
-        avatar.setGravity(android.view.Gravity.CENTER);
-        avatar.setBackground(panelShape(Color.WHITE,40));
-        LinearLayout.LayoutParams avatarSize=new LinearLayout.LayoutParams(76,76);
-        avatarSize.bottomMargin=10; hero.addView(avatar,avatarSize);
+        android.widget.FrameLayout avatarFrame=new android.widget.FrameLayout(this);
+        avatarFrame.setBackground(panelShape(Color.WHITE,40));
+        avatarFrame.setClipToOutline(true);
+        TextView avatarInitial=label(
+                currentUserName==null || currentUserName.trim().isEmpty() ? "R" :
+                        currentUserName.trim().substring(0,1).toUpperCase(),
+                30,Color.rgb(20,55,98),true);
+        avatarInitial.setGravity(android.view.Gravity.CENTER);
+        avatarFrame.addView(avatarInitial,new android.widget.FrameLayout.LayoutParams(-1,-1));
+        ImageView avatarPhoto=new ImageView(this);
+        avatarPhoto.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        avatarFrame.addView(avatarPhoto,new android.widget.FrameLayout.LayoutParams(-1,-1));
+        if(currentUserAvatarUrl!=null && !currentUserAvatarUrl.trim().isEmpty()) {
+            loadRemoteImage(avatarPhoto,currentUserAvatarUrl);
+            avatarInitial.setVisibility(View.GONE);
+        }
+        LinearLayout.LayoutParams avatarSize=new LinearLayout.LayoutParams(dp(76),dp(76));
+        avatarSize.bottomMargin=10;
+        avatarSize.gravity=android.view.Gravity.CENTER_HORIZONTAL;
+        hero.addView(avatarFrame,avatarSize);
+        // Fetch the signed-in user's saved profile photo so the circle reflects the server profile,
+        // not merely the local post image selected in the feed.
+        if(!ApiClient.getToken(this).isEmpty()) {
+            ApiClient.request(this,"GET","/api/profile",null,true,new ApiClient.Callback(){
+                public void onSuccess(JSONObject profile) {
+                    String name=profile.optString("name","RAVIKO Member").trim();
+                    String url=profile.optString("avatarUrl","").trim();
+                    if(name.isEmpty()) name="RAVIKO Member";
+                    currentUserName=name;
+                    currentUserAvatarUrl=url;
+                    prefs.edit().putString("raviko_profile_name",name)
+                        .putString("raviko_profile_avatar",url).apply();
+                    avatarInitial.setText(name.substring(0,1).toUpperCase());
+                    if(!url.isEmpty()) {
+                        avatarInitial.setVisibility(View.GONE);
+                        loadRemoteImage(avatarPhoto,url);
+                    } else {
+                        avatarPhoto.setImageDrawable(null);
+                        avatarInitial.setVisibility(View.VISIBLE);
+                    }
+                }
+                public void onError(String error) {
+                    android.util.Log.w("RAVIKO","Could not load profile avatar: "+error);
+                }
+            });
+        }
         hero.addView(label("Your RAVIKO Space",20,Color.WHITE,true));
         hero.addView(label("Build your identity, connect with people, and grow your community.",13,Color.rgb(224,235,248),false));
         content.addView(hero);
