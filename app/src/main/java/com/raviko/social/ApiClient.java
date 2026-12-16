@@ -24,6 +24,8 @@ import java.util.concurrent.Executors;
 public final class ApiClient {
     private static final String PREFS = "raviko_api";
     private static final String BASE_URL = "base_url";
+    // Previously deployed RAVIKO Render API; users can still override it in Server Settings.
+    private static final String DEFAULT_BASE_URL = "https://raviko-api.onrender.com";
     private static final String TOKEN = "session_token";
     private static final int TIMEOUT_MS = 15000;
 
@@ -72,7 +74,7 @@ public final class ApiClient {
 
     public static String getBaseUrl(Context context) {
         return context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .getString(BASE_URL, "");
+                .getString(BASE_URL, DEFAULT_BASE_URL);
     }
 
     public static void saveToken(Context context, String token) {
