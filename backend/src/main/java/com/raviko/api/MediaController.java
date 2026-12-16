@@ -40,14 +40,24 @@ public class MediaController {
   long uid=me(req);
   if(file==null||file.isEmpty()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Choose a file");
   if(file.getSize()>25L*1024*1024) throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE,"Maximum upload size is 25 MB");
-  String type=file.getContentType()==null?"":file.getContentType().toLowerCase();
-  if(!ALLOWED.contains(type)) throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE,"Only JPG, PNG, WEBP, MP4, WEBM and MOV files are accepted");
+  byte[] payload=file.getBytes();
+  String type=file.getContentType()==null?"":file.getContentType().toLowerCase(java.util.Locale.ROOT).split(";")[0].trim();
+  if("image/jpg".equals(type)) type="image/jpeg";
+  // Some Android content providers label real JPEG/PNG/WEBP photos as octet-stream.
+  // Verify their file signatures before accepting and store them with the detected MIME.
+  if(!ALLOWED.contains(type)) {
+   if(payload.length>=3 && (payload[0]&0xff)==0xff && (payload[1]&0xff)==0xd8 && (payload[2]&0xff)==0xff) type="image/jpeg";
+   else if(payload.length>=8 && (payload[0]&0xff)==0x89 && payload[1]=='P' && payload[2]=='N' && payload[3]=='G') type="image/png";
+   else if(payload.length>=12 && payload[0]=='R' && payload[1]=='I' && payload[2]=='F' && payload[3]=='F'
+       && payload[8]=='W' && payload[9]=='E' && payload[10]=='B' && payload[11]=='P') type="image/webp";
+  }
+  if(!ALLOWED.contains(type)) throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE,"Unsupported media type: "+type);
   String id=UUID.randomUUID().toString();
   String suffix=switch(type){case "image/jpeg"->".jpg";case "image/png"->".png";case "image/webp"->".webp";case "video/mp4"->".mp4";case "video/webm"->".webm";case "video/quicktime"->".mov";default->throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE);};
   String stored=id+suffix;
   Path target=storage.resolve(stored).normalize();
   if(!target.getParent().equals(storage)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-  try(var in=file.getInputStream()){Files.copy(in,target,StandardCopyOption.REPLACE_EXISTING);}
+  Files.write(target,payload,StandardOpenOption.CREATE,StandardOpenOption.TRUNCATE_EXISTING);
   String original=StringUtils.cleanPath(file.getOriginalFilename()==null?"upload":file.getOriginalFilename());
   if(original.length()>255) original=original.substring(original.length()-255);
   try {
