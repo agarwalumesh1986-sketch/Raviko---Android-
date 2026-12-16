@@ -45,6 +45,7 @@ public class MainActivity extends Activity {
     private String pendingType = "";
     private static final int PICK_MEDIA = 701;
     private boolean pickingProfilePhoto = false;
+    private boolean creatingStory = false;
     private static final int RECORD_VIDEO = 702;
     private SharedPreferences prefs;
     private String currentUserName = "RAVIKO Member";
@@ -416,14 +417,16 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams storyGap=new LinearLayout.LayoutParams(dp(112),dp(170));
         storyGap.setMargins(0,0,dp(8),0);
         ownStory.setLayoutParams(storyGap);
-        ownStory.setOnClickListener(v->featureCenter());
+        ownStory.setOnClickListener(v->createStory());
         LinearLayout emptyStory=column();
         emptyStory.setGravity(android.view.Gravity.CENTER);
         emptyStory.setBackground(panelShape(Color.rgb(239,242,246),14));
-        emptyStory.addView(centeredLabel("Stories from friends",12,Color.rgb(105,113,125),true));
+        emptyStory.addView(centeredLabel("View Stories",13,Color.rgb(35,75,115),true));
+        emptyStory.addView(centeredLabel("From people you follow",10,Color.GRAY,false));
         LinearLayout.LayoutParams es=new LinearLayout.LayoutParams(dp(145),dp(170));
         es.setMargins(0,0,dp(8),0);
         storyRow.addView(emptyStory,es);
+        emptyStory.setOnClickListener(v->loadStories());
         storyScroll.addView(storyRow);
         storySection.addView(storyScroll);
         content.addView(storySection);
@@ -1724,6 +1727,7 @@ public class MainActivity extends Activity {
                 pendingMedia=null;
                 info("Could not import media: "+ex.getMessage());
             }
+            if(creatingStory && pendingMedia!=null) { creatingStory=false; publishStoryDialog(); }
         }
     }
     private void savePosts() {
@@ -1898,6 +1902,84 @@ public class MainActivity extends Activity {
         scroll.addView(content);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         addNav();
+    }
+
+    private void createStory() {
+        if(ApiClient.getToken(this).isEmpty()){ info("Log in to publish a story."); return; }
+        new AlertDialog.Builder(this).setTitle("Create a RAVIKO Story")
+            .setItems(new String[]{"Choose a photo","Choose a video"},(d,which)->{
+                pendingMedia=null; pendingType=""; creatingStory=true;
+                pickMedia(which==0?"image/*":"video/*");
+            }).setNegativeButton("Cancel",null).show();
+    }
+
+    private void publishStoryDialog() {
+        if(pendingMedia==null){ info("Choose a photo or video first."); return; }
+        EditText caption=new EditText(this); caption.setHint("Add a caption (optional)"); caption.setMaxLines(3);
+        new AlertDialog.Builder(this).setTitle("Publish Story").setMessage("Your story will be available to your followers for 24 hours.")
+            .setView(caption).setNegativeButton("Cancel",(d,w)->{pendingMedia=null;pendingType="";})
+            .setPositiveButton("Share Story",(d,w)->{
+                Uri media=pendingMedia; pendingMedia=null;
+                ApiClient.uploadMedia(this,media,new ApiClient.Callback(){
+                    public void onSuccess(JSONObject uploaded){
+                        JSONObject body=new JSONObject();
+                        try{body.put("mediaId",uploaded.optString("id",""));body.put("caption",caption.getText().toString().trim());}catch(Exception ignored){}
+                        ApiClient.request(MainActivity.this,"POST","/api/stories",body,true,new ApiClient.Callback(){
+                            public void onSuccess(JSONObject story){info("Your RAVIKO story is live for 24 hours.");loadStories();}
+                            public void onError(String error){info("Photo/video uploaded, but story could not be published: "+error);}
+                        });
+                    }
+                    public void onError(String error){info("Story upload failed: "+error);}
+                });
+            }).show();
+    }
+
+    private void loadStories() {
+        if(ApiClient.getToken(this).isEmpty()){info("Log in to view stories.");return;}
+        ApiClient.request(this,"GET","/api/stories",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject result){
+                JSONArray rows=result.optJSONArray("items");
+                if(rows==null||rows.length()==0){info("No active stories yet. Create the first RAVIKO story.");return;}
+                ArrayList<JSONObject> stories=new ArrayList<>(); ArrayList<String> labels=new ArrayList<>();
+                for(int i=0;i<rows.length();i++){
+                    JSONObject story=rows.optJSONObject(i); if(story==null)continue;
+                    stories.add(story); String name=story.optString("name","RAVIKO Member");
+                    String caption=story.optString("caption","");
+                    labels.add(name+(caption.isEmpty()?"":" · "+caption)+"  ·  "+story.optString("mediaType","media").replace("image/","").replace("video/","").toUpperCase(java.util.Locale.ROOT));
+                }
+                new AlertDialog.Builder(MainActivity.this).setTitle("RAVIKO Stories")
+                    .setItems(labels.toArray(new String[0]),(dialog,index)->openStory(stories.get(index)))
+                    .setPositiveButton("Refresh",(dialog,which)->loadStories()).setNegativeButton("Close",null).show();
+            }
+            public void onError(String error){info("Could not load stories: "+error);}
+        });
+    }
+
+    private void openStory(JSONObject story) {
+        String mediaId=story.optString("mediaId","");
+        if(mediaId.isEmpty()){info("Story media is unavailable.");return;}
+        ApiClient.downloadMedia(this,mediaId,new ApiClient.MediaFileCallback(){
+            public void onSuccess(File file){
+                String type=story.optString("mediaType","");
+                LinearLayout panel=column(); panel.setPadding(dp(8),dp(8),dp(8),dp(8));
+                panel.setBackgroundColor(Color.BLACK);
+                TextView caption=label(story.optString("caption",""),14,Color.WHITE,true);
+                panel.addView(caption);
+                if(type.startsWith("video/")){
+                    VideoView video=new VideoView(MainActivity.this);
+                    panel.addView(video,new LinearLayout.LayoutParams(-1,dp(420)));
+                    video.setVideoURI(Uri.fromFile(file)); video.setMediaController(new android.widget.MediaController(MainActivity.this));
+                    video.setOnPreparedListener(player->{player.setLooping(true);video.start();});
+                } else {
+                    ImageView image=new ImageView(MainActivity.this); image.setAdjustViewBounds(true); image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                    image.setImageBitmap(BitmapFactory.decodeFile(file.getAbsolutePath()));
+                    panel.addView(image,new LinearLayout.LayoutParams(-1,dp(460)));
+                }
+                new AlertDialog.Builder(MainActivity.this).setTitle(story.optString("name","RAVIKO Story"))
+                    .setView(panel).setPositiveButton("Close",null).show();
+            }
+            public void onError(String error){info("Could not open story: "+error);}
+        });
     }
 
     private void featureCenter() {
