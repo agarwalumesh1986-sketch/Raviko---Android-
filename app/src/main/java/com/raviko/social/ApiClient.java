@@ -145,27 +145,58 @@ public final class ApiClient {
     }
 
     public static void uploadMedia(Context context, android.net.Uri uri, Callback callback) {
-        String base = getBaseUrl(context);
-        String token = getToken(context);
+        String base = getBaseUrl(context), token = getToken(context);
         if (base.isEmpty()) { deliverError(callback, "Set the RAVIKO server HTTPS address first."); return; }
         if (token.isEmpty()) { deliverError(callback, "Please log in to upload media."); return; }
-        if (!base.startsWith("https://") && !base.startsWith("http://10.0.2.2")
-                && !base.startsWith("http://localhost")) {
+        if (!base.startsWith("https://") && !base.startsWith("http://10.0.2.2") && !base.startsWith("http://localhost")) {
             deliverError(callback, "For security, use an HTTPS server address."); return;
         }
         EXECUTOR.execute(() -> {
             HttpURLConnection connection = null;
+            java.io.File normalizedImage = null;
             String boundary = "RavikoBoundary" + java.util.UUID.randomUUID().toString().replace("-", "");
             try {
                 String mime = context.getContentResolver().getType(uri);
-                if (mime == null) mime = "application/octet-stream";
                 String name = "upload";
                 try (android.database.Cursor cursor = context.getContentResolver().query(uri,
                         new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
                     if (cursor != null && cursor.moveToFirst()) {
                         int index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
-                        if (index >= 0) name = cursor.getString(index);
+                        if (index >= 0 && cursor.getString(index) != null) name = cursor.getString(index);
                     }
+                }
+                boolean image = (mime != null && mime.toLowerCase(java.util.Locale.ROOT).startsWith("image/"))
+                        || name.toLowerCase(java.util.Locale.ROOT).matches(".*\\.(jpg|jpeg|png|webp|heic|heif|gif|bmp)$");
+                InputStream uploadStream;
+                if (image) {
+                    android.graphics.BitmapFactory.Options bounds = new android.graphics.BitmapFactory.Options();
+                    bounds.inJustDecodeBounds = true;
+                    try (InputStream probe = context.getContentResolver().openInputStream(uri)) {
+                        if (probe == null) throw new IllegalStateException("Could not read the selected photo.");
+                        android.graphics.BitmapFactory.decodeStream(probe, null, bounds);
+                    }
+                    if (bounds.outWidth <= 0 || bounds.outHeight <= 0)
+                        throw new IllegalStateException("This photo format cannot be decoded on this device.");
+                    android.graphics.BitmapFactory.Options opts = new android.graphics.BitmapFactory.Options();
+                    int sample = 1;
+                    while (bounds.outWidth / sample > 2560 || bounds.outHeight / sample > 2560) sample *= 2;
+                    opts.inSampleSize = sample;
+                    android.graphics.Bitmap bitmap;
+                    try (InputStream source = context.getContentResolver().openInputStream(uri)) {
+                        if (source == null) throw new IllegalStateException("Could not read the selected photo.");
+                        bitmap = android.graphics.BitmapFactory.decodeStream(source, null, opts);
+                    }
+                    if (bitmap == null) throw new IllegalStateException("Could not convert this photo to JPEG.");
+                    normalizedImage = java.io.File.createTempFile("raviko_upload_", ".jpg", context.getCacheDir());
+                    try (java.io.FileOutputStream fileOut = new java.io.FileOutputStream(normalizedImage)) {
+                        if (!bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, fileOut))
+                            throw new IllegalStateException("Could not convert this photo to JPEG.");
+                    } finally { bitmap.recycle(); }
+                    mime = "image/jpeg"; name = "raviko-photo.jpg";
+                    uploadStream = new java.io.FileInputStream(normalizedImage);
+                } else {
+                    if (mime == null || mime.isEmpty()) mime = "application/octet-stream";
+                    uploadStream = context.getContentResolver().openInputStream(uri);
                 }
                 URL url = new URL(base + "/api/media");
                 connection = (HttpURLConnection) url.openConnection();
@@ -176,12 +207,11 @@ public final class ApiClient {
                 connection.setRequestProperty("Authorization", "Bearer " + token);
                 connection.setRequestProperty("Accept", "application/json");
                 connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary);
-                try (OutputStream out = connection.getOutputStream();
-                     InputStream in = context.getContentResolver().openInputStream(uri)) {
+                try (OutputStream out = connection.getOutputStream(); InputStream in = uploadStream) {
                     if (in == null) throw new IllegalStateException("Could not read the selected file.");
-                    String header = "--" + boundary + "\r\n"
-                            + "Content-Disposition: form-data; name=\"file\"; filename=\"" + name.replace("\"", "") + "\"\r\n"
-                            + "Content-Type: " + mime + "\r\n\r\n";
+                    String header = "--" + boundary + "\\r\\n"
+                            + "Content-Disposition: form-data; name=\\"file\\"; filename=\\"" + name.replace("\\", "").replace("\\"", "") + "\\"\\r\\n"
+                            + "Content-Type: " + mime + "\\r\\n\\r\\n";
                     out.write(header.getBytes(StandardCharsets.UTF_8));
                     byte[] buffer = new byte[8192]; int count; long total = 0;
                     while ((count = in.read(buffer)) != -1) {
@@ -189,7 +219,7 @@ public final class ApiClient {
                         if (total > 25L * 1024 * 1024) throw new IllegalStateException("File exceeds 25 MB.");
                         out.write(buffer, 0, count);
                     }
-                    out.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+                    out.write(("\\r\\n--" + boundary + "--\\r\\n").getBytes(StandardCharsets.UTF_8));
                 }
                 int status = connection.getResponseCode();
                 InputStream stream = status >= 200 && status < 300 ? connection.getInputStream() : connection.getErrorStream();
@@ -202,7 +232,10 @@ public final class ApiClient {
                 else deliverError(callback, result.optString("message", "Media upload failed (HTTP " + status + ")"));
             } catch (Exception e) {
                 deliverError(callback, e.getMessage() == null ? "Could not upload media." : e.getMessage());
-            } finally { if (connection != null) connection.disconnect(); }
+            } finally {
+                if (connection != null) connection.disconnect();
+                if (normalizedImage != null) normalizedImage.delete();
+            }
         });
     }
 
