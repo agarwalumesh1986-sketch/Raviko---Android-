@@ -3,6 +3,7 @@ package com.raviko.api;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.*;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -71,20 +72,22 @@ public class MediaController {
   String stored=id+suffix;
   Path target=storage.resolve(stored).normalize();
   if(!target.getParent().equals(storage)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-  Files.write(target,payload,StandardOpenOption.CREATE,StandardOpenOption.TRUNCATE_EXISTING);
   String original=StringUtils.cleanPath(file.getOriginalFilename()==null?"upload":file.getOriginalFilename());
   if(original.length()>255) original=original.substring(original.length()-255);
   try {
    db.update("INSERT INTO media_assets(id,user_id,original_name,content_type,storage_name) VALUES(?,?,?,?,?)",id,uid,original,type,stored);
+   // Store new media in PostgreSQL so uploads survive free web-service restarts.
+   db.update("INSERT INTO media_content(media_id,content) VALUES(?,?)",id,payload);
   } catch(Exception ex) {
-   Files.deleteIfExists(target); throw ex;
+   db.update("DELETE FROM media_assets WHERE id=?",id);
+   throw ex;
   }
   return Map.of("id",id,"contentType",type,"size",file.getSize(),"url","/api/media/"+id);
  }
  @GetMapping("/{id}")
  public ResponseEntity<Resource> download(@PathVariable String id,HttpServletRequest req) {
   long uid=me(req);
-  var rows=db.query("SELECT ma.storage_name,ma.content_type,ma.original_name,ma.user_id FROM media_assets ma WHERE ma.id=?",(rs,n)->new Object[]{rs.getString(1),rs.getString(2),rs.getString(3),rs.getLong(4)},id);
+  var rows=db.query("SELECT ma.storage_name,ma.content_type,ma.original_name,ma.user_id,mc.content FROM media_assets ma LEFT JOIN media_content mc ON mc.media_id=ma.id WHERE ma.id=?",(rs,n)->new Object[]{rs.getString(1),rs.getString(2),rs.getString(3),rs.getLong(4),rs.getBytes(5)},id);
   if(rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Media not found");
   Object[] asset=rows.get(0);
   long owner=(Long)asset[3];
@@ -94,9 +97,16 @@ public class MediaController {
    if((allowed==null || allowed==0) && (profilePhotoAllowed==null || profilePhotoAllowed==0))
     throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Media not found");
   }
-  Path file=storage.resolve((String)asset[0]).normalize();
-  if(!file.getParent().equals(storage)||!Files.isRegularFile(file)) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Media not found");
-  Resource resource=new FileSystemResource(file);
+  Resource resource;
+  byte[] storedBytes=(byte[])asset[4];
+  if(storedBytes!=null) {
+   resource=new ByteArrayResource(storedBytes);
+  } else {
+   // Backward compatibility for media uploaded by older app versions to local disk.
+   Path file=storage.resolve((String)asset[0]).normalize();
+   if(!file.getParent().equals(storage)||!Files.isRegularFile(file)) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Media not found");
+   resource=new FileSystemResource(file);
+  }
   return ResponseEntity.ok().contentType(MediaType.parseMediaType((String)asset[1]))
     .header(HttpHeaders.CONTENT_DISPOSITION,ContentDisposition.inline().filename((String)asset[2]).build().toString())
     .header(HttpHeaders.CACHE_CONTROL,"private, no-store").body(resource);
