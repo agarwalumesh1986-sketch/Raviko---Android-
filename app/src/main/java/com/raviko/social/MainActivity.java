@@ -296,6 +296,15 @@ public class MainActivity extends Activity {
             tab.setGravity(android.view.Gravity.CENTER);
             TextView icon=centeredLabel(tabData[i][0],22,i==0?Color.rgb(25,126,151):Color.rgb(78,91,105),true);
             TextView caption=centeredLabel(tabData[i][1],11,i==0?Color.rgb(25,126,151):Color.rgb(90,98,108),true);
+            // Navigation labels must not inherit the large default label padding.
+            // Keep the icon and caption inside the fixed-height tab on compact screens.
+            icon.setPadding(0,0,0,0);
+            caption.setPadding(0,0,0,0);
+            icon.setIncludeFontPadding(false);
+            caption.setIncludeFontPadding(false);
+            icon.setSingleLine(true);
+            caption.setSingleLine(true);
+            tab.setClipChildren(false);
             tab.addView(icon); tab.addView(caption);
             if(i==0){ View line=new View(this);line.setBackgroundColor(Color.rgb(25,126,151));tab.addView(line,new LinearLayout.LayoutParams(-1,dp(3))); }
             tab.setOnClickListener(v->{
