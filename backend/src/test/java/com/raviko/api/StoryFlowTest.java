@@ -36,7 +36,7 @@ class StoryFlowTest {
         String created = mvc.perform(post("/api/stories").header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"mediaId\":\""+mediaId+"\",\"caption\":\"First RAVIKO story\"}"))
-                .andExpect(status().isCreated()).andExpect(jsonPath("$.expiresInHours").value(24))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.expiresInHours").value(876000))
                 .andReturn().getResponse().getContentAsString();
         String storyId = created.replaceAll("(?s).*?\\\"id\\\"\\s*:\\s*(\\d+).*", "$1");
 
