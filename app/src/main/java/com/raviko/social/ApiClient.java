@@ -219,7 +219,7 @@ public final class ApiClient {
                         if (total > 25L * 1024 * 1024) throw new IllegalStateException("File exceeds 25 MB.");
                         out.write(buffer, 0, count);
                     }
-                    out.write(("\\r\\n--" + boundary + "--\\r\\n").getBytes(StandardCharsets.UTF_8));
+                    out.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
                 }
                 int status = connection.getResponseCode();
                 InputStream stream = status >= 200 && status < 300 ? connection.getInputStream() : connection.getErrorStream();
