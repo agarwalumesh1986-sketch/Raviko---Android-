@@ -919,7 +919,9 @@ public class MainActivity extends Activity {
                 currentUserAvatarUrl=avatar;
                 prefs.edit().putString("raviko_profile_name",name)
                     .putString("raviko_profile_avatar",avatar).apply();
-                if(changed && feed!=null) renderPosts();
+                // Always redraw feed headers after the authoritative profile fetch.
+                // The upload callback may already have updated the cached URL before this request returns.
+                if(feed!=null) renderPosts();
             }
             public void onError(String error){
                 android.util.Log.w("RAVIKO","Could not refresh current profile for post headers: "+error);
@@ -1580,11 +1582,11 @@ public class MainActivity extends Activity {
                 try { body.put("avatarUrl", mediaUrl); } catch (Exception ignored) {}
                 ApiClient.request(MainActivity.this, "PATCH", "/api/profile", body, true, new ApiClient.Callback() {
                     public void onSuccess(JSONObject result) {
-                        currentUserAvatarUrl = mediaUrl;
-                        prefs.edit().putString("raviko_profile_avatar", mediaUrl).apply();
+                        // Fetch the canonical profile URL from the server before redrawing
+                        // feed headers; do not pre-fill the cache and suppress the refresh redraw.
                         refreshCurrentUserProfile();
                         showHome();
-                        info("Profile photo updated. It will now appear beside your name.");
+                        info("Profile photo updated. Refreshing your profile photo...");
                     }
                     public void onError(String error) { info("Photo uploaded, but profile photo could not be saved: " + error); }
                 });
