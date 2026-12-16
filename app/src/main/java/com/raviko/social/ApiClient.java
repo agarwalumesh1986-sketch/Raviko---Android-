@@ -55,7 +55,7 @@ public final class ApiClient {
                 java.io.File target=java.io.File.createTempFile("raviko_"+mediaId,".media",context.getCacheDir());
                 try(InputStream in=connection.getInputStream();java.io.FileOutputStream out=new java.io.FileOutputStream(target)){
                     byte[] buffer=new byte[8192]; int n; long total=0;
-                    while((n=in.read(buffer))!=-1){total+=n;if(total>25L*1024*1024)throw new IllegalStateException("Media exceeds 25 MB.");out.write(buffer,0,n);}
+                    while((n=in.read(buffer))!=-1){total+=n;if(total>100L*1024*1024)throw new IllegalStateException("Video exceeds 100 MB. Please choose a smaller video.");out.write(buffer,0,n);}
                 }
                 if(callback!=null) MAIN.post(()->callback.onSuccess(target));
             } catch(Exception e){String message=e.getMessage()==null?"Could not download media.":e.getMessage();if(callback!=null) MAIN.post(()->callback.onError(message));}
@@ -236,7 +236,7 @@ public final class ApiClient {
                     byte[] buffer = new byte[8192]; int count; long total = 0;
                     while ((count = in.read(buffer)) != -1) {
                         total += count;
-                        if (total > 25L * 1024 * 1024) throw new IllegalStateException("File exceeds 25 MB.");
+                        if (total > 100L * 1024 * 1024) throw new IllegalStateException("File exceeds 100 MB. Please choose a smaller file.");
                         out.write(buffer, 0, count);
                     }
                     out.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
