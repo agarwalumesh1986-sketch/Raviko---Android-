@@ -86,7 +86,8 @@ public class MarketplaceController {
         Integer blocked=db.queryForObject("SELECT COUNT(*) FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)",Integer.class,uid,seller,seller,uid);
         if(blocked!=null&&blocked>0) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         String message=b==null||b.message()==null?"":b.message().trim();
-        db.update("MERGE INTO marketplace_interests(listing_id,buyer_id,message,created_at) KEY(listing_id,buyer_id) VALUES(?,?,?,?)",id,uid,message,LocalDateTime.now());
+        int updated=db.update("UPDATE marketplace_interests SET message=?,created_at=? WHERE listing_id=? AND buyer_id=?",message,LocalDateTime.now(),id,uid);
+        if(updated==0) db.update("INSERT INTO marketplace_interests(listing_id,buyer_id,message) VALUES(?,?,?)",id,uid,message);
         db.update("INSERT INTO notifications(user_id,actor_id,type,reference_id,message) VALUES(?,?,'market_interest',?,'A buyer is interested in your listing')",seller,uid,id);
         return Map.of("listingId",id,"sent",true);
     }
