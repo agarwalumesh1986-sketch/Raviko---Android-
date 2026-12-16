@@ -1564,10 +1564,12 @@ public class MainActivity extends Activity {
     private void pickProfilePhoto() {
         if (ApiClient.getToken(this).isEmpty()) { info("Please log in to change your profile photo."); return; }
         pickingProfilePhoto = true;
-        Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+        // Use the system document picker for a stable read grant from Gallery,
+        // Google Photos, Files and cloud-backed photo providers.
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.setType("image/*");
         intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         try { startActivityForResult(Intent.createChooser(intent, "Choose RAVIKO profile photo"), PICK_MEDIA); }
         catch (android.content.ActivityNotFoundException ex) { pickingProfilePhoto = false; info("No photo picker is available."); }
     }
@@ -1624,7 +1626,14 @@ public class MainActivity extends Activity {
             Uri selected=data.getData();
             if (requestCode == PICK_MEDIA && pickingProfilePhoto) {
                 pickingProfilePhoto = false;
-                if (selected != null) uploadProfilePhoto(selected);
+                if (selected != null) {
+                    try {
+                        int grantFlags = data.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION;
+                        if ((data.getFlags() & Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) != 0)
+                            getContentResolver().takePersistableUriPermission(selected, grantFlags);
+                    } catch (SecurityException ignored) { }
+                    uploadProfilePhoto(selected);
+                }
                 return;
             }
             if(selected==null) { info("The selected media could not be opened."); return; }
@@ -2040,7 +2049,9 @@ public class MainActivity extends Activity {
                 EditText bio=new EditText(MainActivity.this); bio.setHint("Write about yourself (up to 500 characters)");
                 bio.setMinLines(2); bio.setText(p.optString("bio",""));
                 EditText avatar=new EditText(MainActivity.this); avatar.setSingleLine(true);
-                avatar.setHint("Profile Photo HTTPS URL"); avatar.setText(p.optString("avatarUrl",""));
+                avatar.setHint("Profile Photo URL (optional)"); avatar.setText(p.optString("avatarUrl",""));
+                Button uploadPhoto=actionButton("Upload Profile Photo",blue,Color.WHITE);
+                uploadPhoto.setOnClickListener(v->{ info("Choose a photo to upload to your RAVIKO profile."); });
                 Spinner visibility=new Spinner(MainActivity.this);
                 String[] visibilityOptions={"Public","Followers Only","Private"};
                 ArrayAdapter<String> visibilityAdapter=new ArrayAdapter<>(MainActivity.this,android.R.layout.simple_spinner_item,visibilityOptions);
@@ -2048,10 +2059,10 @@ public class MainActivity extends Activity {
                 String currentVisibility=p.optString("visibility","public"); visibility.setSelection("private".equals(currentVisibility)?2:("followers".equals(currentVisibility)?1:0));
                 EditText cover=new EditText(MainActivity.this); cover.setSingleLine(true);
                 cover.setHint("Cover Photo HTTPS URL"); cover.setText(p.optString("coverUrl",""));
-                panel.addView(name); panel.addView(bio); panel.addView(avatar); panel.addView(cover);
+                panel.addView(name); panel.addView(bio); panel.addView(uploadPhoto); panel.addView(avatar); panel.addView(cover);
                 panel.addView(label("Who can see your profile?",14,Color.DKGRAY,true)); panel.addView(visibility);
-                new AlertDialog.Builder(MainActivity.this).setTitle("Edit Profile")
-                    .setMessage("Photo links are currently saved as URLs. Direct photo uploads will be added later.")
+                AlertDialog dialog=new AlertDialog.Builder(MainActivity.this).setTitle("Edit Profile")
+                    .setMessage("Choose Upload Profile Photo to select a picture from your phone. You can also paste a photo URL.")
                     .setView(panel).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{
                         JSONObject body=new JSONObject();
                         try{
@@ -2062,10 +2073,17 @@ public class MainActivity extends Activity {
                             body.put("visibility",visibility.getSelectedItemPosition()==2?"private":(visibility.getSelectedItemPosition()==1?"followers":"public"));
                         } catch(Exception ignored){}
                         ApiClient.request(MainActivity.this,"PATCH","/api/profile",body,true,new ApiClient.Callback(){
-                            public void onSuccess(JSONObject result){ info("Your profile information and photo links have been updated."); }
+                            public void onSuccess(JSONObject result){
+                                currentUserName=name.getText().toString().trim();
+                                prefs.edit().putString("raviko_profile_name",currentUserName).apply();
+                                info("Your profile information has been updated.");
+                                showHome();
+                            }
                             public void onError(String error){ info("Could not update profile: "+error); }
                         });
-                    }).show();
+                    }).create();
+                uploadPhoto.setOnClickListener(v->{ dialog.dismiss(); pickProfilePhoto(); });
+                dialog.show();
             }
             public void onError(String error){ info("Could not open profile: "+error); }
         });
