@@ -279,3 +279,11 @@ CREATE TABLE IF NOT EXISTS creator_badges (
  UNIQUE(user_id,badge_code),
  CONSTRAINT fk_creator_badge_user FOREIGN KEY(user_id) REFERENCES users(id)
 );
+
+
+-- New uploads are stored in the database, not the ephemeral web-service filesystem.
+CREATE TABLE IF NOT EXISTS media_content (
+ media_id VARCHAR(36) PRIMARY KEY,
+ content BYTEA NOT NULL,
+ CONSTRAINT fk_media_content_asset FOREIGN KEY(media_id) REFERENCES media_assets(id) ON DELETE CASCADE
+);
