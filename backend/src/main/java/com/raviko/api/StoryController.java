@@ -46,7 +46,8 @@ public class StoryController {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This upload is already used by a story");
         String caption = body.caption() == null ? "" : body.caption().trim();
         LocalDateTime now = LocalDateTime.now();
-        // RAVIKO stories stay available until their owner deletes them.\n        LocalDateTime expiry = now.plusYears(100);
+        // RAVIKO stories stay available until their owner deletes them.
+        LocalDateTime expiry = now.plusYears(100);
         db.update("INSERT INTO stories(user_id,media_id,caption,created_at,expires_at) VALUES(?,?,?,?,?)",
                 uid, body.mediaId(), caption, now, expiry);
         Long id = db.queryForObject("SELECT MAX(id) FROM stories WHERE user_id=?", Long.class, uid);
