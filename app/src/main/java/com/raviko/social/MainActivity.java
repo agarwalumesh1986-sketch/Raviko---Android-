@@ -1926,7 +1926,7 @@ public class MainActivity extends Activity {
                         JSONObject body=new JSONObject();
                         try{body.put("mediaId",uploaded.optString("id",""));body.put("caption",caption.getText().toString().trim());}catch(Exception ignored){}
                         ApiClient.request(MainActivity.this,"POST","/api/stories",body,true,new ApiClient.Callback(){
-                            public void onSuccess(JSONObject story){info("Your RAVIKO story is live for 24 hours.");loadStories();}
+                            public void onSuccess(JSONObject story){info("Your RAVIKO story is saved until you delete it.");loadStories();}
                             public void onError(String error){info("Photo/video uploaded, but story could not be published: "+error);}
                         });
                     }
