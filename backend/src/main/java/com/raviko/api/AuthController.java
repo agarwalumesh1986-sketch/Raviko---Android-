@@ -24,7 +24,10 @@ public class AuthController {
  public AuthController(JdbcTemplate db) { this.db = db; }
  public record RegisterRequest(@Size(max=80) String name, @Size(max=60) String firstName, @Size(max=60) String lastName, @jakarta.validation.constraints.Pattern(regexp="[6-9][0-9]{9}") String mobile, @Size(max=500) String address, @Email @NotBlank @Size(max=190) String email, @NotBlank @Size(min=8,max=72) String password) {}
  public record LoginRequest(@Email @NotBlank String email, @NotBlank String password) {}
- @GetMapping("/health") public org.springframework.http.ResponseEntity<Map<String,String>> health() {\n  try { db.queryForObject("SELECT 1", Integer.class); return org.springframework.http.ResponseEntity.ok(Map.of("status","ok","service","raviko-api","database","ok")); }\n  catch (Exception ex) { return org.springframework.http.ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("status","degraded","service","raviko-api","database","unavailable")); }\n }
+ @GetMapping("/health") public org.springframework.http.ResponseEntity<Map<String,String>> health() {
+  try { db.queryForObject("SELECT 1", Integer.class); return org.springframework.http.ResponseEntity.ok(Map.of("status","ok","service","raviko-api","database","ok")); }
+  catch (Exception ex) { return org.springframework.http.ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("status","degraded","service","raviko-api","database","unavailable")); }
+ }
  @PostMapping("/auth/register") @ResponseStatus(HttpStatus.CREATED) @Transactional
  public Map<String,Object> register(@Valid @RequestBody RegisterRequest req) {
   String email=req.email().trim().toLowerCase();
