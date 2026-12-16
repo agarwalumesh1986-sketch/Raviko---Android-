@@ -70,7 +70,8 @@ public class EventController {
         if(!List.of("going","interested","not_going").contains(b.response())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid RSVP response");
         Integer exists=db.queryForObject("SELECT COUNT(*) FROM events WHERE id=? AND (visibility='public' OR host_id=? OR (visibility='followers' AND EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=? AND f.followed_id=events.host_id)))",Integer.class,id,uid,uid);
         if(exists==null||exists==0) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Event not found");
-        db.update("MERGE INTO event_attendees(event_id,user_id,response,updated_at) KEY(event_id,user_id) VALUES(?,?,?,?)",id,uid,b.response(),LocalDateTime.now());
+        int updated=db.update("UPDATE event_attendees SET response=?,updated_at=? WHERE event_id=? AND user_id=?",b.response(),LocalDateTime.now(),id,uid);
+        if(updated==0) db.update("INSERT INTO event_attendees(event_id,user_id,response) VALUES(?,?,?)",id,uid,b.response());
         return Map.of("eventId",id,"response",b.response());
     }
     @DeleteMapping("/{id}")
