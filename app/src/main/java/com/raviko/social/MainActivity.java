@@ -44,6 +44,7 @@ public class MainActivity extends Activity {
     private Uri pendingMedia;
     private String pendingType = "";
     private static final int PICK_MEDIA = 701;
+    private boolean pickingProfilePhoto = false;
     private static final int RECORD_VIDEO = 702;
     private SharedPreferences prefs;
     private String currentUserName = "RAVIKO Member";
@@ -1558,6 +1559,40 @@ public class MainActivity extends Activity {
                 }
             }).show();
     }
+    private void pickProfilePhoto() {
+        if (ApiClient.getToken(this).isEmpty()) { info("Please log in to change your profile photo."); return; }
+        pickingProfilePhoto = true;
+        Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+        intent.setType("image/*");
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try { startActivityForResult(Intent.createChooser(intent, "Choose RAVIKO profile photo"), PICK_MEDIA); }
+        catch (android.content.ActivityNotFoundException ex) { pickingProfilePhoto = false; info("No photo picker is available."); }
+    }
+
+    private void uploadProfilePhoto(Uri selected) {
+        info("Uploading your profile photo...");
+        ApiClient.uploadMedia(this, selected, new ApiClient.Callback() {
+            public void onSuccess(JSONObject uploaded) {
+                String mediaUrl = uploaded.optString("url", "");
+                if (mediaUrl.isEmpty()) { info("Photo uploaded, but the server did not return its address."); return; }
+                JSONObject body = new JSONObject();
+                try { body.put("avatarUrl", mediaUrl); } catch (Exception ignored) {}
+                ApiClient.request(MainActivity.this, "PATCH", "/api/profile", body, true, new ApiClient.Callback() {
+                    public void onSuccess(JSONObject result) {
+                        currentUserAvatarUrl = mediaUrl;
+                        prefs.edit().putString("raviko_profile_avatar", mediaUrl).apply();
+                        refreshCurrentUserProfile();
+                        showHome();
+                        info("Profile photo updated. It will now appear beside your name.");
+                    }
+                    public void onError(String error) { info("Photo uploaded, but profile photo could not be saved: " + error); }
+                });
+            }
+            public void onError(String error) { info("Could not upload profile photo: " + error); }
+        });
+    }
+
     private void pickMedia(String mime) {
         // Use Android's standard content picker so users select media for RAVIKO
         // instead of being sent to an external app's "Open with" viewer.
@@ -1582,6 +1617,11 @@ public class MainActivity extends Activity {
         if (resultCode != RESULT_OK || data == null) return;
         if (requestCode == PICK_MEDIA || requestCode == RECORD_VIDEO) {
             Uri selected=data.getData();
+            if (requestCode == PICK_MEDIA && pickingProfilePhoto) {
+                pickingProfilePhoto = false;
+                if (selected != null) uploadProfilePhoto(selected);
+                return;
+            }
             if(selected==null) { info("The selected media could not be opened."); return; }
             String mime=requestCode==RECORD_VIDEO?"video/mp4":getContentResolver().getType(selected);
             pendingType=(mime!=null&&mime.startsWith("video/"))?"video":"image";
@@ -1706,6 +1746,7 @@ public class MainActivity extends Activity {
                         public void onError(String message){ApiClient.clearToken(MainActivity.this);info("Logged out on this device. Server message: "+message);showProfile();}
                     })).show();
         });
+        addProfileAction(actions,"Change Profile Photo","Upload a photo to show beside your name",()->pickProfilePhoto());
         addProfileAction(actions,"Online Profile","View photo, bio, and followers",()->loadOnlineProfile());
         addProfileAction(actions,"Edit Profile","Update your name and bio",()->editOnlineProfile());
         addProfileAction(actions,"Find People & Follow","Connect with new people",()->searchPeople());
@@ -1961,13 +2002,19 @@ public class MainActivity extends Activity {
     }
 
     private void loadRemoteImage(ImageView target,String imageUrl) {
-        if(imageUrl==null || !imageUrl.startsWith("https://")) return;
+        if(imageUrl==null || imageUrl.trim().isEmpty()) return;
+        String resolvedUrl = imageUrl.startsWith("https://") ? imageUrl
+                : (imageUrl.startsWith("/") && !ApiClient.getBaseUrl(this).isEmpty()
+                    ? ApiClient.getBaseUrl(this) + imageUrl : "");
+        if (resolvedUrl.isEmpty()) return;
         new Thread(()->{
             HttpURLConnection connection=null;
             try{
-                connection=(HttpURLConnection)new URL(imageUrl).openConnection();
+                connection=(HttpURLConnection)new URL(resolvedUrl).openConnection();
                 connection.setConnectTimeout(7000); connection.setReadTimeout(7000);
                 connection.setInstanceFollowRedirects(true);
+                String token = ApiClient.getToken(MainActivity.this);
+                if (!token.isEmpty()) connection.setRequestProperty("Authorization", "Bearer " + token);
                 connection.connect();
                 if(connection.getResponseCode()==200){
                     Bitmap bitmap=BitmapFactory.decodeStream(connection.getInputStream());
