@@ -1075,7 +1075,7 @@ public class MainActivity extends Activity {
                     inlinePlayerView.setPlayer(inlinePlayer);
                     inlinePlayer.setMediaItem(MediaItem.fromUri(mediaUri));
                     inlinePlayer.setRepeatMode(Player.REPEAT_MODE_ONE);
-                    inlinePlayer.setVolume(0f);
+                    inlinePlayer.setVolume(1f);
                     inlinePlayer.addListener(new Player.Listener(){
                         @Override public void onVideoSizeChanged(androidx.media3.common.VideoSize size){
                             if(size.width<=0||size.height<=0) return;
@@ -1092,7 +1092,7 @@ public class MainActivity extends Activity {
                         }
                     });
                     inlinePlayer.prepare();
-                    TextView soundToggle=centeredLabel("🔇",14,Color.WHITE,true);
+                    TextView soundToggle=centeredLabel("🔊",14,Color.WHITE,true);
                     soundToggle.setBackground(panelShape(0x99000000,18));
                     android.widget.FrameLayout.LayoutParams soundParams=new android.widget.FrameLayout.LayoutParams(dp(42),dp(36),android.view.Gravity.TOP|android.view.Gravity.RIGHT);
                     soundParams.setMargins(0,dp(8),dp(8),0);
@@ -1615,19 +1615,33 @@ public class MainActivity extends Activity {
                 if (!ApiClient.getToken(this).isEmpty() && pendingMedia != null) {
                     Uri mediaToUpload = pendingMedia;
                     String localType = pendingType;
+                    android.app.ProgressDialog uploadProgress = new android.app.ProgressDialog(MainActivity.this);
+                    uploadProgress.setTitle("Publishing your post");
+                    uploadProgress.setMessage("Uploading video… Please keep RAVIKO open.");
+                    uploadProgress.setCancelable(false);
+                    uploadProgress.setIndeterminate(true);
+                    uploadProgress.show();
                     ApiClient.uploadMedia(this,mediaToUpload,new ApiClient.Callback(){
                         public void onSuccess(JSONObject uploaded){
                             String mediaId=uploaded.optString("id","");
                             String publishedBody=body;
+                            uploadProgress.setMessage("Upload complete. Publishing your post…");
                             ApiClient.createTextPost(MainActivity.this,publishedBody,mediaId,new ApiClient.Callback(){
                                 public void onSuccess(JSONObject result){
+                                    uploadProgress.dismiss();
                                     posts.add(0,new Post(body,mediaToUpload.toString(),localType,false)); savePosts(); showHome();
                                     info("Media uploaded and post published.");
                                 }
-                                public void onError(String error){ info("Media uploaded, but the post was not published: "+error+" | Media ID: "+mediaId); }
+                                public void onError(String error){
+                                    uploadProgress.dismiss();
+                                    info("Media uploaded, but the post was not published: "+error+" | Media ID: "+mediaId);
+                                }
                             });
                         }
-                        public void onError(String error){ info("Could not upload media: "+error+"\nThe file will remain saved on this device."); }
+                        public void onError(String error){
+                            uploadProgress.dismiss();
+                            info("Could not upload media: "+error+"\nThe file will remain saved on this device.");
+                        }
                     });
                 } else if (!ApiClient.getToken(this).isEmpty()) {
                     ApiClient.createTextPost(this,body,new ApiClient.Callback(){
