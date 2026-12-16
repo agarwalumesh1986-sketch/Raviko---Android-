@@ -2730,15 +2730,13 @@ public class MainActivity extends Activity {
     private void leaveGroupChat(long chatId) {
         new AlertDialog.Builder(this).setTitle("Leave Group?").setMessage("You will no longer receive messages from this group.")
             .setNegativeButton("Cancel",null).setPositiveButton("Leave",(d,w)->{
-                ApiClient.request(this,"DELETE","/api/chats/"+chatId+"/members/"+getCurrentUserId(),null,true,new ApiClient.Callback(){
+                ApiClient.request(this,"POST","/api/chats/"+chatId+"/leave",null,true,new ApiClient.Callback(){
                     public void onSuccess(JSONObject result){info("You left the group.");loadChats();}
                     public void onError(String error){info("Could not leave group: "+error);}
                 });
             }).show();
     }
-    private long getCurrentUserId() {
-        return getSharedPreferences("raviko_session",MODE_PRIVATE).getLong("user_id",-1L);
-    }
+
 
     private void openChat(long chatId,String title) {
         ApiClient.request(this,"GET","/api/chats/"+chatId+"/messages?limit=50",null,true,new ApiClient.Callback(){
