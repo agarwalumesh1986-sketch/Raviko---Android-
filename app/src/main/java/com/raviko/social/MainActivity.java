@@ -1064,7 +1064,7 @@ public class MainActivity extends Activity {
                     inlinePlayer.setRepeatMode(Player.REPEAT_MODE_ONE);
                     inlinePlayer.setVolume(1f);
                     inlinePlayer.prepare();
-                    TextView soundToggle=centeredLabel("🔇",14,Color.WHITE,true);
+                    TextView soundToggle=centeredLabel("🔊",14,Color.WHITE,true);
                     soundToggle.setBackground(panelShape(0x99000000,18));
                     android.widget.FrameLayout.LayoutParams soundParams=new android.widget.FrameLayout.LayoutParams(dp(42),dp(36),android.view.Gravity.TOP|android.view.Gravity.RIGHT);
                     soundParams.setMargins(0,dp(8),dp(8),0);
