@@ -282,6 +282,7 @@ CREATE TABLE IF NOT EXISTS creator_badges (
 
 
 -- New uploads are stored in the database, not the ephemeral web-service filesystem.
+-- Keep this table in the shared schema used by both PostgreSQL production and H2 integration tests.
 CREATE TABLE IF NOT EXISTS media_content (
  media_id VARCHAR(36) PRIMARY KEY,
  content BYTEA NOT NULL,
