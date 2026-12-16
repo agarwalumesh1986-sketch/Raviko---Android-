@@ -1582,11 +1582,14 @@ public class MainActivity extends Activity {
                 try { body.put("avatarUrl", mediaUrl); } catch (Exception ignored) {}
                 ApiClient.request(MainActivity.this, "PATCH", "/api/profile", body, true, new ApiClient.Callback() {
                     public void onSuccess(JSONObject result) {
-                        // Fetch the canonical profile URL from the server before redrawing
-                        // feed headers; do not pre-fill the cache and suppress the refresh redraw.
-                        refreshCurrentUserProfile();
+                        // Persist the URL returned by media upload immediately so the
+                        // current feed can render the avatar without waiting for another GET.
+                        currentUserAvatarUrl = mediaUrl;
+                        prefs.edit().putString("raviko_profile_avatar", mediaUrl).apply();
                         showHome();
-                        info("Profile photo updated. Refreshing your profile photo...");
+                        refreshCurrentUserProfile();
+                        if (feed != null) renderPosts();
+                        info("Profile photo updated. Your photo is now applied to your posts.");
                     }
                     public void onError(String error) { info("Photo uploaded, but profile photo could not be saved: " + error); }
                 });
