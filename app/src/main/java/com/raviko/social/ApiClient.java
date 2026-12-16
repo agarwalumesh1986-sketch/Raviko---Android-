@@ -146,6 +146,18 @@ public final class ApiClient {
         return getBaseUrl(context)+"/api/media/"+mediaId;
     }
 
+    private static InputStream openMediaInputStream(Context context, android.net.Uri uri) throws IOException {
+        if (uri == null) throw new IOException("No media selected.");
+        if ("file".equalsIgnoreCase(uri.getScheme())) {
+            String path = uri.getPath();
+            if (path == null || path.isEmpty()) throw new IOException("Selected media file path is missing.");
+            return new java.io.FileInputStream(new java.io.File(path));
+        }
+        InputStream stream = context.getContentResolver().openInputStream(uri);
+        if (stream == null) throw new IOException("Could not read the selected media file.");
+        return stream;
+    }
+
     public static void uploadMedia(Context context, android.net.Uri uri, Callback callback) {
         String base = getBaseUrl(context), token = getToken(context);
         if (base.isEmpty()) { deliverError(callback, "Set the RAVIKO server HTTPS address first."); return; }
@@ -212,7 +224,7 @@ public final class ApiClient {
                 if (image) {
                     android.graphics.BitmapFactory.Options bounds = new android.graphics.BitmapFactory.Options();
                     bounds.inJustDecodeBounds = true;
-                    try (InputStream probe = context.getContentResolver().openInputStream(uri)) {
+                    try (InputStream probe = openMediaInputStream(context, uri)) {
                         if (probe == null) throw new IllegalStateException("Could not read the selected photo.");
                         android.graphics.BitmapFactory.decodeStream(probe, null, bounds);
                     }
