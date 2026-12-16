@@ -2443,7 +2443,7 @@ public class MainActivity extends Activity {
         url.setSingleLine(true); url.setHint("https://your-server-address");
         url.setText(ApiClient.getBaseUrl(this));
         LinearLayout panel = column();
-        panel.addView(label("Enter your RAVIKO API server HTTPS address. No server is deployed yet, so do not enter a made-up address.",14,Color.DKGRAY,false));
+        panel.addView(label("Enter the HTTPS address of your deployed RAVIKO API server. Save & Test checks the connection before you use online accounts and media.",14,Color.DKGRAY,false));
         panel.addView(url);
         new AlertDialog.Builder(this).setTitle("RAVIKO Server Settings").setView(panel)
             .setNegativeButton("Close",null).setPositiveButton("Save & Test",(d,w)->{
