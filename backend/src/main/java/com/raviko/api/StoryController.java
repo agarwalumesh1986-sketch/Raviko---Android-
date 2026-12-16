@@ -46,12 +46,12 @@ public class StoryController {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This upload is already used by a story");
         String caption = body.caption() == null ? "" : body.caption().trim();
         LocalDateTime now = LocalDateTime.now();
-        LocalDateTime expiry = now.plusHours(24);
+        // RAVIKO stories stay available until their owner deletes them.\n        LocalDateTime expiry = now.plusYears(100);
         db.update("INSERT INTO stories(user_id,media_id,caption,created_at,expires_at) VALUES(?,?,?,?,?)",
                 uid, body.mediaId(), caption, now, expiry);
         Long id = db.queryForObject("SELECT MAX(id) FROM stories WHERE user_id=?", Long.class, uid);
         return Map.of("id", id, "mediaId", body.mediaId(), "caption", caption,
-                "createdAt", now.toString(), "expiresAt", expiry.toString(), "expiresInHours", 24);
+                "createdAt", now.toString(), "expiresAt", expiry.toString(), "expiresInHours", 876000);
     }
 
     @GetMapping
@@ -60,7 +60,7 @@ public class StoryController {
         List<Map<String,Object>> items = db.queryForList(
                 "SELECT s.id,s.user_id AS userId,u.name,s.media_id AS mediaId,ma.content_type AS mediaType,s.caption,s.created_at AS createdAt,s.expires_at AS expiresAt " +
                 "FROM stories s JOIN users u ON u.id=s.user_id JOIN media_assets ma ON ma.id=s.media_id " +
-                "WHERE s.expires_at>CURRENT_TIMESTAMP AND (s.user_id=? OR EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=? AND f.followed_id=s.user_id)) " +
+                "WHERE (s.user_id=? OR EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=? AND f.followed_id=s.user_id)) " +
                 "AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=? AND b.blocked_id=s.user_id) OR (b.blocker_id=s.user_id AND b.blocked_id=?)) " +
                 "ORDER BY s.created_at DESC,s.id DESC LIMIT 100", uid, uid, uid, uid);
         return Map.of("items", items);
