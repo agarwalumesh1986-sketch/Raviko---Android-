@@ -2639,7 +2639,12 @@ public class MainActivity extends Activity {
         ApiClient.request(this,"GET","/api/chats",null,true,new ApiClient.Callback(){
             public void onSuccess(JSONObject result){
                 JSONArray rows=result.optJSONArray("items");
-                if(rows==null||rows.length()==0){ info("No chats yet. Find a member and send a message."); return; }
+                if(rows==null||rows.length()==0){
+                    new AlertDialog.Builder(MainActivity.this).setTitle("RAVIKO Chats")
+                        .setMessage("No conversations yet. You can create a group chat.")
+                        .setPositiveButton("Create Group",(d,w)->createGroupChat())
+                        .setNegativeButton("Close",null).show(); return;
+                }
                 ArrayList<JSONObject> chats=new ArrayList<>();
                 ArrayList<String> titles=new ArrayList<>();
                 for(int i=0;i<rows.length();i++){
@@ -2655,11 +2660,84 @@ public class MainActivity extends Activity {
                 new AlertDialog.Builder(MainActivity.this).setTitle("Your Chats")
                     .setItems(titles.toArray(new String[0]),(d,index)->{
                         JSONObject selected=chats.get(index);
-                        openChat(selected.optLong("id"),selected.optString("title","RAVIKO Chat"));
-                    }).setPositiveButton("Refresh", (d,w)->loadChats()).setNegativeButton("Close",null).show();
+                        long chatId=selected.optLong("id");
+                        String chatTitle=selected.optString("title","RAVIKO Chat");
+                        if("group".equals(selected.optString("type"))){
+                            new AlertDialog.Builder(MainActivity.this).setTitle(chatTitle)
+                                .setItems(new String[]{"Open chat","Group members","Rename group","Add members","Leave group"},(dd,choice)->{
+                                    if(choice==0)openChat(chatId,chatTitle);
+                                    else if(choice==1)showGroupMembers(chatId);
+                                    else if(choice==2)renameGroupChat(chatId);
+                                    else if(choice==3)addGroupMembers(chatId);
+                                    else leaveGroupChat(chatId);
+                                }).setNegativeButton("Close",null).show();
+                        } else openChat(chatId,chatTitle);
+                    }).setPositiveButton("Create Group",(d,w)->createGroupChat())
+                    .setNeutralButton("Refresh",(d,w)->loadChats()).setNegativeButton("Close",null).show();
             }
             public void onError(String error){ info("Could not load chats: "+error); }
         });
+    }
+
+    private void createGroupChat() {
+        LinearLayout form=column(); EditText title=new EditText(this);title.setHint("Group name");
+        EditText ids=new EditText(this);ids.setHint("Member user IDs separated by commas");ids.setInputType(2);
+        form.addView(title);form.addView(ids);
+        new AlertDialog.Builder(this).setTitle("Create Group Chat").setMessage("Add at least one member. Find the member's numeric user ID in their profile.")
+            .setView(form).setNegativeButton("Cancel",null).setPositiveButton("Create",(d,w)->{
+                try{
+                    JSONArray members=new JSONArray();String raw=ids.getText().toString().trim();
+                    for(String part:raw.split(",")){String v=part.trim();if(!v.isEmpty())members.put(Long.parseLong(v));}
+                    JSONObject body=new JSONObject();body.put("memberIds",members);body.put("title",title.getText().toString().trim());
+                    ApiClient.request(this,"POST","/api/chats",body,true,new ApiClient.Callback(){
+                        public void onSuccess(JSONObject result){info("Group chat created.");loadChats();}
+                        public void onError(String error){info("Could not create group: "+error);}
+                    });
+                }catch(Exception ex){info("Enter valid numeric member IDs separated by commas.");}
+            }).show();
+    }
+    private void showGroupMembers(long chatId) {
+        ApiClient.request(this,"GET","/api/chats/"+chatId+"/members",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject result){
+                JSONArray rows=result.optJSONArray("items");StringBuilder text=new StringBuilder();
+                if(rows!=null)for(int i=0;i<rows.length();i++){JSONObject x=rows.optJSONObject(i);if(x!=null)text.append(x.optString("name")).append(" (ID: ").append(x.optLong("id")).append(")\n");}
+                info(text.length()==0?"No members found.":text.toString());
+            }
+            public void onError(String error){info("Could not load group members: "+error);}
+        });
+    }
+    private void renameGroupChat(long chatId) {
+        EditText title=new EditText(this);title.setHint("New group name");
+        new AlertDialog.Builder(this).setTitle("Rename Group").setView(title).setNegativeButton("Cancel",null)
+            .setPositiveButton("Save",(d,w)->{JSONObject body=new JSONObject();try{body.put("title",title.getText().toString().trim());}catch(Exception ignored){}
+                ApiClient.request(this,"PATCH","/api/chats/"+chatId+"/title",body,true,new ApiClient.Callback(){
+                    public void onSuccess(JSONObject result){info("Group name updated.");loadChats();}
+                    public void onError(String error){info("Could not rename group: "+error);}
+                });
+            }).show();
+    }
+    private void addGroupMembers(long chatId) {
+        EditText ids=new EditText(this);ids.setHint("Member IDs separated by commas");ids.setInputType(2);
+        new AlertDialog.Builder(this).setTitle("Add Group Members").setView(ids).setNegativeButton("Cancel",null)
+            .setPositiveButton("Add",(d,w)->{try{JSONArray members=new JSONArray();for(String part:ids.getText().toString().split(",")){String v=part.trim();if(!v.isEmpty())members.put(Long.parseLong(v));}
+                JSONObject body=new JSONObject();body.put("memberIds",members);
+                ApiClient.request(this,"POST","/api/chats/"+chatId+"/members",body,true,new ApiClient.Callback(){
+                    public void onSuccess(JSONObject result){info("Group members added.");}
+                    public void onError(String error){info("Could not add members: "+error);}
+                });
+            }catch(Exception ex){info("Enter valid numeric member IDs.");}}).show();
+    }
+    private void leaveGroupChat(long chatId) {
+        new AlertDialog.Builder(this).setTitle("Leave Group?").setMessage("You will no longer receive messages from this group.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Leave",(d,w)->{
+                ApiClient.request(this,"DELETE","/api/chats/"+chatId+"/members/"+getCurrentUserId(),null,true,new ApiClient.Callback(){
+                    public void onSuccess(JSONObject result){info("You left the group.");loadChats();}
+                    public void onError(String error){info("Could not leave group: "+error);}
+                });
+            }).show();
+    }
+    private long getCurrentUserId() {
+        return getSharedPreferences("raviko_session",MODE_PRIVATE).getLong("user_id",-1L);
     }
 
     private void openChat(long chatId,String title) {
