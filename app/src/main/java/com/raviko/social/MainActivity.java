@@ -88,17 +88,51 @@ public class MainActivity extends Activity {
     }
 
     private boolean handleIncomingShare(Intent intent) {
-        if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) return false;
+        if (intent == null) return false;
+        String action = intent.getAction();
+        if (!Intent.ACTION_SEND.equals(action) && !Intent.ACTION_SEND_MULTIPLE.equals(action)) return false;
+
         String shared = intent.getStringExtra(Intent.EXTRA_TEXT);
-        if (shared == null || shared.trim().isEmpty()) return false;
+        if (shared == null) shared = "";
         shared = shared.trim();
-        if (extractFacebookUrl(shared).isEmpty()) {
-            posts.add(0, new Post(shared, "", "", false));
-        } else {
-            boolean duplicate = false;
-            for (Post post : posts) if (shared.equals(post.body)) { duplicate = true; break; }
-            if (!duplicate) posts.add(0, new Post(shared, "", "", false));
+        Uri sharedMedia = null;
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                sharedMedia = intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri.class);
+            } else {
+                //noinspection deprecation
+                sharedMedia = (Uri) intent.getParcelableExtra(Intent.EXTRA_STREAM);
+            }
+            if (sharedMedia == null && intent.getClipData() != null
+                    && intent.getClipData().getItemCount() > 0) {
+                sharedMedia = intent.getClipData().getItemAt(0).getUri();
+            }
+        } catch (Exception ex) {
+            android.util.Log.w("RAVIKO", "Could not read shared media URI", ex);
         }
+
+        String localPath = "";
+        String type = "";
+        if (sharedMedia != null) {
+            try {
+                String mime = intent.getType();
+                if (mime == null || mime.trim().isEmpty()) mime = getContentResolver().getType(sharedMedia);
+                type = mime != null && mime.toLowerCase(java.util.Locale.ROOT).startsWith("video/")
+                        ? "video" : "image";
+                Uri copied = copyMediaIntoAppStorage(sharedMedia, mime);
+                localPath = copied.toString();
+            } catch (Exception ex) {
+                android.util.Log.e("RAVIKO", "Incoming shared media could not be copied", ex);
+                info("The shared file could not be imported. Please save it to your phone and share it again.");
+            }
+        }
+
+        if (shared.isEmpty() && localPath.isEmpty()) return false;
+        boolean duplicate = false;
+        for (Post post : posts) {
+            if (shared.equals(post.body) && localPath.equals(post.media)) { duplicate = true; break; }
+        }
+        if (!duplicate) posts.add(0, new Post(shared, localPath, type, false));
         savePosts();
         return true;
     }
@@ -981,7 +1015,7 @@ public class MainActivity extends Activity {
                 TextView body=label(displayBody,16,Color.rgb(35,45,58),false);
                 body.setPadding(3,12,3,12); card.addView(body);
             }
-            if (facebookUrl.isEmpty() && post.media != null && !post.media.isEmpty()) {
+            if (post.media != null && !post.media.isEmpty()) {
                 Uri mediaUri = Uri.parse(post.media);
                 if ("video".equals(post.type)) {
                     // Feed autoplay: only the most-visible video plays, muted, while scrolling.
