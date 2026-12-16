@@ -256,46 +256,47 @@ public class MainActivity extends Activity {
         root.setBackgroundColor(Color.rgb(255,255,255));
         setContentView(root);
 
-        // RAVIKO Signature header: original dark-indigo and mint identity
+        // Original RAVIKO brand bar: compact controls, mint identity and no copied platform marks.
         LinearLayout top=new LinearLayout(this);
         top.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        top.setPadding(dp(14),dp(7),dp(12),dp(5));
-        top.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,new int[]{Color.rgb(18,38,58),Color.rgb(27,74,79)}));
-        TextView brand=label("RAVIKO",27,Color.rgb(151,239,210),true);
+        top.setPadding(dp(16),dp(8),dp(14),dp(8));
+        top.setBackground(new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{Color.rgb(16,39,57),Color.rgb(25,83,78)}));
+        TextView brand=label("RAVIKO",26,Color.rgb(151,239,210),true);
         brand.setSingleLine(true);
-        brand.setMaxLines(1);
-        brand.setEllipsize(android.text.TextUtils.TruncateAt.END);
         brand.setIncludeFontPadding(false);
         brand.setPadding(0,0,dp(8),0);
-        top.addView(brand,new LinearLayout.LayoutParams(0,dp(48),1));
-        Button create=actionButton("＋",Color.WHITE,Color.rgb(25,35,50));
-        create.setTextSize(27);
-        create.setMinWidth(dp(42)); create.setPadding(0,0,0,0);
+        top.addView(brand,new LinearLayout.LayoutParams(0,dp(46),1));
+        TextView create=centeredLabel("＋",25,Color.WHITE,true);
+        create.setBackground(panelShape(0x22FFFFFF,22));
         create.setOnClickListener(v->composePost());
-        Button search=actionButton("⌕",Color.WHITE,Color.rgb(25,35,50));
-        search.setTextSize(28);
-        search.setMinWidth(dp(42)); search.setPadding(0,0,0,0);
+        TextView search=centeredLabel("⌕",26,Color.WHITE,true);
+        search.setBackground(panelShape(0x22FFFFFF,22));
         search.setOnClickListener(v->searchPeople());
-        Button messages=actionButton("●",Color.WHITE,Color.rgb(25,35,50));
-        messages.setTextSize(18);
-        messages.setMinWidth(dp(38)); messages.setPadding(0,0,0,0);
-        messages.setOnClickListener(v->showProfile());
-        top.addView(create,new LinearLayout.LayoutParams(dp(42),dp(44))); top.addView(search,new LinearLayout.LayoutParams(dp(42),dp(44))); top.addView(messages,new LinearLayout.LayoutParams(dp(38),dp(44)));
+        TextView inbox=centeredLabel("✉",20,Color.WHITE,true);
+        inbox.setBackground(panelShape(0x22FFFFFF,22));
+        inbox.setOnClickListener(v->showProfile());
+        for(TextView control:new TextView[]{create,search,inbox}){
+            LinearLayout.LayoutParams controlParams=new LinearLayout.LayoutParams(dp(42),dp(42));
+            controlParams.setMargins(dp(5),0,0,0);
+            top.addView(control,controlParams);
+        }
         root.addView(top);
 
         // RAVIKO discovery navigation
         LinearLayout tabs=new LinearLayout(this);
         tabs.setGravity(android.view.Gravity.CENTER);
         tabs.setBackgroundColor(Color.WHITE);
-        String[][] tabData={{"⌂","Home"},{"▣","Videos"},{"♧","Friends"},{"♧","Alerts"},{"☺","Profile"}};
+        String[][] tabData={{"⌂","Home"},{"▷","Watch"},{"♙","People"},{"◉","Activity"},{"◇","Me"}};
         for(int i=0;i<tabData.length;i++){
             final int index=i;
             LinearLayout tab=column();
             tab.setGravity(android.view.Gravity.CENTER);
-            TextView icon=centeredLabel(tabData[i][0],25,i==0?Color.rgb(24,119,242):Color.rgb(75,85,98),true);
-            TextView caption=centeredLabel(tabData[i][1],10,i==0?Color.rgb(24,119,242):Color.rgb(90,98,108),false);
+            TextView icon=centeredLabel(tabData[i][0],22,i==0?Color.rgb(25,126,151):Color.rgb(78,91,105),true);
+            TextView caption=centeredLabel(tabData[i][1],11,i==0?Color.rgb(25,126,151):Color.rgb(90,98,108),true);
             tab.addView(icon); tab.addView(caption);
-            if(i==0){ View line=new View(this);line.setBackgroundColor(Color.rgb(24,119,242));tab.addView(line,new LinearLayout.LayoutParams(-1,dp(3))); }
+            if(i==0){ View line=new View(this);line.setBackgroundColor(Color.rgb(25,126,151));tab.addView(line,new LinearLayout.LayoutParams(-1,dp(3))); }
             tab.setOnClickListener(v->{
                 if(index==0) showHome();
                 else if(index==1) showVideos();
@@ -1053,7 +1054,7 @@ public class MainActivity extends Activity {
                     PlayerView inlinePlayerView=new PlayerView(this);
                     inlinePlayerView.setUseController(false);
                     // Fill the full feed width like Instagram; crop excess frame edges instead of showing side bars.
-                    inlinePlayerView.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
+                    inlinePlayerView.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
                     videoFrame.addView(inlinePlayerView,new android.widget.FrameLayout.LayoutParams(-1,-1));
                     ExoPlayer inlinePlayer=new ExoPlayer.Builder(this).build();
                     activePlayers.add(inlinePlayer);
@@ -1064,7 +1065,7 @@ public class MainActivity extends Activity {
                     inlinePlayer.setRepeatMode(Player.REPEAT_MODE_ONE);
                     inlinePlayer.setVolume(1f);
                     inlinePlayer.prepare();
-                    TextView soundToggle=centeredLabel("🔊",14,Color.WHITE,true);
+                    TextView soundToggle=centeredLabel("🔇",14,Color.WHITE,true);
                     soundToggle.setBackground(panelShape(0x99000000,18));
                     android.widget.FrameLayout.LayoutParams soundParams=new android.widget.FrameLayout.LayoutParams(dp(42),dp(36),android.view.Gravity.TOP|android.view.Gravity.RIGHT);
                     soundParams.setMargins(0,dp(8),dp(8),0);
