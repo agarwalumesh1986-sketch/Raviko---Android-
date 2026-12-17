@@ -293,7 +293,7 @@ public final class ApiClient {
                 try (OutputStream out = connection.getOutputStream(); InputStream in = uploadStream) {
                     if (in == null) throw new IllegalStateException("Could not read the selected file.");
                     out.write(headerBytes);
-                    byte[] buffer = new byte[8192]; int count; long total = 0;
+                    byte[] buffer = new byte[64 * 1024]; int count; long total = 0;
                     while ((count = in.read(buffer)) != -1) {
                         total += count;
                         if (total > 100L * 1024 * 1024) throw new IllegalStateException("File exceeds 100 MB. Please choose a smaller file.");
