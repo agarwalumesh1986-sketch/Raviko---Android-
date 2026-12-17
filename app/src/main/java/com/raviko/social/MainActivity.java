@@ -332,28 +332,9 @@ public class MainActivity extends Activity {
         ScrollView scroll=new ScrollView(this);
         scroll.setFillViewport(false);
         scroll.setOnScrollChangeListener((android.view.View v,int sx,int sy,int oldSx,int oldSy)->{
-            int best=-1; float bestVisible=0f;
-            int[] scrollLocation=new int[2]; scroll.getLocationOnScreen(scrollLocation);
-            int viewportTop=scrollLocation[1];
-            int viewportBottom=viewportTop+scroll.getHeight();
-            for(int i=0;i<feedVideoFrames.size();i++){
-                android.widget.FrameLayout frame=feedVideoFrames.get(i);
-                if(frame.getHeight()<=0) continue;
-                int[] location=new int[2]; frame.getLocationOnScreen(location);
-                int topVisible=Math.max(location[1],viewportTop);
-                int bottomVisible=Math.min(location[1]+frame.getHeight(),viewportBottom);
-                float visible=Math.max(0,bottomVisible-topVisible)/(float)frame.getHeight();
-                if(visible>bestVisible){bestVisible=visible;best=i;}
-            }
-            for(int i=0;i<feedVideoPlayers.size();i++){
-                ExoPlayer p=feedVideoPlayers.get(i);
-                if(i==best && bestVisible>=0.55f){p.setPlayWhenReady(true);}
-                else {
-                    p.setPlayWhenReady(false);
-                    p.setVolume(0f);
-                }
-            }
+            updateFeedVideoPlayback(scroll);
         });
+        scroll.post(() -> updateFeedVideoPlayback(scroll));
         LinearLayout content=column();
         content.setBackgroundColor(Color.rgb(246,247,249));
 
@@ -877,6 +858,36 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void updateFeedVideoPlayback(ScrollView scroll) {
+        if (scroll == null || feedVideoPlayers.isEmpty()) return;
+        int best = -1;
+        float bestVisible = 0f;
+        int[] scrollLocation = new int[2];
+        scroll.getLocationOnScreen(scrollLocation);
+        int viewportTop = scrollLocation[1];
+        int viewportBottom = viewportTop + scroll.getHeight();
+        for (int i = 0; i < feedVideoFrames.size(); i++) {
+            android.widget.FrameLayout frame = feedVideoFrames.get(i);
+            if (frame.getHeight() <= 0) continue;
+            int[] location = new int[2];
+            frame.getLocationOnScreen(location);
+            int topVisible = Math.max(location[1], viewportTop);
+            int bottomVisible = Math.min(location[1] + frame.getHeight(), viewportBottom);
+            float visible = Math.max(0, bottomVisible - topVisible) / (float) frame.getHeight();
+            if (visible > bestVisible) {
+                bestVisible = visible;
+                best = i;
+            }
+        }
+        boolean hasVisibleVideo = best >= 0 && bestVisible >= 0.55f;
+        for (int i = 0; i < feedVideoPlayers.size(); i++) {
+            ExoPlayer player = feedVideoPlayers.get(i);
+            boolean isActive = hasVisibleVideo && i == best;
+            player.setPlayWhenReady(isActive);
+            player.setVolume(isActive ? 1f : 0f);
+        }
+    }
+
     private void releasePlayers() {
         feedVideoFrames.clear();
         feedVideoPlayers.clear();
@@ -1097,8 +1108,8 @@ public class MainActivity extends Activity {
                     inlinePlayerView.setPlayer(inlinePlayer);
                     inlinePlayer.setMediaItem(MediaItem.fromUri(mediaUri));
                     inlinePlayer.setRepeatMode(Player.REPEAT_MODE_ONE);
-                    // Feed autoplay stays muted until the user explicitly enables sound.
-                    inlinePlayer.setVolume(0f);
+                    // The currently visible feed video plays with sound; off-screen players are muted by the scroll manager.
+                    inlinePlayer.setVolume(1f);
                     inlinePlayer.addListener(new Player.Listener(){
                         @Override public void onVideoSizeChanged(androidx.media3.common.VideoSize size){
                             if(size.width<=0||size.height<=0) return;
