@@ -2838,9 +2838,34 @@ public class MainActivity extends Activity {
     private void showGroupMembers(long chatId) {
         ApiClient.request(this,"GET","/api/chats/"+chatId+"/members",null,true,new ApiClient.Callback(){
             public void onSuccess(JSONObject result){
-                JSONArray rows=result.optJSONArray("items");StringBuilder text=new StringBuilder();
-                if(rows!=null)for(int i=0;i<rows.length();i++){JSONObject x=rows.optJSONObject(i);if(x!=null)text.append(x.optString("name")).append(" (ID: ").append(x.optLong("id")).append(")\n");}
-                info(text.length()==0?"No members found.":text.toString());
+                JSONArray rows=result.optJSONArray("items");
+                if(rows==null||rows.length()==0){info("No members found.");return;}
+                ArrayList<JSONObject> members=new ArrayList<>();
+                ArrayList<String> names=new ArrayList<>();
+                for(int i=0;i<rows.length();i++){
+                    JSONObject x=rows.optJSONObject(i);
+                    if(x!=null){
+                        members.add(x);
+                        names.add(x.optString("name","Member")+"  ·  ID "+x.optLong("id"));
+                    }
+                }
+                new AlertDialog.Builder(MainActivity.this).setTitle("Group Members · Select to manage")
+                    .setItems(names.toArray(new String[0]),(dialog,index)->{
+                        JSONObject selected=members.get(index);
+                        long userId=selected.optLong("id");
+                        String memberName=selected.optString("name","Member");
+                        new AlertDialog.Builder(MainActivity.this).setTitle(memberName)
+                            .setItems(new String[]{"Remove member"},(d,choice)->
+                                new AlertDialog.Builder(MainActivity.this).setTitle("Remove "+memberName+"?")
+                                    .setMessage("Only the group creator can remove another member. The server will verify permission.")
+                                    .setNegativeButton("Cancel",null)
+                                    .setPositiveButton("Remove",(confirm,w)->
+                                        ApiClient.request(MainActivity.this,"DELETE","/api/chats/"+chatId+"/members/"+userId,null,true,new ApiClient.Callback(){
+                                            public void onSuccess(JSONObject response){info("Member removed from group.");showGroupMembers(chatId);}
+                                            public void onError(String error){info("Could not remove member: "+error);}
+                                        })).show()
+                            ).setNegativeButton("Close",null).show();
+                    }).setNegativeButton("Close",null).show();
             }
             public void onError(String error){info("Could not load group members: "+error);}
         });
