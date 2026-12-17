@@ -64,6 +64,18 @@ public class SocialController {
   long uid=me(req);
   return db.queryForList("SELECT f.id,f.sender_id AS senderId,u.name AS senderName,f.created_at AS createdAt FROM friend_requests f JOIN users u ON u.id=f.sender_id WHERE f.receiver_id=? AND f.status='pending' ORDER BY f.created_at DESC",uid);
  }
+ @GetMapping("/friend-requests/sent")
+ public List<Map<String,Object>> sentRequests(HttpServletRequest req) {
+  long uid=me(req);
+  return db.queryForList("SELECT f.id,f.receiver_id AS receiverId,u.name AS receiverName,f.created_at AS createdAt FROM friend_requests f JOIN users u ON u.id=f.receiver_id WHERE f.sender_id=? AND f.status='pending' ORDER BY f.created_at DESC",uid);
+ }
+ @DeleteMapping("/friend-requests/{requestId}")
+ public Map<String,Object> cancelFriendRequest(@PathVariable long requestId,HttpServletRequest req) {
+  long uid=me(req);
+  int n=db.update("UPDATE friend_requests SET status='cancelled',updated_at=? WHERE id=? AND sender_id=? AND status='pending'",LocalDateTime.now(),requestId,uid);
+  if(n==0) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Pending sent request not found");
+  return Map.of("requestId",requestId,"status","cancelled");
+ }
  @PostMapping("/friend-requests/{requestId}/accept")
  public Map<String,Object> accept(@PathVariable long requestId,HttpServletRequest req) {
   long uid=me(req);
