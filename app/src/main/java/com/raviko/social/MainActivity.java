@@ -63,9 +63,13 @@ public class MainActivity extends Activity {
 
     private static class Post {
         String body, media, type;
+        long onlineId;
         boolean liked, disliked;
         Post(String body, String media, String type, boolean liked) {
-            this.body = body; this.media = media; this.type = type; this.liked = liked;
+            this(body,media,type,liked,0L);
+        }
+        Post(String body, String media, String type, boolean liked, long onlineId) {
+            this.body = body; this.media = media; this.type = type; this.liked = liked; this.onlineId=onlineId;
         }
     }
 
@@ -1098,7 +1102,9 @@ public class MainActivity extends Activity {
             author.addView(identity);
             TextView more=label("⋯",23,Color.rgb(90,98,108),true);
             more.setGravity(android.view.Gravity.CENTER);
-            author.addView(more,new LinearLayout.LayoutParams(dp(34),dp(40)));
+            more.setContentDescription("Post options: Edit or Delete");
+            more.setOnClickListener(v->showLocalPostOptions(post));
+            author.addView(more,new LinearLayout.LayoutParams(dp(44),dp(44)));
             card.addView(author);
             String facebookUrl = extractFacebookUrl(post.body);
             String displayBody = post.body == null ? "" : post.body;
@@ -1657,6 +1663,57 @@ public class MainActivity extends Activity {
                 }).show();
     }
 
+    private void showLocalPostOptions(Post post) {
+        if(post==null) return;
+        new AlertDialog.Builder(this).setTitle("Post options")
+            .setItems(new String[]{"Edit","Delete"},(dialog,which)->{
+                if(which==0) editLocalPost(post);
+                else if(which==1) deleteLocalPost(post);
+            }).show();
+    }
+
+    private void editLocalPost(Post post) {
+        EditText body=new EditText(this);
+        body.setHint("Post text or caption");
+        body.setMinLines(2);
+        body.setText(post.body==null?"":post.body);
+        new AlertDialog.Builder(this).setTitle("Edit your post").setView(body)
+            .setNegativeButton("Cancel",null).setPositiveButton("Save",(dialog,which)->{
+                String updated=body.getText().toString().trim();
+                if(updated.isEmpty() && (post.media==null||post.media.isEmpty())){
+                    info("Post cannot be empty."); return;
+                }
+                if(post.onlineId>0 && !ApiClient.getToken(this).isEmpty()){
+                    JSONObject payload=new JSONObject();
+                    try{payload.put("body",updated);}catch(Exception ignored){}
+                    ApiClient.request(this,"PATCH","/api/posts/"+post.onlineId,payload,true,new ApiClient.Callback(){
+                        public void onSuccess(JSONObject result){post.body=updated;savePosts();renderPosts();info("Post updated.");}
+                        public void onError(String error){info("Could not update post: "+error);}
+                    });
+                } else {
+                    post.body=updated; savePosts(); renderPosts();
+                    info("Post updated on this device.");
+                }
+            }).show();
+    }
+
+    private void deleteLocalPost(Post post) {
+        new AlertDialog.Builder(this).setTitle("Delete this post?")
+            .setMessage(post.onlineId>0
+                ?"This will delete your post from RAVIKO. This cannot be undone."
+                :"This post is saved only on this device. It will be removed from this device.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Delete",(dialog,which)->{
+                if(post.onlineId>0 && !ApiClient.getToken(this).isEmpty()){
+                    ApiClient.request(this,"DELETE","/api/posts/"+post.onlineId,null,true,new ApiClient.Callback(){
+                        public void onSuccess(JSONObject result){posts.remove(post);savePosts();renderPosts();info("Post deleted.");}
+                        public void onError(String error){info("Could not delete post: "+error);}
+                    });
+                } else {
+                    posts.remove(post);savePosts();renderPosts();info("Post removed from this device.");
+                }
+            }).show();
+    }
+
     private void composePost() {
         pendingMedia = null; pendingType = "";
         EditText input = new EditText(this); input.setHint("What would you like to share?");
@@ -1691,7 +1748,7 @@ public class MainActivity extends Activity {
                             ApiClient.createTextPost(MainActivity.this,publishedBody,mediaId,new ApiClient.Callback(){
                                 public void onSuccess(JSONObject result){
                                     uploadProgress.dismiss();
-                                    posts.add(0,new Post(body,mediaToUpload.toString(),localType,false)); savePosts(); showHome();
+                                    posts.add(0,new Post(body,mediaToUpload.toString(),localType,false,result.optLong("id",0L))); savePosts(); showHome();
                                     info("Media uploaded and post published.");
                                 }
                                 public void onError(String error){
@@ -1707,7 +1764,7 @@ public class MainActivity extends Activity {
                     });
                 } else if (!ApiClient.getToken(this).isEmpty()) {
                     ApiClient.createTextPost(this,body,new ApiClient.Callback(){
-                        public void onSuccess(JSONObject result){ posts.add(0,new Post(body,"","",false)); savePosts(); showHome(); info("Post published online."); }
+                        public void onSuccess(JSONObject result){ posts.add(0,new Post(body,"","",false,result.optLong("id",0L))); savePosts(); showHome(); info("Post published online."); }
                         public void onError(String message){ info("Could not publish post online: "+message+"\nThe post will be saved in the local demo."); posts.add(0,new Post(body,"","",false)); savePosts(); showHome(); }
                     });
                 } else {
@@ -1820,7 +1877,7 @@ public class MainActivity extends Activity {
         try {
             for (Post p : posts) {
                 JSONObject o = new JSONObject();
-                o.put("body", p.body); o.put("media", p.media); o.put("type", p.type); o.put("liked", p.liked); o.put("disliked", p.disliked);
+                o.put("body", p.body); o.put("media", p.media); o.put("type", p.type); o.put("liked", p.liked); o.put("disliked", p.disliked); o.put("onlineId",p.onlineId);
                 array.put(o);
             }
             prefs.edit().putString("posts", array.toString()).apply();
@@ -1832,7 +1889,7 @@ public class MainActivity extends Activity {
             JSONArray array = new JSONArray(raw);
             for (int i=0; i<array.length(); i++) {
                 JSONObject o = array.getJSONObject(i);
-                Post loaded = new Post(o.optString("body"), o.optString("media"), o.optString("type"), o.optBoolean("liked"));
+                Post loaded = new Post(o.optString("body"), o.optString("media"), o.optString("type"), o.optBoolean("liked"),o.optLong("onlineId",0L));
                 loaded.disliked = o.optBoolean("disliked");
                 posts.add(loaded);
             }
