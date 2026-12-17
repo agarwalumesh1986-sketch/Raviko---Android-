@@ -28,7 +28,9 @@ public class CallController {
   return ids.get(0);
  }
  private Map<String,Object> call(long id,long uid){
-  List<Map<String,Object>> rows=db.queryForList("SELECT id,caller_id AS callerId,callee_id AS calleeId,media_type AS mediaType,status,created_at AS createdAt FROM call_sessions WHERE id=? AND (caller_id=? OR callee_id=?)",id,uid,uid);
+  List<Map<String,Object>> rows=db.query("SELECT id,caller_id,callee_id,media_type,status,created_at FROM call_sessions WHERE id=? AND (caller_id=? OR callee_id=?)",
+   (rs,n)->Map.of("id",rs.getLong("id"),"callerId",rs.getLong("caller_id"),"calleeId",rs.getLong("callee_id"),
+    "mediaType",rs.getString("media_type"),"status",rs.getString("status"),"createdAt",rs.getTimestamp("created_at").toString()),id,uid,uid);
   if(rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Call not found");
   return rows.get(0);
  }
