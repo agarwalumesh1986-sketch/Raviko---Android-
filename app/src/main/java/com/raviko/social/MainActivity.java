@@ -1632,7 +1632,7 @@ public class MainActivity extends Activity {
         intent.setType("image/*");
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-        try { startActivityForResult(Intent.createChooser(intent, "Choose RAVIKO profile photo"), PICK_MEDIA); }
+        try { startActivityForResult(intent, PICK_MEDIA); }
         catch (android.content.ActivityNotFoundException ex) { pickingProfilePhoto = false; info("No photo picker is available."); }
     }
 
@@ -1670,8 +1670,7 @@ public class MainActivity extends Activity {
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         try {
-            startActivityForResult(Intent.createChooser(intent,
-                    "Select photo or video for RAVIKO"), PICK_MEDIA);
+            startActivityForResult(intent, PICK_MEDIA);
         } catch (android.content.ActivityNotFoundException ex) {
             info("No file picker is available. Please install or enable Files by Google.");
         }
