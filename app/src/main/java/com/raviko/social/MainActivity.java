@@ -328,8 +328,10 @@ public class MainActivity extends Activity {
             }
             for(int i=0;i<feedVideoPlayers.size();i++){
                 ExoPlayer p=feedVideoPlayers.get(i);
-                if(i==best && bestVisible>=0.55f){p.setPlayWhenReady(true);}
-                else p.setPlayWhenReady(false);
+                boolean isVisibleVideo = i==best && bestVisible>=0.55f;
+                // A video outside the active viewport must be both paused and muted.
+                p.setVolume(isVisibleVideo ? 1f : 0f);
+                p.setPlayWhenReady(isVisibleVideo);
             }
         });
         LinearLayout content=column();
@@ -1597,19 +1599,33 @@ public class MainActivity extends Activity {
                 if (!ApiClient.getToken(this).isEmpty() && pendingMedia != null) {
                     Uri mediaToUpload = pendingMedia;
                     String localType = pendingType;
+                    android.app.ProgressDialog uploadProgress = new android.app.ProgressDialog(this);
+                    uploadProgress.setTitle("RAVIKO");
+                    uploadProgress.setMessage("Uploading " + ("video".equalsIgnoreCase(localType) ? "video" : "photo") + "…");
+                    uploadProgress.setIndeterminate(true);
+                    uploadProgress.setCancelable(false);
+                    uploadProgress.show();
                     ApiClient.uploadMedia(this,mediaToUpload,new ApiClient.Callback(){
                         public void onSuccess(JSONObject uploaded){
+                            uploadProgress.setMessage("Upload complete. Publishing post…");
                             String mediaId=uploaded.optString("id","");
                             String publishedBody=body;
                             ApiClient.createTextPost(MainActivity.this,publishedBody,mediaId,new ApiClient.Callback(){
                                 public void onSuccess(JSONObject result){
+                                    if(uploadProgress.isShowing()) uploadProgress.dismiss();
                                     posts.add(0,new Post(body,mediaToUpload.toString(),localType,false)); savePosts(); showHome();
                                     info("Media uploaded and post published.");
                                 }
-                                public void onError(String error){ info("Media uploaded, but the post was not published: "+error+" | Media ID: "+mediaId); }
+                                public void onError(String error){
+                                    if(uploadProgress.isShowing()) uploadProgress.dismiss();
+                                    info("Media uploaded, but the post was not published: "+error+" | Media ID: "+mediaId);
+                                }
                             });
                         }
-                        public void onError(String error){ info("Could not upload media: "+error+"\nThe file will remain saved on this device."); }
+                        public void onError(String error){
+                            if(uploadProgress.isShowing()) uploadProgress.dismiss();
+                            info("Could not upload media: "+error+"\nThe file will remain saved on this device.");
+                        }
                     });
                 } else if (!ApiClient.getToken(this).isEmpty()) {
                     ApiClient.createTextPost(this,body,new ApiClient.Callback(){
