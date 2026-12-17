@@ -312,8 +312,22 @@ public class MainActivity extends Activity {
 
         ScrollView scroll=new ScrollView(this);
         scroll.setFillViewport(false);
+        // Any user scroll immediately silences every feed player. The visibility
+        // pass below then starts only a video that occupies at least half the viewport.
+        scroll.setOnTouchListener((view,event)->{
+            if(event.getAction()==android.view.MotionEvent.ACTION_DOWN
+                    || event.getAction()==android.view.MotionEvent.ACTION_MOVE){
+                for(ExoPlayer player:feedVideoPlayers){
+                    player.setVolume(0f);
+                    player.setPlayWhenReady(false);
+                    player.pause();
+                }
+            }
+            return false;
+        });
         scroll.setOnScrollChangeListener((android.view.View v,int sx,int sy,int oldSx,int oldSy)->{
             int best=-1; float bestVisible=0f;
+            int bestVisiblePixels=0;
             int[] scrollLocation=new int[2]; scroll.getLocationOnScreen(scrollLocation);
             int viewportTop=scrollLocation[1];
             int viewportBottom=viewportTop+scroll.getHeight();
@@ -323,18 +337,24 @@ public class MainActivity extends Activity {
                 int[] location=new int[2]; frame.getLocationOnScreen(location);
                 int topVisible=Math.max(location[1],viewportTop);
                 int bottomVisible=Math.min(location[1]+frame.getHeight(),viewportBottom);
-                float visible=Math.max(0,bottomVisible-topVisible)/(float)frame.getHeight();
-                if(visible>bestVisible){bestVisible=visible;best=i;}
+                int visiblePixels=Math.max(0,bottomVisible-topVisible);
+                float visible=visiblePixels/(float)frame.getHeight();
+                if(visiblePixels>bestVisiblePixels){
+                    bestVisiblePixels=visiblePixels;
+                    bestVisible=visible;
+                    best=i;
+                }
             }
-            // First silence and pause every feed video, so audio can never overlap.
-            for (ExoPlayer player : feedVideoPlayers) {
+            // Always stop all videos first, including when the visible item is a photo.
+            for(ExoPlayer player:feedVideoPlayers){
                 player.setVolume(0f);
                 player.setPlayWhenReady(false);
                 player.pause();
             }
-            // Then enable sound and playback for only the most-visible video.
-            if (best >= 0 && bestVisible >= 0.55f && best < feedVideoPlayers.size()) {
-                ExoPlayer visiblePlayer = feedVideoPlayers.get(best);
+            // Play with sound only when a video itself fills at least half the screen.
+            if(best>=0 && best<feedVideoPlayers.size()
+                    && bestVisiblePixels>=Math.max(1,scroll.getHeight()/2)){
+                ExoPlayer visiblePlayer=feedVideoPlayers.get(best);
                 visiblePlayer.setVolume(1f);
                 visiblePlayer.setPlayWhenReady(true);
             }
