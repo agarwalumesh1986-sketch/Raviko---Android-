@@ -124,7 +124,7 @@ public final class ApiClient {
 
     public static void loadFeed(Context context, int page, int size, Callback callback) {
         request(context, "GET", "/api/posts?page=" + Math.max(0, page)
-                + "&size=" + Math.max(1, Math.min(size, 50)), null, false, callback);
+                + "&size=" + Math.max(1, Math.min(size, 50)), null, true, callback);
     }
 
     public static void createTextPost(Context context, String text, Callback callback) {
