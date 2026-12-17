@@ -270,8 +270,9 @@ public final class ApiClient {
                 URL url = new URL(base + "/api/media");
                 connection = (HttpURLConnection) url.openConnection();
                 connection.setRequestMethod("POST");
-                connection.setConnectTimeout(TIMEOUT_MS);
-                connection.setReadTimeout(300000);
+                // Render may need time to wake a sleeping service before accepting a large video upload.
+                connection.setConnectTimeout(60000);
+                connection.setReadTimeout(600000);
                 connection.setDoOutput(true);
                 connection.setRequestProperty("Authorization", "Bearer " + token);
                 connection.setRequestProperty("Accept", "application/json");
