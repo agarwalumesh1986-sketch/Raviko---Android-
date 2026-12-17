@@ -326,12 +326,17 @@ public class MainActivity extends Activity {
                 float visible=Math.max(0,bottomVisible-topVisible)/(float)frame.getHeight();
                 if(visible>bestVisible){bestVisible=visible;best=i;}
             }
-            for(int i=0;i<feedVideoPlayers.size();i++){
-                ExoPlayer p=feedVideoPlayers.get(i);
-                boolean isVisibleVideo = i==best && bestVisible>=0.55f;
-                // A video outside the active viewport must be both paused and muted.
-                p.setVolume(isVisibleVideo ? 1f : 0f);
-                p.setPlayWhenReady(isVisibleVideo);
+            // First silence and pause every feed video, so audio can never overlap.
+            for (ExoPlayer player : feedVideoPlayers) {
+                player.setVolume(0f);
+                player.setPlayWhenReady(false);
+                player.pause();
+            }
+            // Then enable sound and playback for only the most-visible video.
+            if (best >= 0 && bestVisible >= 0.55f && best < feedVideoPlayers.size()) {
+                ExoPlayer visiblePlayer = feedVideoPlayers.get(best);
+                visiblePlayer.setVolume(1f);
+                visiblePlayer.setPlayWhenReady(true);
             }
         });
         LinearLayout content=column();
