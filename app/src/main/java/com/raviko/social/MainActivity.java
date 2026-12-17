@@ -1787,7 +1787,56 @@ public class MainActivity extends Activity {
             card.addView(share,new LinearLayout.LayoutParams(-1,-2));
             list.addView(card,cardParams);
         }
-        if(count==0) list.addView(label("No local videos yet. Choose a video from your gallery or record one to create a post.",15,Color.DKGRAY,false));
+        if(count==0) {
+            TextView status=label("Loading your published videos…",15,Color.DKGRAY,false);
+            list.addView(status);
+            ApiClient.loadFeed(this,0,50,new ApiClient.Callback(){
+                public void onSuccess(JSONObject response) {
+                    JSONArray items=response.optJSONArray("items");
+                    int onlineVideos=0;
+                    if(items!=null) {
+                        for(int i=0;i<items.length();i++) {
+                            JSONObject post=items.optJSONObject(i);
+                            if(post==null) continue;
+                            String mediaId=post.optString("mediaId","");
+                            String mediaType=post.optString("mediaType","");
+                            if(mediaId.isEmpty() || !mediaType.toLowerCase(java.util.Locale.ROOT).startsWith("video/")) continue;
+                            onlineVideos++;
+                            LinearLayout card=column();
+                            card.setPadding(dp(10),dp(10),dp(10),dp(10));
+                            card.setBackground(panelShape(Color.WHITE,16));
+                            card.addView(label(post.optString("name","RAVIKO Member"),13,Color.DKGRAY,true));
+                            String body=post.optString("body","");
+                            if(!body.isEmpty()) card.addView(label(body,14,Color.BLACK,false));
+                            TextView loading=label("Loading video…",13,Color.GRAY,false);
+                            card.addView(loading);
+                            list.addView(card,new LinearLayout.LayoutParams(-1,-2));
+                            ApiClient.downloadMedia(MainActivity.this,mediaId,new ApiClient.MediaFileCallback(){
+                                public void onSuccess(java.io.File file) {
+                                    if(isFinishing()||isDestroyed()) return;
+                                    card.removeView(loading);
+                                    VideoView player=new VideoView(MainActivity.this);
+                                    player.setVideoPath(file.getAbsolutePath());
+                                    player.setBackgroundColor(Color.BLACK);
+                                    player.setOnPreparedListener(mp->{mp.setLooping(false); player.setVideoScalingMode(android.media.MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING);});
+                                    player.setOnErrorListener((mp,what,extra)->{loading.setText("This video could not be played.");return true;});
+                                    Button play=actionButton("▶ Play Video",blue,Color.WHITE);
+                                    play.setOnClickListener(v->{player.start();});
+                                    card.addView(player,new LinearLayout.LayoutParams(-1,dp(300)));
+                                    card.addView(play,new LinearLayout.LayoutParams(-1,-2));
+                                }
+                                public void onError(String error) { loading.setText("Video could not be loaded: "+error); }
+                            });
+                        }
+                    }
+                    if(onlineVideos==0) status.setText("No published videos found. Choose a video from your gallery to create a post.");
+                    else list.removeView(status);
+                }
+                public void onError(String error) {
+                    status.setText("Could not load published videos: "+error);
+                }
+            });
+        }
         scroll.addView(list);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         addNav();
