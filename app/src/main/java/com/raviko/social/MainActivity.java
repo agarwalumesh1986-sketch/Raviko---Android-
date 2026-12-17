@@ -49,6 +49,7 @@ public class MainActivity extends Activity {
     private static final int RECORD_VIDEO = 702;
     private SharedPreferences prefs;
     private String currentUserName = "RAVIKO Member";
+    private long currentUserId = -1L;
     private String currentUserAvatarUrl = "";
     private final ArrayList<ExoPlayer> activePlayers = new ArrayList<>();
     private final ArrayList<android.widget.FrameLayout> feedVideoFrames = new ArrayList<>();
@@ -569,7 +570,7 @@ public class MainActivity extends Activity {
                     TextView menu=label("•••",22,Color.DKGRAY,true); menu.setPadding(dp(12),dp(4),dp(8),dp(4));
                     postHeader.addView(menu);
                     card.addView(postHeader);
-                    menu.setOnClickListener(v->showOnlinePostMenu(post));
+                    menu.setOnClickListener(v->showOnlinePostMenu(post,bodyText));
                     TextView bodyText=label(post.optString("body",""),16,Color.BLACK,false);
                     bodyText.setPadding(dp(12),dp(4),dp(12),dp(8));
                     bodyText.setMaxLines(4); bodyText.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -706,13 +707,14 @@ public class MainActivity extends Activity {
         prefs.edit().putStringSet("raviko_saved_online_posts",saved).apply();
         info(saved.contains(key)?"Post saved on this device.":"Post removed from Saved on this device.");
     }
-    private void showOnlinePostMenu(JSONObject post) {
+    private void showOnlinePostMenu(JSONObject post,TextView bodyText) {
         long id=post.optLong("id"),ownerId=post.optLong("userId");
         String owner=post.optString("name","RAVIKO Member");
         boolean own=ownerId==currentUserId;
         String[] options={"Show more","Show less",isOnlinePostSaved(id)?"Unsave post":"Save post","Report post","Report to group admins","More options"};
         new AlertDialog.Builder(this).setItems(options,(dialog,which)->{
-            if(which==2) toggleOnlinePostSaved(id);
+            if(which==0||which==1){ boolean show=which==0; bodyText.setMaxLines(show?Integer.MAX_VALUE:4); bodyText.setEllipsize(show?null:android.text.TextUtils.TruncateAt.END); }
+            else if(which==2) toggleOnlinePostSaved(id);
             else if(which==3) reportOnlinePost(id);
             else if(which==4) reportOnlinePost(id);
             else if(which==5){
@@ -725,7 +727,7 @@ public class MainActivity extends Activity {
                     else if("Delete post".equals(selected)) deleteOnlinePost(id);
                     else blockPerson(ownerId,owner);
                 }).setNegativeButton("Cancel",null).show();
-            } else info("Use Show more or Show less on the post text to expand or collapse it.");
+            }
         }).setNegativeButton("Close",null).show();
     }
 
@@ -1076,6 +1078,7 @@ public class MainActivity extends Activity {
         if(ApiClient.getToken(this).isEmpty()) return;
         ApiClient.request(this,"GET","/api/profile",null,true,new ApiClient.Callback(){
             public void onSuccess(JSONObject profile){
+                currentUserId=profile.optLong("id",-1L);
                 String name=profile.optString("name", "RAVIKO Member").trim();
                 String avatar=profile.optString("avatarUrl", "").trim();
                 if(name.isEmpty()) name="RAVIKO Member";
