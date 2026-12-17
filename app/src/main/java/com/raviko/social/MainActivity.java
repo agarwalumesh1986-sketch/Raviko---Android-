@@ -2976,6 +2976,31 @@ public class MainActivity extends Activity {
         final AlertDialog dialog=new AlertDialog.Builder(this).setTitle("RAVIKO Chat")
             .setView(panel).setNegativeButton("Close",null)
             .setNeutralButton("↻ Refresh",(d,w)->openChat(chatId,title)).create();
+        Handler refreshHandler=new Handler(Looper.getMainLooper());
+        final Runnable[] refreshTask=new Runnable[1];
+        refreshTask[0]=new Runnable(){
+            public void run(){
+                if(!dialog.isShowing()) return;
+                ApiClient.request(MainActivity.this,"GET","/api/chats/"+chatId+"/messages?limit=50",null,true,new ApiClient.Callback(){
+                    public void onSuccess(JSONObject result){
+                        JSONArray latest=result.optJSONArray("items");
+                        StringBuilder updated=new StringBuilder();
+                        if(latest!=null) for(int i=latest.length()-1;i>=0;i--){
+                            JSONObject item=latest.optJSONObject(i);
+                            if(item!=null) updated.append(item.optString("senderName","Member")).append(": ")
+                                .append(item.optString("body","")).append("\\n\\n");
+                        }
+                        String value=updated.length()==0?"Start this conversation.\\nSend your first message.":updated.toString();
+                        if(!value.contentEquals(messages.getText())){
+                            messages.setText(value);
+                            scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+                        }
+                    }
+                    public void onError(String error){ android.util.Log.w("RAVIKO","Chat refresh failed: "+error); }
+                });
+                if(dialog.isShowing()) refreshHandler.postDelayed(this,4000);
+            }
+        };
         send.setOnClickListener(v->{
             String body=input.getText().toString().trim();
             if(body.isEmpty()) return;
@@ -2987,7 +3012,9 @@ public class MainActivity extends Activity {
                 public void onError(String error){ send.setEnabled(true); info("Could not send message: "+error); }
             });
         });
+        dialog.setOnDismissListener(ignored -> refreshHandler.removeCallbacks(refreshTask[0]));
         dialog.show();
+        refreshHandler.postDelayed(refreshTask[0],4000);
     }
 
     private void loadNotifications() {
