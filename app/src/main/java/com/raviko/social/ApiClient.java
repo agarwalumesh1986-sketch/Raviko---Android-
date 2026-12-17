@@ -31,6 +31,8 @@ public final class ApiClient {
     private static final int TIMEOUT_MS = 15000;
 
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
+    // Isolate large media transfers from ordinary API requests.
+    private static final ExecutorService MEDIA_EXECUTOR = Executors.newFixedThreadPool(2);
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     public interface Callback {
@@ -45,7 +47,7 @@ public final class ApiClient {
     public static void downloadMedia(Context context,String mediaId,MediaFileCallback callback) {
         String base=getBaseUrl(context), token=getToken(context);
         if(base.isEmpty()||token.isEmpty()){ if(callback!=null) MAIN.post(()->callback.onError("Log in and connect to a server to view media.")); return; }
-        EXECUTOR.execute(()->{
+        MEDIA_EXECUTOR.execute(()->{
             HttpURLConnection connection=null;
             try {
                 connection=(HttpURLConnection)new URL(base+"/api/media/"+mediaId).openConnection();
@@ -166,7 +168,7 @@ public final class ApiClient {
         if (!base.startsWith("https://") && !base.startsWith("http://10.0.2.2") && !base.startsWith("http://localhost")) {
             deliverError(callback, "For security, use an HTTPS server address."); return;
         }
-        EXECUTOR.execute(() -> {
+        MEDIA_EXECUTOR.execute(() -> {
             HttpURLConnection connection = null;
             java.io.File normalizedImage = null;
             String boundary = "RavikoBoundary" + java.util.UUID.randomUUID().toString().replace("-", "");
@@ -270,8 +272,11 @@ public final class ApiClient {
                 URL url = new URL(base + "/api/media");
                 connection = (HttpURLConnection) url.openConnection();
                 connection.setRequestMethod("POST");
-                connection.setConnectTimeout(TIMEOUT_MS);
-                connection.setReadTimeout(300000);
+                connection.setConnectTimeout(30000);
+                // Mobile video uploads may take several minutes; allow a longer response wait.
+                connection.setReadTimeout(600000);
+                connection.setUseCaches(false);
+                connection.setDoInput(true);
                 connection.setDoOutput(true);
                 connection.setRequestProperty("Authorization", "Bearer " + token);
                 connection.setRequestProperty("Accept", "application/json");
