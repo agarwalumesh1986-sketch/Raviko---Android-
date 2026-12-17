@@ -316,6 +316,7 @@ public class MainActivity extends Activity {
             tab.addView(icon); tab.addView(caption);
             if(i==0){ View line=new View(this);line.setBackgroundColor(Color.rgb(25,126,151));tab.addView(line,new LinearLayout.LayoutParams(-1,dp(3))); }
             tab.setOnClickListener(v->{
+                pauseFeedAudio();
                 if(index==0) showHome();
                 else if(index==1) showVideos();
                 else if(index==2) searchPeople();
@@ -347,7 +348,10 @@ public class MainActivity extends Activity {
             for(int i=0;i<feedVideoPlayers.size();i++){
                 ExoPlayer p=feedVideoPlayers.get(i);
                 if(i==best && bestVisible>=0.55f){p.setPlayWhenReady(true);}
-                else p.setPlayWhenReady(false);
+                else {
+                    p.setPlayWhenReady(false);
+                    p.setVolume(0f);
+                }
             }
         });
         LinearLayout content=column();
@@ -863,6 +867,16 @@ public class MainActivity extends Activity {
         }
     }
 
+    // Stop feed video audio immediately when the user navigates to another screen.
+    private void pauseFeedAudio() {
+        for (ExoPlayer player : feedVideoPlayers) {
+            try {
+                player.setPlayWhenReady(false);
+                player.setVolume(0f);
+            } catch (Exception ignored) {}
+        }
+    }
+
     private void releasePlayers() {
         feedVideoFrames.clear();
         feedVideoPlayers.clear();
@@ -1083,7 +1097,8 @@ public class MainActivity extends Activity {
                     inlinePlayerView.setPlayer(inlinePlayer);
                     inlinePlayer.setMediaItem(MediaItem.fromUri(mediaUri));
                     inlinePlayer.setRepeatMode(Player.REPEAT_MODE_ONE);
-                    inlinePlayer.setVolume(1f);
+                    // Feed autoplay stays muted until the user explicitly enables sound.
+                    inlinePlayer.setVolume(0f);
                     inlinePlayer.addListener(new Player.Listener(){
                         @Override public void onVideoSizeChanged(androidx.media3.common.VideoSize size){
                             if(size.width<=0||size.height<=0) return;
