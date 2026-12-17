@@ -53,6 +53,7 @@ public class MainActivity extends Activity {
     private final ArrayList<ExoPlayer> activePlayers = new ArrayList<>();
     private final ArrayList<android.widget.FrameLayout> feedVideoFrames = new ArrayList<>();
     private final ArrayList<ExoPlayer> feedVideoPlayers = new ArrayList<>();
+    private ScrollView activeFeedScroll;
     private final ArrayList<VideoView> activePreviewViews = new ArrayList<>();
     private boolean rebuildFeedAfterFullscreen = false;
     private android.widget.FrameLayout activeFullscreenOverlay;
@@ -330,10 +331,12 @@ public class MainActivity extends Activity {
         root.addView(topDivider,new LinearLayout.LayoutParams(-1,dp(1)));
 
         ScrollView scroll=new ScrollView(this);
+        activeFeedScroll = scroll;
         scroll.setFillViewport(false);
         scroll.setOnScrollChangeListener((android.view.View v,int sx,int sy,int oldSx,int oldSy)->{
             updateFeedVideoPlayback(scroll);
         });
+        scroll.getViewTreeObserver().addOnGlobalLayoutListener(() -> updateFeedVideoPlayback(scroll));
         scroll.post(() -> updateFeedVideoPlayback(scroll));
         LinearLayout content=column();
         content.setBackgroundColor(Color.rgb(246,247,249));
@@ -860,31 +863,38 @@ public class MainActivity extends Activity {
 
     private void updateFeedVideoPlayback(ScrollView scroll) {
         if (scroll == null || feedVideoPlayers.isEmpty()) return;
+        // Fail closed: no audio unless the Activity and feed viewport are actually visible.
+        android.graphics.Rect viewport = new android.graphics.Rect();
+        boolean viewportVisible = hasWindowFocus()
+                && getWindow().getDecorView().getWindowVisibility() == View.VISIBLE
+                && scroll.isShown()
+                && scroll.getGlobalVisibleRect(viewport);
         int best = -1;
         float bestVisible = 0f;
-        int[] scrollLocation = new int[2];
-        scroll.getLocationOnScreen(scrollLocation);
-        int viewportTop = scrollLocation[1];
-        int viewportBottom = viewportTop + scroll.getHeight();
-        for (int i = 0; i < feedVideoFrames.size(); i++) {
-            android.widget.FrameLayout frame = feedVideoFrames.get(i);
-            if (frame.getHeight() <= 0) continue;
-            int[] location = new int[2];
-            frame.getLocationOnScreen(location);
-            int topVisible = Math.max(location[1], viewportTop);
-            int bottomVisible = Math.min(location[1] + frame.getHeight(), viewportBottom);
-            float visible = Math.max(0, bottomVisible - topVisible) / (float) frame.getHeight();
-            if (visible > bestVisible) {
-                bestVisible = visible;
-                best = i;
+        if (viewportVisible) {
+            for (int i = 0; i < feedVideoFrames.size() && i < feedVideoPlayers.size(); i++) {
+                android.widget.FrameLayout frame = feedVideoFrames.get(i);
+                android.graphics.Rect visibleFrame = new android.graphics.Rect();
+                if (!frame.isShown() || frame.getWindowVisibility() != View.VISIBLE
+                        || !frame.getGlobalVisibleRect(visibleFrame)) continue;
+                if (!visibleFrame.intersect(viewport)) continue;
+                long visibleArea = (long) visibleFrame.width() * visibleFrame.height();
+                long totalArea = (long) Math.max(1, frame.getWidth()) * Math.max(1, frame.getHeight());
+                float visibleFraction = visibleArea / (float) totalArea;
+                if (visibleFraction > bestVisible) {
+                    bestVisible = visibleFraction;
+                    best = i;
+                }
             }
         }
-        boolean hasVisibleVideo = best >= 0 && bestVisible >= 0.55f;
+        boolean hasVisibleVideo = viewportVisible && best >= 0 && bestVisible >= 0.55f;
         for (int i = 0; i < feedVideoPlayers.size(); i++) {
             ExoPlayer player = feedVideoPlayers.get(i);
             boolean isActive = hasVisibleVideo && i == best;
+            // Always mute first; then enable sound only on the one visible video.
+            player.setVolume(0f);
             player.setPlayWhenReady(isActive);
-            player.setVolume(isActive ? 1f : 0f);
+            if (isActive) player.setVolume(1f);
         }
     }
 
@@ -965,10 +975,27 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onPause() {
+        pauseFeedAudio();
         for (ExoPlayer player : activePlayers) {
             try { player.pause(); } catch (Exception ignored) {}
         }
         super.onPause();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (activeFeedScroll != null) {
+            activeFeedScroll.post(() -> updateFeedVideoPlayback(activeFeedScroll));
+        }
+    }
+
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (!hasFocus) {
+            pauseFeedAudio();
+        } else if (activeFeedScroll != null) {
+            activeFeedScroll.post(() -> updateFeedVideoPlayback(activeFeedScroll));
+        }
     }
 
     @Override protected void onDestroy() {
@@ -1108,8 +1135,9 @@ public class MainActivity extends Activity {
                     inlinePlayerView.setPlayer(inlinePlayer);
                     inlinePlayer.setMediaItem(MediaItem.fromUri(mediaUri));
                     inlinePlayer.setRepeatMode(Player.REPEAT_MODE_ONE);
-                    // The currently visible feed video plays with sound; off-screen players are muted by the scroll manager.
-                    inlinePlayer.setVolume(1f);
+                    // Start silent. The visibility manager enables sound only after confirming this video is on-screen.
+                    inlinePlayer.setVolume(0f);
+                    inlinePlayer.setPlayWhenReady(false);
                     inlinePlayer.addListener(new Player.Listener(){
                         @Override public void onVideoSizeChanged(androidx.media3.common.VideoSize size){
                             if(size.width<=0||size.height<=0) return;
