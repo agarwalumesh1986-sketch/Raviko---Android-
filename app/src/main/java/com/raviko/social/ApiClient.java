@@ -281,7 +281,11 @@ public final class ApiClient {
                         + "Content-Type: " + mime + "\r\n\r\n";
                 byte[] headerBytes = header.getBytes(StandardCharsets.UTF_8);
                 byte[] footerBytes = ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8);
-                if (uploadSize >= 0 && uploadSize <= 100L * 1024 * 1024) {
+                // Stream video bodies in chunks. This avoids fixed-length multipart
+                // framing problems when Android gallery providers expose inconsistent
+                // MP4 container lengths or metadata.
+                boolean videoUpload = mime != null && mime.toLowerCase(java.util.Locale.ROOT).startsWith("video/");
+                if (!videoUpload && uploadSize >= 0 && uploadSize <= 100L * 1024 * 1024) {
                     connection.setFixedLengthStreamingMode(headerBytes.length + uploadSize + footerBytes.length);
                 } else {
                     connection.setChunkedStreamingMode(64 * 1024);
@@ -295,7 +299,7 @@ public final class ApiClient {
                         if (total > 100L * 1024 * 1024) throw new IllegalStateException("File exceeds 100 MB. Please choose a smaller file.");
                         out.write(buffer, 0, count);
                     }
-                    if (uploadSize >= 0 && total != uploadSize)
+                    if (!videoUpload && uploadSize >= 0 && total != uploadSize)
                         throw new IllegalStateException("The selected file changed while uploading. Please select it again.");
                     out.write(footerBytes);
                 }
