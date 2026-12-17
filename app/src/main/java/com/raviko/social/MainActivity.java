@@ -1130,9 +1130,14 @@ public class MainActivity extends Activity {
                     card.addView(videoFrame);
                 } else {
                     ImageView image = new ImageView(this);
-                    image.setImageURI(mediaUri); image.setAdjustViewBounds(true);
-                    image.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                    card.addView(image, new LinearLayout.LayoutParams(-1, 420));
+                    image.setImageURI(mediaUri);
+                    // Preserve the complete original photo: fixed-height CENTER_CROP was
+                    // cutting off the top/bottom of shared and uploaded pictures.
+                    image.setAdjustViewBounds(true);
+                    image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                    image.setMaxHeight(dp(620));
+                    image.setBackgroundColor(Color.WHITE);
+                    card.addView(image, new LinearLayout.LayoutParams(-1, -2));
                 }
             } else if (!facebookUrl.isEmpty()) {
                 addFacebookVideoPreview(card, facebookUrl);
