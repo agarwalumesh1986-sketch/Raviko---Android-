@@ -1704,15 +1704,13 @@ public class MainActivity extends Activity {
     }
 
     private void pickMedia(String mime) {
-        // Open the phone's media gallery directly instead of the generic
-        // Documents "Open with" screen. Keep the existing result handling.
+        // Keep the MediaStore URI on ACTION_PICK. Calling setType() here would
+        // clear that URI and send Android to the generic "Open with" resolver.
         Intent intent;
         if (mime != null && mime.toLowerCase(java.util.Locale.ROOT).startsWith("video/")) {
             intent = new Intent(Intent.ACTION_PICK, android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI);
-            intent.setType("video/*");
         } else {
             intent = new Intent(Intent.ACTION_PICK, android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
-            intent.setType("image/*");
         }
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         try {
