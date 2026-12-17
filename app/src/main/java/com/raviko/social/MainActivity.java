@@ -570,8 +570,8 @@ public class MainActivity extends Activity {
                     TextView menu=label("•••",22,Color.DKGRAY,true); menu.setPadding(dp(12),dp(4),dp(8),dp(4));
                     postHeader.addView(menu);
                     card.addView(postHeader);
-                    menu.setOnClickListener(v->showOnlinePostMenu(post,bodyText));
                     TextView bodyText=label(post.optString("body",""),16,Color.BLACK,false);
+                    menu.setOnClickListener(v->showOnlinePostMenu(post,bodyText));
                     bodyText.setPadding(dp(12),dp(4),dp(12),dp(8));
                     bodyText.setMaxLines(4); bodyText.setEllipsize(android.text.TextUtils.TruncateAt.END);
                     card.addView(bodyText);
