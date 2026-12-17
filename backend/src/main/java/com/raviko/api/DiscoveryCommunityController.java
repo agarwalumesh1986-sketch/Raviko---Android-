@@ -119,6 +119,25 @@ public class DiscoveryCommunityController {
         return Map.of("joined",true,"communityId",id);
     }
 
+    @DeleteMapping("/communities/{id}/leave")
+    public Map<String,Object> leaveCommunity(@PathVariable long id,HttpServletRequest req) {
+        long uid=me(req);
+        var rows=db.query("SELECT role FROM community_members WHERE community_id=? AND user_id=?",
+                (rs,n)->rs.getString(1),id,uid);
+        if(rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Community membership not found");
+        if("owner".equals(rows.get(0))) {
+            Integer members=db.queryForObject("SELECT COUNT(*) FROM community_members WHERE community_id=?",Integer.class,id);
+            if(members!=null && members>1)
+                throw new ResponseStatusException(HttpStatus.CONFLICT,"Community owner cannot leave while other members remain");
+            db.update("DELETE FROM community_posts WHERE community_id=?",id);
+            db.update("DELETE FROM community_members WHERE community_id=?",id);
+            db.update("DELETE FROM communities WHERE id=?",id);
+            return Map.of("left",true,"deleted",true);
+        }
+        db.update("DELETE FROM community_members WHERE community_id=? AND user_id=?",id,uid);
+        return Map.of("left",true,"deleted",false);
+    }
+
     @GetMapping("/communities/{id}/posts")
     public Map<String,Object> communityPosts(@PathVariable long id,HttpServletRequest req) {
         long uid=me(req);
