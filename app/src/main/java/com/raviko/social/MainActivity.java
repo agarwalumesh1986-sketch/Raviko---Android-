@@ -150,38 +150,37 @@ public class MainActivity extends Activity {
     }
 
     private void addFacebookVideoPreview(LinearLayout card, String facebookUrl) {
-        // Facebook often blocks embedded playback for private, login-gated, or region-limited videos.
-        // Do not render a black WebView that falsely looks like a broken in-app video player.
-        LinearLayout preview = new LinearLayout(this);
-        preview.setOrientation(LinearLayout.VERTICAL);
-        preview.setGravity(android.view.Gravity.CENTER);
-        preview.setPadding(dp(18), dp(24), dp(18), dp(24));
-        preview.setBackground(panelShape(Color.rgb(242, 246, 251), 14));
+        // Try Facebook's official embedded-player endpoint for videos that Facebook allows to embed.
+        TextView heading = label("Facebook video", 13, Color.rgb(70, 85, 105), true);
+        heading.setPadding(3, 8, 3, 4);
+        card.addView(heading);
+        WebView web = new WebView(this);
+        web.setBackgroundColor(Color.BLACK);
+        web.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        WebSettings settings = web.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setMediaPlaybackRequiresUserGesture(true);
+        settings.setLoadWithOverviewMode(true);
+        settings.setUseWideViewPort(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
+        web.setWebChromeClient(new WebChromeClient());
+        web.setWebViewClient(new WebViewClient());
+        String embedUrl = "https://www.facebook.com/plugins/video.php?href="
+                + Uri.encode(facebookUrl) + "&show_text=0&width=560";
+        String html = "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'></head>"
+                + "<body style='margin:0;background:#000'><iframe src='" + embedUrl
+                + "' width='100%' height='260' style='border:0;overflow:hidden' scrolling='no' frameborder='0' "
+                + "allow='autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share' allowfullscreen='true'></iframe>"
+                + "</body></html>";
+        web.loadDataWithBaseURL("https://www.facebook.com/", html, "text/html", "UTF-8", null);
+        card.addView(web, new LinearLayout.LayoutParams(-1, dp(270)));
 
-        TextView facebookMark = centeredLabel("f", 34, Color.WHITE, true);
-        facebookMark.setBackground(panelShape(Color.rgb(35, 104, 210), 28));
-        preview.addView(facebookMark, new LinearLayout.LayoutParams(dp(58), dp(58)));
-
-        TextView title = label("Facebook video", 17, Color.rgb(28, 40, 58), true);
-        title.setGravity(android.view.Gravity.CENTER);
-        title.setPadding(0, dp(12), 0, dp(4));
-        preview.addView(title);
-
-        TextView note = label("इस वीडियो को Facebook पर खोलकर देखें। कुछ वीडियो Facebook की privacy या login settings के कारण ReViko में सीधे नहीं चल सकते।",
-                13, Color.rgb(83, 96, 112), false);
-        note.setGravity(android.view.Gravity.CENTER);
-        note.setPadding(dp(4), dp(4), dp(4), dp(12));
-        preview.addView(note);
-
-        card.addView(preview, new LinearLayout.LayoutParams(-1, -2));
+        // Keep a direct-open fallback for videos Facebook does not permit to embed.
         Button open = actionButton("Open video in Facebook", Color.rgb(35, 104, 210), Color.WHITE);
         open.setOnClickListener(v -> {
-            try {
-                Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse(facebookUrl));
-                startActivity(view);
-            } catch (Exception ex) {
-                info("Facebook link could not be opened.");
-            }
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(facebookUrl))); }
+            catch (Exception ex) { info("Facebook link could not be opened."); }
         });
         card.addView(open, new LinearLayout.LayoutParams(-1, -2));
     }
