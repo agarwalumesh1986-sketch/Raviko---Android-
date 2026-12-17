@@ -2032,6 +2032,7 @@ public class MainActivity extends Activity {
         addProfileAction(actions,"My Chats & Messages","Open private conversations",()->loadChats());
         addProfileAction(actions,"New Group Chat","Create your group",()->createGroupChatDialog());
         addProfileAction(actions,"Friend Requests","View Incoming Requests",()->loadFriendRequests());
+        addProfileAction(actions,"Sent Friend Requests","View or cancel pending requests",()->loadSentFriendRequests());
         addProfileAction(actions,"Blocked Members","View or unblock blocked members",()->loadBlockedMembers());
         addProfileAction(actions,"Notifications","See updates about new activity",()->loadNotifications());
         addProfileAction(actions,"Creator Professional Dashboard","View followers, posts, and monetization status",()->creatorDashboard());
@@ -2681,6 +2682,35 @@ public class MainActivity extends Activity {
                     .setNegativeButton("Close",null).show();
             }
             public void onError(String error){ info("Could not load friend requests: "+error); }
+        });
+    }
+
+    private void loadSentFriendRequests() {
+        if(ApiClient.getToken(this).isEmpty()){ info("Please log in to view sent requests."); return; }
+        ApiClient.request(this,"GET","/api/users/friend-requests/sent",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject result){
+                JSONArray rows=result.optJSONArray("items");
+                if(rows==null||rows.length()==0){ info("You have no pending sent requests."); return; }
+                ArrayList<JSONObject> requests=new ArrayList<>();
+                ArrayList<String> names=new ArrayList<>();
+                for(int i=0;i<rows.length();i++){
+                    JSONObject item=rows.optJSONObject(i);
+                    if(item!=null){ requests.add(item); names.add(item.optString("receiverName","Member")+"  ·  Request #"+item.optLong("id")); }
+                }
+                new AlertDialog.Builder(MainActivity.this).setTitle("Sent Friend Requests")
+                    .setItems(names.toArray(new String[0]),(d,index)->{
+                        JSONObject selected=requests.get(index);
+                        long id=selected.optLong("id");
+                        new AlertDialog.Builder(MainActivity.this).setTitle(selected.optString("receiverName","Member"))
+                            .setMessage("Cancel this pending friend request?")
+                            .setNegativeButton("Keep",null).setPositiveButton("Cancel Request",(dialog,which)->
+                                ApiClient.request(MainActivity.this,"DELETE","/api/users/friend-requests/"+id,null,true,new ApiClient.Callback(){
+                                    public void onSuccess(JSONObject response){ info("Friend request cancelled."); loadSentFriendRequests(); }
+                                    public void onError(String error){ info("Could not cancel request: "+error); }
+                                })).show();
+                    }).setNegativeButton("Close",null).show();
+            }
+            public void onError(String error){ info("Could not load sent requests: "+error); }
         });
     }
 
