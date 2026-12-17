@@ -995,9 +995,11 @@ public class MainActivity extends Activity {
         }
         for (Post post : posts) {
             LinearLayout card = column(); card.setBackground(panelShape(Color.WHITE,18));
-            boolean edgeToEdgeVideo = "video".equalsIgnoreCase(post.type) && post.media != null && !post.media.isEmpty();
-            card.setPadding(edgeToEdgeVideo ? 0 : dp(12), edgeToEdgeVideo ? 0 : dp(10), edgeToEdgeVideo ? 0 : dp(12), edgeToEdgeVideo ? 0 : dp(10));
-            if(edgeToEdgeVideo) card.setBackgroundColor(Color.BLACK);
+            boolean edgeToEdgeMedia = post.media != null && !post.media.isEmpty();
+            // Photo and video media use the full feed width, like the Facebook reference.
+            // Keep text and actions padded independently so only the media touches the edges.
+            card.setPadding(0, 0, 0, 0);
+            if("video".equalsIgnoreCase(post.type) && edgeToEdgeMedia) card.setBackgroundColor(Color.BLACK);
             LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1,-2);
             // A clearer separation between consecutive posts, without changing the feed layout.
             cp.setMargins(0,dp(16),0,dp(16));
@@ -1019,6 +1021,7 @@ public class MainActivity extends Activity {
                 avatarPhoto.setBackground(panelShape(Color.rgb(24,119,242),30));
                 avatarPhoto.setClipToOutline(true);
             }
+            author.setPadding(dp(12), dp(10), dp(12), dp(8));
             author.addView(avatarFrame,new LinearLayout.LayoutParams(dp(46),dp(46)));
             LinearLayout identity=column(); identity.setPadding(dp(10),0,0,0);
             identity.addView(label(currentUserName,15,Color.rgb(28,35,45),true));
@@ -1033,7 +1036,7 @@ public class MainActivity extends Activity {
             if (!facebookUrl.isEmpty()) displayBody = displayBody.replace(facebookUrl, "").trim();
             if (!displayBody.isEmpty()) {
                 TextView body=label(displayBody,16,Color.rgb(35,45,58),false);
-                body.setPadding(3,12,3,12); card.addView(body);
+                body.setPadding(dp(14),12,dp(14),12); card.addView(body);
             }
             if (post.media != null && !post.media.isEmpty()) {
                 Uri mediaUri = Uri.parse(post.media);
@@ -1045,8 +1048,9 @@ public class MainActivity extends Activity {
                     // Large portrait-first feed video, matching the supplied reference.
                     int screenHeight=getResources().getDisplayMetrics().heightPixels;
                     int videoWidth=getResources().getDisplayMetrics().widthPixels;
-                    int videoHeight=Math.min((int)(videoWidth*16f/9f), (int)(screenHeight*0.78f));
-                    videoHeight=Math.max(dp(420),videoHeight);
+                    // Facebook-style tall feed frame: 4:5 (width:height), capped for short screens.
+                    int videoHeight=Math.min(Math.round(videoWidth*1.25f), (int)(screenHeight*0.78f));
+                    videoHeight=Math.max(dp(360),videoHeight);
                     // Match the device's full available width exactly; remove all card/feed side insets.
                     LinearLayout.LayoutParams videoParams=new LinearLayout.LayoutParams(-1,videoHeight);
                     videoParams.setMargins(0,0,0,0);
@@ -1135,7 +1139,7 @@ public class MainActivity extends Activity {
                     // cutting off the top/bottom of shared and uploaded pictures.
                     image.setAdjustViewBounds(true);
                     image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                    image.setMaxHeight(dp(620));
+                    // Use the complete original photo at full feed width; do not impose a small height cap.
                     image.setBackgroundColor(Color.WHITE);
                     card.addView(image, new LinearLayout.LayoutParams(-1, -2));
                 }
