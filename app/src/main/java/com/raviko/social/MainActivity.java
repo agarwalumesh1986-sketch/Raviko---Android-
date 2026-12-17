@@ -561,9 +561,23 @@ public class MainActivity extends Activity {
                 LinearLayout list=column();
                 for(int i=0;i<items.length();i++){
                     JSONObject post=items.optJSONObject(i); if(post==null) continue;
-                    LinearLayout card=column(); card.setPadding(14,12,14,12); card.setBackground(panelShape(Color.WHITE,18));
-                    card.addView(label(post.optString("name","RAVIKO Member"),16,blue,true));
-                    card.addView(label(post.optString("body",""),16,Color.BLACK,false));
+                    LinearLayout card=column(); card.setPadding(0,dp(10),0,dp(10)); card.setBackgroundColor(Color.WHITE);
+                    LinearLayout postHeader=new LinearLayout(MainActivity.this);
+                    postHeader.setGravity(android.view.Gravity.CENTER_VERTICAL); postHeader.setPadding(dp(12),dp(5),dp(12),dp(5));
+                    TextView author=label(post.optString("name","RAVIKO Member"),16,blue,true);
+                    postHeader.addView(author,new LinearLayout.LayoutParams(0,-2,1));
+                    TextView menu=label("•••",22,Color.DKGRAY,true); menu.setPadding(dp(12),dp(4),dp(8),dp(4));
+                    postHeader.addView(menu);
+                    card.addView(postHeader);
+                    menu.setOnClickListener(v->showOnlinePostMenu(post));
+                    TextView bodyText=label(post.optString("body",""),16,Color.BLACK,false);
+                    bodyText.setPadding(dp(12),dp(4),dp(12),dp(8));
+                    bodyText.setMaxLines(4); bodyText.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                    card.addView(bodyText);
+                    if(post.optString("body","").length()>150){
+                        TextView expand=label("Show more",14,blue,true); expand.setPadding(dp(12),0,dp(12),dp(8)); card.addView(expand);
+                        expand.setOnClickListener(v->{boolean more=bodyText.getMaxLines()==4;bodyText.setMaxLines(more?Integer.MAX_VALUE:4);bodyText.setEllipsize(more?null:android.text.TextUtils.TruncateAt.END);expand.setText(more?"Show less":"Show more");});
+                    }
                     String mediaId=post.optString("mediaId","");
                     String mediaType=post.optString("mediaType","");
                     if(!mediaId.isEmpty()) {
@@ -647,7 +661,9 @@ public class MainActivity extends Activity {
                                     });
                                     image.setAdjustViewBounds(true);
                                     image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                                    card.addView(image,new LinearLayout.LayoutParams(-1,480));
+                                    image.setBackgroundColor(Color.WHITE);
+                                    // Preserve the original photo aspect ratio at full feed width.
+                                    card.addView(image,new LinearLayout.LayoutParams(-1,-2));
                                 }
                             }
                             public void onError(String error){if(!isFinishing()&&!isDestroyed()) loading.setText("Media unavailable: "+error);}
@@ -667,24 +683,10 @@ public class MainActivity extends Activity {
                     primaryActions.addView(dislike,new LinearLayout.LayoutParams(0,-2,1));
                     primaryActions.addView(comment,new LinearLayout.LayoutParams(0,-2,1));
                     card.addView(primaryActions);
-                    LinearLayout secondaryActions=new LinearLayout(MainActivity.this);
-                    Button report=actionButton("Report",Color.rgb(247,247,247),Color.DKGRAY);
-                    Button block=actionButton("Block Author",Color.rgb(255,239,239),Color.rgb(150,55,55));
-                    Button edit=actionButton("Edit",Color.rgb(247,247,247),Color.DKGRAY);
-                    Button delete=actionButton("Delete",Color.rgb(255,239,239),Color.rgb(160,45,45));
-                    long postOwnerId=post.optLong("userId");
-                    String postOwnerName=post.optString("name","RAVIKO Member");
-                    edit.setOnClickListener(v->editOnlinePost(post.optLong("id"),post.optString("body","")));
-                    delete.setOnClickListener(v->deleteOnlinePost(post.optLong("id")));
-                    report.setOnClickListener(v->reportOnlinePost(post.optLong("id")));
-                    block.setOnClickListener(v->blockPerson(postOwnerId,postOwnerName));
-                    secondaryActions.addView(report,new LinearLayout.LayoutParams(0,-2,1));
-                    secondaryActions.addView(block,new LinearLayout.LayoutParams(0,-2,1));
-                    secondaryActions.addView(edit,new LinearLayout.LayoutParams(0,-2,1));
-                    secondaryActions.addView(delete,new LinearLayout.LayoutParams(0,-2,1));
-                    card.addView(secondaryActions);
                     LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);
-                    cp.setMargins(10,6,10,6); list.addView(card,cp);
+                    cp.setMargins(0,dp(4),0,dp(4)); list.addView(card,cp);
+                    View separator=new View(MainActivity.this); separator.setBackgroundColor(Color.rgb(225,228,232));
+                    list.addView(separator,new LinearLayout.LayoutParams(-1,dp(7)));
                 }
                 ScrollView scroll=new ScrollView(MainActivity.this); scroll.addView(list);
                 new AlertDialog.Builder(MainActivity.this).setTitle("RAVIKO News Feed").setView(scroll)
@@ -692,6 +694,39 @@ public class MainActivity extends Activity {
             }
             public void onError(String message){ info("Could not load online feed: "+message); }
         });
+    }
+
+    private boolean isOnlinePostSaved(long postId) {
+        return prefs.getStringSet("raviko_saved_online_posts",new java.util.HashSet<String>()).contains(String.valueOf(postId));
+    }
+    private void toggleOnlinePostSaved(long postId) {
+        java.util.Set<String> saved=new java.util.HashSet<>(prefs.getStringSet("raviko_saved_online_posts",new java.util.HashSet<String>()));
+        String key=String.valueOf(postId);
+        if(saved.contains(key)) saved.remove(key); else saved.add(key);
+        prefs.edit().putStringSet("raviko_saved_online_posts",saved).apply();
+        info(saved.contains(key)?"Post saved on this device.":"Post removed from Saved on this device.");
+    }
+    private void showOnlinePostMenu(JSONObject post) {
+        long id=post.optLong("id"),ownerId=post.optLong("userId");
+        String owner=post.optString("name","RAVIKO Member");
+        boolean own=ownerId==currentUserId;
+        String[] options={"Show more","Show less",isOnlinePostSaved(id)?"Unsave post":"Save post","Report post","Report to group admins","More options"};
+        new AlertDialog.Builder(this).setItems(options,(dialog,which)->{
+            if(which==2) toggleOnlinePostSaved(id);
+            else if(which==3) reportOnlinePost(id);
+            else if(which==4) reportOnlinePost(id);
+            else if(which==5){
+                java.util.ArrayList<String> more=new java.util.ArrayList<>();
+                if(own){more.add("Edit post");more.add("Delete post");}
+                else more.add("Block author");
+                new AlertDialog.Builder(this).setTitle("More options").setItems(more.toArray(new String[0]),(d,n)->{
+                    String selected=more.get(n);
+                    if("Edit post".equals(selected)) editOnlinePost(id,post.optString("body",""));
+                    else if("Delete post".equals(selected)) deleteOnlinePost(id);
+                    else blockPerson(ownerId,owner);
+                }).setNegativeButton("Cancel",null).show();
+            } else info("Use Show more or Show less on the post text to expand or collapse it.");
+        }).setNegativeButton("Close",null).show();
     }
 
     private void editOnlinePost(long postId,String currentBody) {
