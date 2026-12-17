@@ -1704,16 +1704,30 @@ public class MainActivity extends Activity {
     }
 
     private void pickMedia(String mime) {
-        // Use the Storage Access Framework so RAVIKO receives a durable read
-        // permission for the selected media, including large video files.
-        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        intent.setType(mime);
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        // Open the phone's media gallery directly instead of the generic
+        // Documents "Open with" screen. Keep the existing result handling.
+        Intent intent;
+        if (mime != null && mime.toLowerCase(java.util.Locale.ROOT).startsWith("video/")) {
+            intent = new Intent(Intent.ACTION_PICK, android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI);
+            intent.setType("video/*");
+        } else {
+            intent = new Intent(Intent.ACTION_PICK, android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+            intent.setType("image/*");
+        }
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         try {
-            startActivityForResult(intent, PICK_MEDIA);
+            if (intent.resolveActivity(getPackageManager()) != null) {
+                startActivityForResult(intent, PICK_MEDIA);
+            } else {
+                // Compatibility fallback for phones without a gallery handler.
+                Intent fallback = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                fallback.setType(mime == null ? "*/*" : mime);
+                fallback.addCategory(Intent.CATEGORY_OPENABLE);
+                fallback.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                startActivityForResult(fallback, PICK_MEDIA);
+            }
         } catch (android.content.ActivityNotFoundException ex) {
-            info("No file picker is available. Please install or enable Files by Google.");
+            info("No gallery or file picker is available on this phone.");
         }
     }
     private void recordVideo() {
