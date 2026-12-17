@@ -234,7 +234,7 @@ public final class ApiClient {
                         throw new IllegalStateException("This photo format cannot be decoded on this device.");
                     android.graphics.BitmapFactory.Options opts = new android.graphics.BitmapFactory.Options();
                     int sample = 1;
-                    while (bounds.outWidth / sample > 2560 || bounds.outHeight / sample > 2560) sample *= 2;
+                    while (bounds.outWidth / sample > 1920 || bounds.outHeight / sample > 1920) sample *= 2;
                     opts.inSampleSize = sample;
                     android.graphics.Bitmap bitmap;
                     try (InputStream source = openMediaInputStream(context, uri)) {
@@ -244,7 +244,7 @@ public final class ApiClient {
                     if (bitmap == null) throw new IllegalStateException("Could not convert this photo to JPEG.");
                     normalizedImage = java.io.File.createTempFile("raviko_upload_", ".jpg", context.getCacheDir());
                     try (java.io.FileOutputStream fileOut = new java.io.FileOutputStream(normalizedImage)) {
-                        if (!bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, fileOut))
+                        if (!bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, fileOut))
                             throw new IllegalStateException("Could not convert this photo to JPEG.");
                     } finally { bitmap.recycle(); }
                     mime = "image/jpeg"; name = "raviko-photo.jpg";
