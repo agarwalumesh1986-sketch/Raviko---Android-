@@ -2379,7 +2379,15 @@ public class MainActivity extends Activity {
                 if(b.length()==0)b.append("No discussions yet. Start the conversation.");
                 EditText post=new EditText(MainActivity.this);post.setHint("Write to this community");post.setMinLines(2);
                 LinearLayout p=column();p.addView(label(b.toString(),14,Color.DKGRAY,false));p.addView(post);
-                new AlertDialog.Builder(MainActivity.this).setTitle(name).setView(p).setNegativeButton("Close",null)
+                new AlertDialog.Builder(MainActivity.this).setTitle(name).setView(p)
+                  .setNeutralButton("Leave Community",(d,w)->{
+                    new AlertDialog.Builder(MainActivity.this).setMessage("Leave this community? If you are the owner, it can only be deleted when you are its only member.")
+                      .setNegativeButton("Cancel",null).setPositiveButton("Leave",(confirm,cw)->
+                        ApiClient.request(MainActivity.this,"DELETE","/api/communities/"+id+"/leave",null,true,new ApiClient.Callback(){
+                          public void onSuccess(JSONObject result){info(result.optBoolean("deleted")?"Your empty community was deleted.":"You left the community.");loadCommunities();}
+                          public void onError(String error){info("Could not leave community: "+error);}
+                        })).show();
+                  }).setNegativeButton("Close",null)
                   .setPositiveButton("Post",(d,w)->{
                     JSONObject body=new JSONObject();try{body.put("body",post.getText().toString().trim());}catch(Exception ignored){}
                     ApiClient.request(MainActivity.this,"POST","/api/communities/"+id+"/posts",body,true,new ApiClient.Callback(){
