@@ -1663,12 +1663,12 @@ public class MainActivity extends Activity {
     }
 
     private void pickMedia(String mime) {
-        // Use Android's standard content picker so users select media for RAVIKO
-        // instead of being sent to an external app's "Open with" viewer.
-        Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+        // Use the Storage Access Framework so RAVIKO receives a durable read
+        // permission for the selected media, including large video files.
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.setType(mime);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         try {
             startActivityForResult(Intent.createChooser(intent,
                     "Select photo or video for RAVIKO"), PICK_MEDIA);
@@ -1712,8 +1712,19 @@ public class MainActivity extends Activity {
                     || selectedName.matches(".*\\.(mp4|m4v|mov|3gp|3gpp|webm|mkv|avi)$");
             pendingType=selectedVideo?"video":"image";
             try {
-                pendingMedia=copyMediaIntoAppStorage(selected,mime);
-                info(pendingType.equals("video") ? "Video copied safely into RAVIKO. You can now publish it." : "Photo copied safely into RAVIKO. You can now publish it.");
+                if (requestCode == PICK_MEDIA && selectedVideo) {
+                    // Keep the provider URI instead of copying a potentially very large
+                    // video synchronously on the UI thread before upload can begin.
+                    int grantFlags = data.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION;
+                    if ((data.getFlags() & Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) != 0) {
+                        getContentResolver().takePersistableUriPermission(selected, grantFlags);
+                    }
+                    pendingMedia=selected;
+                    info("Video selected. Tap Publish Post to upload it.");
+                } else {
+                    pendingMedia=copyMediaIntoAppStorage(selected,mime);
+                    info(pendingType.equals("video") ? "Video copied safely into RAVIKO. You can now publish it." : "Photo copied safely into RAVIKO. You can now publish it.");
+                }
             } catch(Exception ex) {
                 pendingMedia=null;
                 info("Could not import media: "+ex.getMessage());
