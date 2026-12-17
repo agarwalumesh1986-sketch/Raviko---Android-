@@ -1263,9 +1263,13 @@ public class MainActivity extends Activity {
                     card.addView(videoFrame);
                 } else {
                     ImageView image = new ImageView(this);
-                    image.setImageURI(mediaUri); image.setAdjustViewBounds(true);
-                    image.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                    card.addView(image, new LinearLayout.LayoutParams(-1, 420));
+                    image.setImageURI(mediaUri);
+                    image.setAdjustViewBounds(true);
+                    image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                    image.setBackgroundColor(Color.WHITE);
+                    image.setCropToPadding(false);
+                    // Let the full photo height follow its actual aspect ratio, like a social feed.
+                    card.addView(image, new LinearLayout.LayoutParams(-1, -2));
                 }
             } else if (!facebookUrl.isEmpty()) {
                 addFacebookVideoPreview(card, facebookUrl);
