@@ -71,6 +71,14 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = getSharedPreferences("raviko_local", MODE_PRIVATE);
+        // Wake the free Render API in the background after an authenticated app launch,
+        // so the first media upload is less likely to pay the server cold-start delay.
+        if (!ApiClient.getToken(this).isEmpty()) {
+            ApiClient.health(this, new ApiClient.Callback() {
+                public void onSuccess(JSONObject response) { }
+                public void onError(String message) { }
+            });
+        }
         currentUserName = prefs.getString("raviko_profile_name", "RAVIKO Member");
         currentUserAvatarUrl = prefs.getString("raviko_profile_avatar", "");
         loadPosts();
