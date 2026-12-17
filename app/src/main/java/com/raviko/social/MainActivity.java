@@ -1818,7 +1818,7 @@ public class MainActivity extends Activity {
                                     VideoView player=new VideoView(MainActivity.this);
                                     player.setVideoPath(file.getAbsolutePath());
                                     player.setBackgroundColor(Color.BLACK);
-                                    player.setOnPreparedListener(mp->{mp.setLooping(false); player.setVideoScalingMode(android.media.MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING);});
+                                    player.setOnPreparedListener(mp->{mp.setLooping(false);});
                                     player.setOnErrorListener((mp,what,extra)->{loading.setText("This video could not be played.");return true;});
                                     Button play=actionButton("▶ Play Video",blue,Color.WHITE);
                                     play.setOnClickListener(v->{player.start();});
