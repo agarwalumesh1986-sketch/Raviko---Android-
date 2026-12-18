@@ -46,7 +46,10 @@ public class MediaController {
  }
  private void saveMediaWithRetry(String id,long uid,String original,String type,String stored,byte[] payload) {
   RuntimeException last=null;
-  for(int attempt=1;attempt<=3;attempt++) {
+  // Render's free PostgreSQL instance can briefly reject connections while recovering.
+  // Retry only connection-class failures; every attempt gets a fresh transaction.
+  final int maxAttempts=6;
+  for(int attempt=1;attempt<=maxAttempts;attempt++) {
    try {
     transactions.executeWithoutResult(status -> {
      db.update("INSERT INTO media_assets(id,user_id,original_name,content_type,storage_name) VALUES(?,?,?,?,?)",id,uid,original,type,stored);
@@ -56,8 +59,10 @@ public class MediaController {
     return;
    } catch(RuntimeException ex) {
     last=ex;
-    if(!isConnectionFailure(ex) || attempt==3) throw ex;
-    try { Thread.sleep(500L*attempt); }
+    if(!isConnectionFailure(ex) || attempt==maxAttempts) throw ex;
+    long delayMs=Math.min(1000L << (attempt-1),10000L);
+    log.warn("Media database connection failed; retry {}/{} in {} ms",attempt,maxAttempts,delayMs);
+    try { Thread.sleep(delayMs); }
     catch(InterruptedException interrupted) { Thread.currentThread().interrupt(); throw ex; }
    }
   }
