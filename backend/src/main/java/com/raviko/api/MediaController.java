@@ -7,7 +7,6 @@ import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.*;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.dao.DataAccessException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
@@ -43,7 +42,7 @@ public class MediaController {
   return false;
  }
  private void saveMediaWithRetry(String id,long uid,String original,String type,String stored,byte[] payload) {
-  DataAccessException last=null;
+  RuntimeException last=null;
   for(int attempt=1;attempt<=3;attempt++) {
    try {
     transactions.executeWithoutResult(status -> {
@@ -52,7 +51,7 @@ public class MediaController {
      db.update("INSERT INTO media_content(media_id,content) VALUES(?,?)",id,payload);
     });
     return;
-   } catch(DataAccessException ex) {
+   } catch(RuntimeException ex) {
     last=ex;
     if(!isConnectionFailure(ex) || attempt==3) throw ex;
     try { Thread.sleep(500L*attempt); }
