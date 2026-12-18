@@ -1764,19 +1764,11 @@ public class MainActivity extends Activity {
                     || selectedName.matches(".*\\.(mp4|m4v|mov|3gp|3gpp|webm|mkv|avi)$");
             pendingType=selectedVideo?"video":"image";
             try {
-                if (requestCode == PICK_MEDIA && selectedVideo) {
-                    // Keep the provider URI instead of copying a potentially very large
-                    // video synchronously on the UI thread before upload can begin.
-                    int grantFlags = data.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION;
-                    if ((data.getFlags() & Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) != 0) {
-                        getContentResolver().takePersistableUriPermission(selected, grantFlags);
-                    }
-                    pendingMedia=selected;
-                    info("Video selected. Tap Publish Post to upload it.");
-                } else {
-                    pendingMedia=copyMediaIntoAppStorage(selected,mime);
-                    info(pendingType.equals("video") ? "Video copied safely into RAVIKO. You can now publish it." : "Photo copied safely into RAVIKO. You can now publish it.");
-                }
+                // Copy gallery media into app-private storage before saving the draft.
+                // ACTION_PICK providers do not always grant persistable URI access; keeping
+                // their temporary content:// URI can make a saved video turn black later.
+                pendingMedia=copyMediaIntoAppStorage(selected,mime);
+                info(pendingType.equals("video") ? "Video copied safely into RAVIKO. You can now publish it." : "Photo copied safely into RAVIKO. You can now publish it.");
             } catch(Exception ex) {
                 pendingMedia=null;
                 info("Could not import media: "+ex.getMessage());
