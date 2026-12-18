@@ -126,7 +126,6 @@ public class MediaController {
    throw ex;
   }
  }
- @GetMapping("/{id}") }
  @GetMapping("/{id}")
  public ResponseEntity<Resource> download(@PathVariable String id,HttpServletRequest req) {
   long uid=me(req);
