@@ -7,12 +7,16 @@ import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.*;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.dao.DataAccessException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
+import java.sql.SQLException;
 import java.nio.file.*;
 import java.time.LocalDateTime;
 import java.util.Map;
@@ -24,9 +28,38 @@ import java.util.UUID;
 public class MediaController {
  private static final Set<String> ALLOWED = Set.of("image/jpeg","image/png","image/webp","video/mp4","video/webm","video/quicktime","video/3gpp","video/x-matroska","video/x-msvideo");
  private final JdbcTemplate db;
+ private final TransactionTemplate transactions;
  private final Path storage;
- public MediaController(JdbcTemplate db,@Value("${raviko.media-dir:./raviko-media}") String directory) throws IOException {
-  this.db=db; this.storage=Paths.get(directory).toAbsolutePath().normalize(); Files.createDirectories(storage);
+ public MediaController(JdbcTemplate db,PlatformTransactionManager transactionManager,@Value("${raviko.media-dir:./raviko-media}") String directory) throws IOException {
+  this.db=db; this.transactions=new TransactionTemplate(transactionManager); this.storage=Paths.get(directory).toAbsolutePath().normalize(); Files.createDirectories(storage);
+ }
+ private boolean isConnectionFailure(Throwable error) {
+  for(Throwable cause=error;cause!=null;cause=cause.getCause()) {
+   if(cause instanceof SQLException sql) {
+    String state=sql.getSQLState();
+    if(state!=null && state.startsWith("08")) return true;
+   }
+  }
+  return false;
+ }
+ private void saveMediaWithRetry(String id,long uid,String original,String type,String stored,byte[] payload) {
+  DataAccessException last=null;
+  for(int attempt=1;attempt<=3;attempt++) {
+   try {
+    transactions.executeWithoutResult(status -> {
+     db.update("INSERT INTO media_assets(id,user_id,original_name,content_type,storage_name) VALUES(?,?,?,?,?)",id,uid,original,type,stored);
+     // Store new media in PostgreSQL so uploads survive free web-service restarts.
+     db.update("INSERT INTO media_content(media_id,content) VALUES(?,?)",id,payload);
+    });
+    return;
+   } catch(DataAccessException ex) {
+    last=ex;
+    if(!isConnectionFailure(ex) || attempt==3) throw ex;
+    try { Thread.sleep(500L*attempt); }
+    catch(InterruptedException interrupted) { Thread.currentThread().interrupt(); throw ex; }
+   }
+  }
+  if(last!=null) throw last;
  }
  private long me(HttpServletRequest req) {
   String h=req.getHeader("Authorization");
@@ -74,14 +107,7 @@ public class MediaController {
   if(!target.getParent().equals(storage)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
   String original=StringUtils.cleanPath(file.getOriginalFilename()==null?"upload":file.getOriginalFilename());
   if(original.length()>255) original=original.substring(original.length()-255);
-  try {
-   db.update("INSERT INTO media_assets(id,user_id,original_name,content_type,storage_name) VALUES(?,?,?,?,?)",id,uid,original,type,stored);
-   // Store new media in PostgreSQL so uploads survive free web-service restarts.
-   db.update("INSERT INTO media_content(media_id,content) VALUES(?,?)",id,payload);
-  } catch(Exception ex) {
-   db.update("DELETE FROM media_assets WHERE id=?",id);
-   throw ex;
-  }
+  saveMediaWithRetry(id,uid,original,type,stored,payload);
   return Map.of("id",id,"contentType",type,"size",file.getSize(),"url","/api/media/"+id);
  }
  @GetMapping("/{id}")
