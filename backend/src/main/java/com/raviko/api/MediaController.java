@@ -13,6 +13,8 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.sql.SQLException;
@@ -25,6 +27,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/media")
 public class MediaController {
+ private static final Logger log = LoggerFactory.getLogger(MediaController.class);
  private static final Set<String> ALLOWED = Set.of("image/jpeg","image/png","image/webp","video/mp4","video/webm","video/quicktime","video/3gpp","video/x-matroska","video/x-msvideo");
  private final JdbcTemplate db;
  private final TransactionTemplate transactions;
@@ -70,45 +73,60 @@ public class MediaController {
  @PostMapping(consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
  @ResponseStatus(HttpStatus.CREATED)
  public Map<String,Object> upload(@RequestPart("file") MultipartFile file,HttpServletRequest req) throws IOException {
-  long uid=me(req);
-  if(file==null||file.isEmpty()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Choose a file");
-  if(file.getSize()>100L*1024*1024) throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE,"Maximum upload size is 100 MB");
+  String stage="authentication";
+  long uploadSize=file==null?-1:file.getSize();
+  String uploadName=file==null?null:file.getOriginalFilename();
+  String requestContentType=file==null?null:file.getContentType();
+  try {
+   long uid=me(req);
+  stage="file-validation";
+   if(file==null||file.isEmpty()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Choose a file");
+   if(file.getSize()>100L*1024*1024) throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE,"Maximum upload size is 100 MB");
+   stage="read-upload-bytes";
   byte[] payload=file.getBytes();
-  String type=file.getContentType()==null?"":file.getContentType().toLowerCase(java.util.Locale.ROOT).split(";")[0].trim();
-  if("image/jpg".equals(type)) type="image/jpeg";
-  // Normalize common Android/gallery MIME aliases without changing the uploaded bytes.
-  if("video/x-m4v".equals(type) || "video/m4v".equals(type)) type="video/mp4";
-  if("video/x-quicktime".equals(type)) type="video/quicktime";
-  if("video/x-webm".equals(type)) type="video/webm";
-  // Android document providers sometimes report application/octet-stream or a generic
-  // MIME even when the selected file is a standard image/video. Detect the container
-  // from its signature so valid uploads are not rejected with HTTP 415.
-  if(payload.length>=3 && (payload[0]&0xff)==0xff && (payload[1]&0xff)==0xd8 && (payload[2]&0xff)==0xff) type="image/jpeg";
-  else if(payload.length>=8 && (payload[0]&0xff)==0x89 && payload[1]=='P' && payload[2]=='N' && payload[3]=='G') type="image/png";
-  else if(payload.length>=12 && payload[0]=='R' && payload[1]=='I' && payload[2]=='F' && payload[3]=='F'
-      && payload[8]=='W' && payload[9]=='E' && payload[10]=='B' && payload[11]=='P') type="image/webp";
-  else if(payload.length>=12 && payload[4]=='f' && payload[5]=='t' && payload[6]=='y' && payload[7]=='p') {
-   String brand=new String(payload,8,4,java.nio.charset.StandardCharsets.US_ASCII).toLowerCase(java.util.Locale.ROOT);
-   if(brand.startsWith("3g")) type="video/3gpp";
-   else if("qt  ".equals(brand)) type="video/quicktime";
-   else type="video/mp4";
-  } else if(payload.length>=4 && (payload[0]&0xff)==0x1a && (payload[1]&0xff)==0x45
-      && (payload[2]&0xff)==0xdf && (payload[3]&0xff)==0xa3) {
-   String filename=file.getOriginalFilename()==null?"":file.getOriginalFilename().toLowerCase(java.util.Locale.ROOT);
-   type=filename.endsWith(".mkv") || "video/x-matroska".equals(type) ? "video/x-matroska" : "video/webm";
-  } else if(payload.length>=12 && payload[0]=='R' && payload[1]=='I' && payload[2]=='F' && payload[3]=='F'
-      && payload[8]=='A' && payload[9]=='V' && payload[10]=='I') type="video/x-msvideo";
+   String type=file.getContentType()==null?"":file.getContentType().toLowerCase(java.util.Locale.ROOT).split(";")[0].trim();
+   if("image/jpg".equals(type)) type="image/jpeg";
+   // Normalize common Android/gallery MIME aliases without changing the uploaded bytes.
+   if("video/x-m4v".equals(type) || "video/m4v".equals(type)) type="video/mp4";
+   if("video/x-quicktime".equals(type)) type="video/quicktime";
+   if("video/x-webm".equals(type)) type="video/webm";
+   // Android document providers sometimes report application/octet-stream or a generic
+   // MIME even when the selected file is a standard image/video. Detect the container
+   // from its signature so valid uploads are not rejected with HTTP 415.
+   if(payload.length>=3 && (payload[0]&0xff)==0xff && (payload[1]&0xff)==0xd8 && (payload[2]&0xff)==0xff) type="image/jpeg";
+   else if(payload.length>=8 && (payload[0]&0xff)==0x89 && payload[1]=='P' && payload[2]=='N' && payload[3]=='G') type="image/png";
+   else if(payload.length>=12 && payload[0]=='R' && payload[1]=='I' && payload[2]=='F' && payload[3]=='F'
+       && payload[8]=='W' && payload[9]=='E' && payload[10]=='B' && payload[11]=='P') type="image/webp";
+   else if(payload.length>=12 && payload[4]=='f' && payload[5]=='t' && payload[6]=='y' && payload[7]=='p') {
+    String brand=new String(payload,8,4,java.nio.charset.StandardCharsets.US_ASCII).toLowerCase(java.util.Locale.ROOT);
+    if(brand.startsWith("3g")) type="video/3gpp";
+    else if("qt  ".equals(brand)) type="video/quicktime";
+    else type="video/mp4";
+   } else if(payload.length>=4 && (payload[0]&0xff)==0x1a && (payload[1]&0xff)==0x45
+       && (payload[2]&0xff)==0xdf && (payload[3]&0xff)==0xa3) {
+    String filename=file.getOriginalFilename()==null?"":file.getOriginalFilename().toLowerCase(java.util.Locale.ROOT);
+    type=filename.endsWith(".mkv") || "video/x-matroska".equals(type) ? "video/x-matroska" : "video/webm";
+   } else if(payload.length>=12 && payload[0]=='R' && payload[1]=='I' && payload[2]=='F' && payload[3]=='F'
+       && payload[8]=='A' && payload[9]=='V' && payload[10]=='I') type="video/x-msvideo";
+   stage="media-type-validation";
   if(!ALLOWED.contains(type)) throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE,"Unsupported media type: "+type);
-  String id=UUID.randomUUID().toString();
-  String suffix=switch(type){case "image/jpeg"->".jpg";case "image/png"->".png";case "image/webp"->".webp";case "video/mp4"->".mp4";case "video/webm"->".webm";case "video/quicktime"->".mov";case "video/3gpp"->".3gp";case "video/x-matroska"->".mkv";case "video/x-msvideo"->".avi";default->throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE);};
-  String stored=id+suffix;
-  Path target=storage.resolve(stored).normalize();
-  if(!target.getParent().equals(storage)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-  String original=StringUtils.cleanPath(file.getOriginalFilename()==null?"upload":file.getOriginalFilename());
-  if(original.length()>255) original=original.substring(original.length()-255);
+   String id=UUID.randomUUID().toString();
+   String suffix=switch(type){case "image/jpeg"->".jpg";case "image/png"->".png";case "image/webp"->".webp";case "video/mp4"->".mp4";case "video/webm"->".webm";case "video/quicktime"->".mov";case "video/3gpp"->".3gp";case "video/x-matroska"->".mkv";case "video/x-msvideo"->".avi";default->throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE);};
+   String stored=id+suffix;
+   Path target=storage.resolve(stored).normalize();
+   if(!target.getParent().equals(storage)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+   String original=StringUtils.cleanPath(file.getOriginalFilename()==null?"upload":file.getOriginalFilename());
+   if(original.length()>255) original=original.substring(original.length()-255);
+   stage="database-persistence";
   saveMediaWithRetry(id,uid,original,type,stored,payload);
-  return Map.of("id",id,"contentType",type,"size",file.getSize(),"url","/api/media/"+id);
+   return Map.of("id",id,"contentType",type,"size",file.getSize(),"url","/api/media/"+id);
+ 
+  } catch(IOException | RuntimeException ex) {
+   log.error("Media upload failed: stage={}, fileName={}, sizeBytes={}, requestContentType={}",stage,uploadName,uploadSize,requestContentType,ex);
+   throw ex;
+  }
  }
+ @GetMapping("/{id}") }
  @GetMapping("/{id}")
  public ResponseEntity<Resource> download(@PathVariable String id,HttpServletRequest req) {
   long uid=me(req);
