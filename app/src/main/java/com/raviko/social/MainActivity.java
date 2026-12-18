@@ -595,18 +595,17 @@ public class MainActivity extends Activity {
                                     poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
                                     Bitmap preview=extractVideoFrame(file);
                                     if(preview!=null) poster.setImageBitmap(preview);
-                                    VideoView video=new VideoView(MainActivity.this);
-                                    video.setVideoPath(file.getAbsolutePath());
-                                    video.setBackgroundColor(Color.BLACK);
-                                    video.setOnPreparedListener(mp->{ mp.setLooping(false); mp.setVideoScalingMode(android.media.MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING); sizeVideoToAspect(video,videoContainer,mp); });
-                                    videoContainer.addView(video,new android.widget.FrameLayout.LayoutParams(-1,-1,android.view.Gravity.CENTER));
+                                    ExoPlayer video=createVideoPlayer(Uri.fromFile(file),videoContainer,false);
+                                    ImageView poster=new ImageView(MainActivity.this);
+                                    poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                                    Bitmap preview=extractVideoFrame(file);
+                                    if(preview!=null) poster.setImageBitmap(preview);
                                     videoContainer.addView(poster,new android.widget.FrameLayout.LayoutParams(-1,-1));
                                     TextView play=centeredLabel("▶",34,Color.WHITE,true);
                                     play.setBackground(panelShape(0xCC000000,50));
                                     android.widget.FrameLayout.LayoutParams playParams=new android.widget.FrameLayout.LayoutParams(dp(84),dp(84),android.view.Gravity.CENTER);
                                     videoContainer.addView(play,playParams);
                                     play.bringToFront();
-                                    video.setOnErrorListener((mp,what,extra)->{ info("This video format could not be played in RAVIKO."); return true; });
                                     final String[] watchSession={""};
                                     final Handler watchHandler=new Handler(Looper.getMainLooper());
                                     final Runnable[] heartbeat={null};
@@ -623,16 +622,21 @@ public class MainActivity extends Activity {
                                         }
                                     };
                                     heartbeat[0]=()->{
-                                        if(watchSession[0].isEmpty()||!video.isPlaying())return;
+                                        if(watchSession[0].isEmpty()||video==null||!video.isPlaying())return;
                                         JSONObject beatBody=new JSONObject();
                                         try{beatBody.put("sessionId",watchSession[0]);}catch(Exception ignored){}
                                         ApiClient.request(MainActivity.this,"POST","/api/posts/"+post.optLong("id")+"/watch/heartbeat",beatBody,true,new ApiClient.Callback(){
-                                            public void onSuccess(JSONObject result){if(video.isPlaying()&&!watchSession[0].isEmpty())watchHandler.postDelayed(heartbeat[0],10000);}
+                                            public void onSuccess(JSONObject result){if(video!=null&&video.isPlaying()&&!watchSession[0].isEmpty())watchHandler.postDelayed(heartbeat[0],10000);}
                                             public void onError(String error){ }
                                         });
                                     };
-                                    video.setOnCompletionListener(mp->{stopWatch.run();play.setText("▶");play.setVisibility(View.VISIBLE);poster.setVisibility(View.VISIBLE);});
+                                    if(video!=null) video.addListener(new Player.Listener(){
+                                        @Override public void onPlaybackStateChanged(int state){
+                                            if(state==Player.STATE_ENDED){stopWatch.run();play.setText("▶");play.setVisibility(View.VISIBLE);poster.setVisibility(View.VISIBLE);}
+                                        }
+                                    });
                                     play.setOnClickListener(v->{
+                                        if(video==null)return;
                                         if(video.isPlaying()){
                                             video.pause();stopWatch.run();play.setText("▶");play.setVisibility(View.VISIBLE);poster.setVisibility(View.VISIBLE);
                                         } else {
@@ -647,10 +651,10 @@ public class MainActivity extends Activity {
                                                 }
                                                 public void onError(String error){ }
                                             });
-                                            video.start();play.setVisibility(View.GONE);poster.setVisibility(View.GONE);
+                                            video.play();play.setVisibility(View.GONE);poster.setVisibility(View.GONE);
                                         }
                                     });
-                                    videoContainer.setOnClickListener(v->{if(video.isPlaying()){video.pause();stopWatch.run();play.setVisibility(View.VISIBLE);}else{play.performClick();}});
+                                    videoContainer.setOnClickListener(v->{if(video!=null&&video.isPlaying()){video.pause();stopWatch.run();play.setVisibility(View.VISIBLE);poster.setVisibility(View.VISIBLE);}else{play.performClick();}});
                                     card.addView(videoContainer,new LinearLayout.LayoutParams(-1,dp(360)));
                                 } else {
                                     ImageView image=new ImageView(MainActivity.this);
