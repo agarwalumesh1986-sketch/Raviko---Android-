@@ -368,12 +368,22 @@ public final class ApiClient {
                     }
                 }
                 JSONObject result;
-                if (responseText.length() == 0) {
+                String rawResponse=responseText.toString().trim();
+                if (rawResponse.isEmpty()) {
                     result = new JSONObject();
-                } else if (responseText.charAt(0) == '[') {
-                    result = new JSONObject().put("items", new org.json.JSONArray(responseText.toString()));
+                } else if (rawResponse.startsWith("[")) {
+                    result = new JSONObject().put("items", new org.json.JSONArray(rawResponse));
+                } else if (rawResponse.startsWith("{")) {
+                    result = new JSONObject(rawResponse);
                 } else {
-                    result = new JSONObject(responseText.toString());
+                    // Render/proxy errors can be HTML (for example, a full database or
+                    // unavailable service). Do not surface a confusing JSON parser error.
+                    String preview=rawResponse.replaceAll("\\s+"," ");
+                    if(preview.length()>240) preview=preview.substring(0,240);
+                    String message="Server returned a non-JSON response (HTTP "+status+"). "+preview;
+                    if(status>=200 && status<300) deliverError(callback,message);
+                    else deliverError(callback,message);
+                    return;
                 }
                 if (status >= 200 && status < 300) {
                     deliverSuccess(callback, result);
