@@ -1842,63 +1842,78 @@ public class MainActivity extends Activity {
             card.addView(share,new LinearLayout.LayoutParams(-1,-2));
             list.addView(card,cardParams);
         }
-        if(count==0) {
-            TextView status=label("Loading your published videos…",15,Color.DKGRAY,false);
-            list.addView(status);
-            ApiClient.loadFeed(this,0,50,new ApiClient.Callback(){
-                public void onSuccess(JSONObject response) {
-                    JSONArray items=response.optJSONArray("items");
-                    int onlineVideos=0;
-                    if(items!=null) {
-                        for(int i=0;i<items.length();i++) {
-                            JSONObject post=items.optJSONObject(i);
-                            if(post==null) continue;
-                            String mediaId=post.optString("mediaId","");
-                            String mediaType=post.optString("mediaType","");
-                            if(mediaId.isEmpty() || !mediaType.toLowerCase(java.util.Locale.ROOT).startsWith("video/")) continue;
-                            onlineVideos++;
-                            LinearLayout card=column();
-                            card.setPadding(dp(10),dp(10),dp(10),dp(10));
-                            card.setBackground(panelShape(Color.WHITE,16));
-                            card.addView(label(post.optString("name","RAVIKO Member"),13,Color.DKGRAY,true));
-                            String body=post.optString("body","");
-                            if(!body.isEmpty()) card.addView(label(body,14,Color.BLACK,false));
-                            TextView loading=label("Loading video…",13,Color.GRAY,false);
-                            card.addView(loading);
-                            list.addView(card,new LinearLayout.LayoutParams(-1,-2));
-                            ApiClient.downloadMedia(MainActivity.this,mediaId,new ApiClient.MediaFileCallback(){
-                                public void onSuccess(java.io.File file) {
-                                    if(isFinishing()||isDestroyed()) return;
-                                    card.removeView(loading);
-                                    android.widget.FrameLayout videoFrame=new android.widget.FrameLayout(MainActivity.this);
-                                    videoFrame.setBackgroundColor(Color.BLACK);
-                                    videoFrame.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(300)));
-                                    ExoPlayer player=createVideoPlayer(Uri.fromFile(file),videoFrame,false);
-                                    Button play=actionButton("▶ Play Video",blue,Color.WHITE);
-                                    play.setOnClickListener(v->{
-                                        if(player!=null){
-                                            if(player.isPlaying()) player.pause();
-                                            else player.play();
-                                        }
-                                    });
-                                    card.addView(videoFrame);
-                                    card.addView(play,new LinearLayout.LayoutParams(-1,-2));
-                                }
-                                public void onError(String error) { loading.setText("Video could not be loaded: "+error); }
-                            });
-                        }
-                    }
-                    if(onlineVideos==0) status.setText("No published videos found. Choose a video from your gallery to create a post.");
-                    else list.removeView(status);
-                }
-                public void onError(String error) {
-                    status.setText("Could not load published videos: "+error);
-                }
-            });
-        }
+        loadOwnedOnlineVideos(list);
         scroll.addView(list);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         addNav();
+    }
+
+    private void loadOwnedOnlineVideos(LinearLayout list) {
+        if(ApiClient.getToken(this).isEmpty()) return;
+        TextView status=label("Your published online videos",15,Color.DKGRAY,true);
+        status.setPadding(dp(4),dp(12),dp(4),dp(8));
+        list.addView(status);
+        ApiClient.request(this,"GET","/api/media/mine",null,true,new ApiClient.Callback(){
+            public void onSuccess(JSONObject response) {
+                JSONArray items=response.optJSONArray("items");
+                int count=0;
+                if(items!=null) for(int i=0;i<items.length();i++) {
+                    JSONObject item=items.optJSONObject(i);
+                    if(item==null) continue;
+                    String mediaId=item.optString("id","");
+                    String fileName=item.optString("original_name","Video");
+                    if(mediaId.isEmpty()) continue;
+                    count++;
+                    LinearLayout card=column();
+                    card.setPadding(dp(10),dp(10),dp(10),dp(10));
+                    card.setBackground(panelShape(Color.WHITE,16));
+                    card.addView(label(fileName,13,Color.DKGRAY,true));
+                    TextView loading=label("Loading video…",12,Color.GRAY,false);
+                    card.addView(loading);
+                    Button remove=actionButton("Delete this video",Color.rgb(255,235,235),Color.rgb(160,35,35));
+                    remove.setOnClickListener(v->new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("Delete video?")
+                        .setMessage("This permanently deletes this video from RAVIKO and removes it from its post. This cannot be undone.")
+                        .setNegativeButton("Cancel",null)
+                        .setPositiveButton("Delete",(dialog,which)->{
+                            remove.setEnabled(false);
+                            ApiClient.request(MainActivity.this,"DELETE","/api/media/"+mediaId,null,true,new ApiClient.Callback(){
+                                public void onSuccess(JSONObject result) {
+                                    info("Video deleted. Database space can now be reused.");
+                                    showVideos();
+                                }
+                                public void onError(String error) {
+                                    remove.setEnabled(true);
+                                    info("Could not delete video: "+error);
+                                }
+                            });
+                        }).show());
+                    ApiClient.downloadMedia(MainActivity.this,mediaId,new ApiClient.MediaFileCallback(){
+                        public void onSuccess(java.io.File file) {
+                            if(isFinishing()||isDestroyed()) return;
+                            card.removeView(loading);
+                            android.widget.FrameLayout frame=new android.widget.FrameLayout(MainActivity.this);
+                            frame.setBackgroundColor(Color.BLACK);
+                            ExoPlayer player=createVideoPlayer(Uri.fromFile(file),frame,false);
+                            Button play=actionButton("▶ Play Video",blue,Color.WHITE);
+                            play.setOnClickListener(v->{if(player!=null){if(player.isPlaying())player.pause();else player.play();}});
+                            card.addView(frame,new LinearLayout.LayoutParams(-1,dp(260)));
+                            card.addView(play,new LinearLayout.LayoutParams(-1,-2));
+                        }
+                        public void onError(String error) { loading.setText("Video preview unavailable: "+error); }
+                    });
+                    card.addView(remove,new LinearLayout.LayoutParams(-1,-2));
+                    LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);
+                    params.bottomMargin=dp(10);
+                    list.addView(card,params);
+                }
+                if(count==0) status.setText("No online videos found in your account.");
+                else status.setText("Your online videos ("+count+") — delete old videos to free reusable database space.");
+            }
+            public void onError(String error) {
+                status.setText("Could not load your online videos: "+error);
+            }
+        });
     }
 
     private void addProfileAction(LinearLayout list,String title,String detail,Runnable action) {
