@@ -142,6 +142,26 @@ public class MediaController {
    throw ex;
   }
  }
+ @GetMapping("/mine")
+ public Map<String,Object> myVideos(HttpServletRequest req) {
+  long uid=me(req);
+  var items=db.queryForList(
+    "SELECT id,original_name,content_type,created_at FROM media_assets WHERE user_id=? AND content_type LIKE 'video/%' ORDER BY created_at DESC",
+    uid);
+  return Map.of("items",items);
+ }
+ @DeleteMapping("/{id}")
+ public Map<String,Object> deleteOwnMedia(@PathVariable String id,HttpServletRequest req) {
+  long uid=me(req);
+  Integer owned=db.queryForObject("SELECT COUNT(*) FROM media_assets WHERE id=? AND user_id=?",Integer.class,id,uid);
+  if(owned==null || owned==0) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Your media was not found");
+  transactions.executeWithoutResult(status -> {
+   db.update("DELETE FROM post_media WHERE media_id=?",id);
+   // media_content is removed by its ON DELETE CASCADE foreign key.
+   db.update("DELETE FROM media_assets WHERE id=? AND user_id=?",id,uid);
+  });
+  return Map.of("id",id,"deleted",true);
+ }
  @GetMapping("/{id}")
  public ResponseEntity<Resource> download(@PathVariable String id,HttpServletRequest req) {
   long uid=me(req);
