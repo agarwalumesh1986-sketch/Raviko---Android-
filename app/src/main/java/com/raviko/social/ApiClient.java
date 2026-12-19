@@ -341,11 +341,9 @@ public final class ApiClient {
                 URL url = new URL(base + path);
                 connection = (HttpURLConnection) url.openConnection();
                 connection.setRequestMethod(method);
-                // Render free services may need extra time to wake from sleep.
-                // Give authentication requests a longer window without changing other API timeouts.
-                int requestTimeout = path.startsWith("/api/auth/") ? 120000 : TIMEOUT_MS;
-                connection.setConnectTimeout(requestTimeout);
-                connection.setReadTimeout(requestTimeout);
+                // Keep the normal 15-second limit for login and all other API requests.
+                connection.setConnectTimeout(TIMEOUT_MS);
+                connection.setReadTimeout(TIMEOUT_MS);
                 connection.setRequestProperty("Accept", "application/json");
                 if (authenticated) {
                     if (token.isEmpty()) throw new IllegalStateException("Please log in first.");
