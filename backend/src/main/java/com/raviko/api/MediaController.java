@@ -127,6 +127,17 @@ public class MediaController {
    return Map.of("id",id,"contentType",type,"size",file.getSize(),"url","/api/media/"+id);
  
   } catch(IOException | RuntimeException ex) {
+   // Emit a compact single-line root-cause diagnostic so Render log search can
+   // expose database failures even when multiline stack traces are collapsed.
+   Throwable root=ex;
+   while(root.getCause()!=null && root.getCause()!=root) root=root.getCause();
+   if(root instanceof SQLException sql) {
+    log.error("Media upload diagnostic: stage={}, rootType={}, rootMessage={}, sqlState={}, vendorCode={}",
+      stage,root.getClass().getSimpleName(),root.getMessage(),sql.getSQLState(),sql.getErrorCode());
+   } else {
+    log.error("Media upload diagnostic: stage={}, rootType={}, rootMessage={}",
+      stage,root.getClass().getSimpleName(),root.getMessage());
+   }
    log.error("Media upload failed: stage={}, fileName={}, sizeBytes={}, requestContentType={}",stage,uploadName,uploadSize,requestContentType,ex);
    throw ex;
   }
