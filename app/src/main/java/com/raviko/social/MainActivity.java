@@ -596,10 +596,6 @@ public class MainActivity extends Activity {
                                     Bitmap preview=extractVideoFrame(file);
                                     if(preview!=null) poster.setImageBitmap(preview);
                                     ExoPlayer video=createVideoPlayer(Uri.fromFile(file),videoContainer,false);
-                                    ImageView poster=new ImageView(MainActivity.this);
-                                    poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                                    Bitmap preview=extractVideoFrame(file);
-                                    if(preview!=null) poster.setImageBitmap(preview);
                                     videoContainer.addView(poster,new android.widget.FrameLayout.LayoutParams(-1,-1));
                                     TextView play=centeredLabel("▶",34,Color.WHITE,true);
                                     play.setBackground(panelShape(0xCC000000,50));
