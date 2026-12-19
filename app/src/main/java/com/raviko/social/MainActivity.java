@@ -1870,14 +1870,18 @@ public class MainActivity extends Activity {
                                 public void onSuccess(java.io.File file) {
                                     if(isFinishing()||isDestroyed()) return;
                                     card.removeView(loading);
-                                    VideoView player=new VideoView(MainActivity.this);
-                                    player.setVideoPath(file.getAbsolutePath());
-                                    player.setBackgroundColor(Color.BLACK);
-                                    player.setOnPreparedListener(mp->{mp.setLooping(false);});
-                                    player.setOnErrorListener((mp,what,extra)->{loading.setText("This video could not be played.");return true;});
+                                    android.widget.FrameLayout videoFrame=new android.widget.FrameLayout(MainActivity.this);
+                                    videoFrame.setBackgroundColor(Color.BLACK);
+                                    videoFrame.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(300)));
+                                    ExoPlayer player=createVideoPlayer(Uri.fromFile(file),videoFrame,false);
                                     Button play=actionButton("▶ Play Video",blue,Color.WHITE);
-                                    play.setOnClickListener(v->{player.start();});
-                                    card.addView(player,new LinearLayout.LayoutParams(-1,dp(300)));
+                                    play.setOnClickListener(v->{
+                                        if(player!=null){
+                                            if(player.isPlaying()) player.pause();
+                                            else player.play();
+                                        }
+                                    });
+                                    card.addView(videoFrame);
                                     card.addView(play,new LinearLayout.LayoutParams(-1,-2));
                                 }
                                 public void onError(String error) { loading.setText("Video could not be loaded: "+error); }
