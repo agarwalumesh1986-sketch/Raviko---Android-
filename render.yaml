@@ -31,9 +31,3 @@ services:
           property: password
       - key: RAVIKO_MEDIA_DIR
         value: /tmp/raviko-media
-
-databases:
-  - name: raviko-db
-    plan: free
-    databaseName: raviko
-    user: raviko
