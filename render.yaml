@@ -11,23 +11,29 @@ services:
         value: "8080"
       - key: DB_HOST
         fromDatabase:
-          name: raviko-db
+          name: raviko-db-new
           property: host
       - key: DB_PORT
         fromDatabase:
-          name: raviko-db
+          name: raviko-db-new
           property: port
       - key: DB_NAME
         fromDatabase:
-          name: raviko-db
+          name: raviko-db-new
           property: database
       - key: DB_USER
         fromDatabase:
-          name: raviko-db
+          name: raviko-db-new
           property: user
       - key: DB_PASSWORD
         fromDatabase:
-          name: raviko-db
+          name: raviko-db-new
           property: password
       - key: RAVIKO_MEDIA_DIR
         value: /tmp/raviko-media
+
+databases:
+  - name: raviko-db-new
+    plan: free
+    databaseName: raviko
+    user: raviko
